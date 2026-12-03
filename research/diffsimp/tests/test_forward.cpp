@@ -2,6 +2,8 @@
 
 #include "test_harness.h"
 #include "diffsimp.h"
+#include "../src/quadric.h"
+#include "../src/forward.h"
 #include <vector>
 
 static void makeTriangle(std::vector<float>& pos, std::vector<unsigned int>& idx)
@@ -58,4 +60,105 @@ TEST(history_create_destroy_and_clear)
 	diffsimp_historyClear(history);
 	CHECK(diffsimp_historyPassCount(history) == 0);
 	diffsimp_historyDestroy(history);
+}
+
+TEST(independent_region_selects_non_adjacent_edges)
+{
+	// Two disjoint triangles (six vertices). Regions are face-disjoint and vertex-disjoint.
+	// Each triangle has three edges; the cheapest eligible edge in each 1-ring can collapse
+	// in the same round because the regions are face-disjoint and vertex-disjoint.
+	std::vector<float> pos = {
+		0.f, 0.f, 0.f,  1.f, 0.f, 0.f,  0.f, 1.f, 0.f,
+		5.f, 0.f, 0.f,  6.f, 0.f, 0.f,  5.f, 1.f, 0.f,
+	};
+	std::vector<unsigned int> idx = {0, 1, 2, 3, 4, 5};
+	diffsimp_Quadric qs[6];
+	diffsimp_computeQuadrics(qs, idx.data(), idx.size(), pos.data(), 6, 12);
+	diffsimp_Config config = diffsimp_defaultConfig(4);
+	std::vector<diffsimp_Edge> edges;
+	diffsimp_buildEdges(&edges, idx.data(), idx.size(), pos.data(), 12, qs, 0, &config);
+	CHECK(edges.size() == 6);
+
+	std::vector<unsigned char> selected;
+	diffsimp_selectIndependent(&selected, edges, idx.data(), idx.size(), 1e6f);
+	size_t nsel = 0;
+	for (size_t e = 0; e < selected.size(); ++e)
+		nsel += selected[e] ? 1 : 0;
+	CHECK(nsel == 2);
+	// The two selected edges must not share a vertex.
+	std::vector<int> used(6, 0);
+	for (size_t e = 0; e < edges.size(); ++e)
+	{
+		if (!selected[e])
+			continue;
+		CHECK(used[edges[e].i] == 0);
+		CHECK(used[edges[e].j] == 0);
+		used[edges[e].i] = used[edges[e].j] = 1;
+	}
+}
+
+TEST(adjacent_edges_do_not_collapse_in_the_same_round)
+{
+	// A single triangle: all three edges share faces, so at most one edge is selected.
+	std::vector<float> pos = {0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f};
+	std::vector<unsigned int> idx = {0, 1, 2};
+	diffsimp_Quadric qs[3];
+	diffsimp_computeQuadrics(qs, idx.data(), 3, pos.data(), 3, 12);
+	diffsimp_Config config = diffsimp_defaultConfig(2);
+	std::vector<diffsimp_Edge> edges;
+	diffsimp_buildEdges(&edges, idx.data(), 3, pos.data(), 12, qs, 0, &config);
+	std::vector<unsigned char> selected;
+	diffsimp_selectIndependent(&selected, edges, idx.data(), 3, 1e6f);
+	size_t nsel = 0;
+	for (size_t e = 0; e < selected.size(); ++e)
+		nsel += selected[e] ? 1 : 0;
+	CHECK(nsel == 1);
+}
+
+TEST(cost_threshold_rejects_expensive_edges)
+{
+	std::vector<float> pos = {0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f};
+	std::vector<unsigned int> idx = {0, 1, 2};
+	diffsimp_Quadric qs[3];
+	diffsimp_computeQuadrics(qs, idx.data(), 3, pos.data(), 3, 12);
+	diffsimp_Config config = diffsimp_defaultConfig(2);
+	std::vector<diffsimp_Edge> edges;
+	diffsimp_buildEdges(&edges, idx.data(), 3, pos.data(), 12, qs, 0, &config);
+	std::vector<unsigned char> selected;
+	diffsimp_selectIndependent(&selected, edges, idx.data(), 3, /*tau=*/-1.f);
+	for (size_t e = 0; e < selected.size(); ++e)
+		CHECK(selected[e] == 0);
+}
+
+TEST(trim_keeps_lowest_cost_candidates)
+{
+	// Reuse two disjoint triangles (six edges, two selected at tau = +inf).
+	std::vector<float> pos = {
+		0.f, 0.f, 0.f,  1.f, 0.f, 0.f,  0.f, 1.f, 0.f,
+		5.f, 0.f, 0.f,  6.f, 0.f, 0.f,  5.f, 1.f, 0.f,
+	};
+	std::vector<unsigned int> idx = {0, 1, 2, 3, 4, 5};
+	diffsimp_Quadric qs[6];
+	diffsimp_computeQuadrics(qs, idx.data(), idx.size(), pos.data(), 6, 12);
+	diffsimp_Config config = diffsimp_defaultConfig(5);
+	std::vector<diffsimp_Edge> edges;
+	diffsimp_buildEdges(&edges, idx.data(), idx.size(), pos.data(), 12, qs, 0, &config);
+	std::vector<unsigned char> selected;
+	diffsimp_selectIndependent(&selected, edges, idx.data(), idx.size(), 1e6f);
+	diffsimp_trimSelection(&selected, edges, /*max_keep=*/1);
+	size_t nsel = 0;
+	float kept_cost = 0.f;
+	float min_cost = 1e30f;
+	for (size_t e = 0; e < edges.size(); ++e)
+	{
+		if (edges[e].place.cost < min_cost)
+			min_cost = edges[e].place.cost;
+		if (selected[e])
+		{
+			nsel++;
+			kept_cost = edges[e].place.cost;
+		}
+	}
+	CHECK(nsel == 1);
+	CHECK_NEAR(kept_cost, min_cost, 1e-6);
 }
