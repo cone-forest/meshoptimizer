@@ -301,7 +301,8 @@ if(MESHOPT_BUILD_DIFFSIMP)
     target_link_libraries(clusterlod_bake PRIVATE clusterlod_diffsimp meshoptimizer)
 
     add_executable(clusterlod_eval
-        research/clusterlod_eval.cpp)
+        research/clusterlod_eval.cpp
+        research/clusterlod_loss.cpp)
     set_target_properties(clusterlod_eval PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
     target_include_directories(clusterlod_eval PRIVATE demo src research)
     target_link_libraries(clusterlod_eval PRIVATE clusterlod_diffsimp meshoptimizer)

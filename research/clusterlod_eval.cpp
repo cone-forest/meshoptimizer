@@ -5,12 +5,17 @@
 #include "meshoptimizer.h"
 #include "clusterlod.h"
 #include "clusterlod_diffsimp.h"
+#include "clusterlod_loss.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <utility>
 #include <vector>
 
 static const int kW = 256;
@@ -663,6 +668,148 @@ static Metrics evalBakeAgainstRef(const std::vector<float>& original, const std:
 	return out;
 }
 
+static float relL2(const float* analytic, const float* numeric, int n)
+{
+	double num = 0.0;
+	double den = 0.0;
+	for (int i = 0; i < n; ++i)
+	{
+		double d = double(analytic[i]) - double(numeric[i]);
+		num += d * d;
+		den += double(numeric[i]) * double(numeric[i]);
+	}
+	if (den < 1e-20)
+		return (num < 1e-16) ? 0.f : 1e10f;
+	return float(sqrt(num / den));
+}
+
+static bool finiteDifferenceLoss(const float* cut0, const float* ref, const unsigned int* idx, const ClodLossRay& ray, const float* grad, const char* label)
+{
+	const float eps = 1e-4f;
+	float numeric[9];
+	float cut[9];
+	memcpy(cut, cut0, sizeof(cut));
+	for (int k = 0; k < 9; ++k)
+	{
+		cut[k] = cut0[k] + eps;
+		float lp = clodAppearanceLossRays(cut, 3, idx, 3, ref, idx, 3, &ray, 1, NULL);
+		cut[k] = cut0[k] - eps;
+		float lm = clodAppearanceLossRays(cut, 3, idx, 3, ref, idx, 3, &ray, 1, NULL);
+		cut[k] = cut0[k];
+		numeric[k] = (lp - lm) / (2.f * eps);
+	}
+	float rel = relL2(grad, numeric, 9);
+	if (!(rel < 5e-3f))
+	{
+		fprintf(stderr, "self-test: %s finite-difference relL2 %.6g\n", label, rel);
+		fprintf(stderr, "  analytic");
+		for (int k = 0; k < 9; ++k)
+			fprintf(stderr, " %.6g", grad[k]);
+		fprintf(stderr, "\n  numeric ");
+		for (int k = 0; k < 9; ++k)
+			fprintf(stderr, " %.6g", numeric[k]);
+		fprintf(stderr, "\n");
+		return false;
+	}
+	return true;
+}
+
+// One triangle in z=0, one camera on +Z, one central ray that hits the interior.
+// Loss reduces to |z_cut - z_ref|. Moving the three vertices by (0,0,eps)
+// changes z_cut by eps, so dL/dz_i = alpha, beta, gamma respectively.
+// Check analytic vs that closed form, then vs finite differences (relL2 < 5e-3).
+static bool runLossSelfTest()
+{
+	const unsigned int idx[3] = {0, 1, 2};
+	// Reference triangle in the plane z=0. Cut is the same triangle shifted to z=0.25,
+	// so the central ray (vertical, through an interior point) has |z_cut - z_ref| = 0.25.
+	const float ref[9] = {
+	    0.f, 0.f, 0.f,
+	    1.f, 0.f, 0.f,
+	    0.f, 1.f, 0.f,
+	};
+	const float cut[9] = {
+	    0.f, 0.f, 0.25f,
+	    1.f, 0.f, 0.25f,
+	    0.f, 1.f, 0.25f,
+	};
+	// Barycentrics of (0.25, 0.25) on (0,0), (1,0), (0,1).
+	const float alpha = 0.5f;
+	const float beta = 0.25f;
+	const float gamma = 0.25f;
+
+	ClodLossRay ray = {};
+	ray.origin[0] = 0.25f;
+	ray.origin[1] = 0.25f;
+	ray.origin[2] = 5.f;
+	ray.direction[0] = 0.f;
+	ray.direction[1] = 0.f;
+	ray.direction[2] = -1.f;
+	// Camera on +Z looking toward -Z: z_cam = world_z - eye_z.
+	ray.view_z[0] = 0.f;
+	ray.view_z[1] = 0.f;
+	ray.view_z[2] = 1.f;
+	ray.view_z[3] = -5.f;
+	ray.plane_point[2] = 0.f;
+	ray.plane_normal[2] = 1.f;
+
+	float grad[9];
+	float loss = clodAppearanceLossRays(cut, 3, idx, 3, ref, idx, 3, &ray, 1, grad);
+	if (fabsf(loss - 0.25f) > 1e-5f)
+	{
+		fprintf(stderr, "self-test: loss reduced to |z_cut-z_ref| got %.8f want 0.25\n", loss);
+		return false;
+	}
+	if (fabsf(grad[2] - alpha) > 1e-4f || fabsf(grad[5] - beta) > 1e-4f || fabsf(grad[8] - gamma) > 1e-4f)
+	{
+		fprintf(stderr, "self-test: dL/dz want (alpha,beta,gamma)=(%.4f,%.4f,%.4f) got (%.6f,%.6f,%.6f)\n",
+		    alpha, beta, gamma, grad[2], grad[5], grad[8]);
+		return false;
+	}
+	for (int k = 0; k < 9; ++k)
+	{
+		if (k == 2 || k == 5 || k == 8)
+			continue;
+		if (fabsf(grad[k]) > 1e-4f)
+		{
+			fprintf(stderr, "self-test: expected zero lateral gradient at flat triangle, component %d = %.6g\n", k, grad[k]);
+			return false;
+		}
+	}
+	if (!finiteDifferenceLoss(cut, ref, idx, ray, grad, "flat-depth"))
+		return false;
+
+	// Tilted cut: barycentrics depend on lateral vertex motion, so dL/dx and dL/dy are nonzero.
+	const float tilted[9] = {
+	    0.f, 0.f, 0.20f,
+	    1.f, 0.f, 0.50f,
+	    0.f, 1.f, 0.30f,
+	};
+	float grad_tilt[9];
+	clodAppearanceLossRays(tilted, 3, idx, 3, ref, idx, 3, &ray, 1, grad_tilt);
+	if (!finiteDifferenceLoss(tilted, ref, idx, ray, grad_tilt, "tilted-depth"))
+		return false;
+
+	// Cut covers the ray, reference does not: miss penalty plus silhouette pull.
+	const float ref_miss[9] = {
+	    10.f, 10.f, 0.f,
+	    11.f, 10.f, 0.f,
+	    10.f, 11.f, 0.f,
+	};
+	float grad_sil[9];
+	float loss_sil = clodAppearanceLossRays(cut, 3, idx, 3, ref_miss, idx, 3, &ray, 1, grad_sil);
+	const float sil = 0.1f * 0.25f * 0.25f;
+	if (fabsf(loss_sil - (1.f + sil)) > 1e-5f)
+	{
+		fprintf(stderr, "self-test: silhouette loss got %.8f want %.8f\n", loss_sil, 1.f + sil);
+		return false;
+	}
+	if (!finiteDifferenceLoss(cut, ref_miss, idx, ray, grad_sil, "silhouette"))
+		return false;
+
+	return true;
+}
+
 static bool runSelfTest()
 {
 	std::vector<float> positions = {0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f};
@@ -691,6 +838,8 @@ static bool runSelfTest()
 		fprintf(stderr, "self-test: expected IoU=1 depth=0 normal=0 got iou=%.6f depth=%.6f normal=%.6f\n", m.iou, m.depth_mae, m.normal_deg);
 		return false;
 	}
+	if (!runLossSelfTest())
+		return false;
 	return true;
 }
 
@@ -720,15 +869,432 @@ static int evalMesh(const char* meshName, std::vector<float>& positions, std::ve
 	return 0;
 }
 
+static void appendCluster(const float* pos, size_t vertex_count, const std::vector<unsigned int>& indices, std::vector<int>& local, std::vector<float>& packed, std::vector<unsigned int>& out)
+{
+	for (size_t i = 0; i + 2 < indices.size(); i += 3)
+	{
+		unsigned int v[3] = {indices[i], indices[i + 1], indices[i + 2]};
+		if (v[0] >= vertex_count || v[1] >= vertex_count || v[2] >= vertex_count)
+			continue;
+		unsigned int outv[3];
+		for (int k = 0; k < 3; ++k)
+		{
+			if (local[v[k]] < 0)
+			{
+				local[v[k]] = int(packed.size() / 3);
+				packed.push_back(pos[v[k] * 3 + 0]);
+				packed.push_back(pos[v[k] * 3 + 1]);
+				packed.push_back(pos[v[k] * 3 + 2]);
+			}
+			outv[k] = unsigned(local[v[k]]);
+		}
+		out.push_back(outv[0]);
+		out.push_back(outv[1]);
+		out.push_back(outv[2]);
+	}
+}
+
+// Two-sided distance between this group's rendered surface and the finer surface
+// it approximates (the input mesh for leaves, otherwise the child groups).
+static float groupHausdorff(const EvalBake& bake, int g, const std::vector<float>& original)
+{
+	const EvalGroup& group = bake.groups[size_t(g)];
+	if (group.snapshot < 0)
+		return 0.f;
+
+	std::vector<float> packed;
+	std::vector<unsigned int> src, dst;
+	std::vector<int> local(bake.vertex_count, -1);
+	std::vector<char> used(bake.groups.size(), 0);
+	bool any_root = false;
+	for (size_t ci = 0; ci < group.clusters.size(); ++ci)
+	{
+		const EvalCluster& cluster = group.clusters[ci];
+		if (cluster.refined < 0)
+			any_root = true;
+		else if (cluster.refined < int(bake.groups.size()))
+			used[size_t(cluster.refined)] = 1;
+	}
+
+	if (any_root)
+	{
+		local.assign(bake.vertex_count, -1);
+		for (size_t ci = 0; ci < group.clusters.size(); ++ci)
+			if (group.clusters[ci].refined < 0)
+				appendCluster(original.data(), bake.vertex_count, group.clusters[ci].indices, local, packed, src);
+	}
+	for (size_t cg = 0; cg < bake.groups.size(); ++cg)
+	{
+		if (!used[cg] || bake.groups[cg].snapshot < 0)
+			continue;
+		local.assign(bake.vertex_count, -1);
+		const std::vector<float>& child_pos = bake.snapshots[size_t(bake.groups[cg].snapshot)];
+		for (size_t ci = 0; ci < bake.groups[cg].clusters.size(); ++ci)
+			appendCluster(child_pos.data(), bake.vertex_count, bake.groups[cg].clusters[ci].indices, local, packed, src);
+	}
+
+	local.assign(bake.vertex_count, -1);
+	const std::vector<float>& self_pos = bake.snapshots[size_t(group.snapshot)];
+	for (size_t ci = 0; ci < group.clusters.size(); ++ci)
+		appendCluster(self_pos.data(), bake.vertex_count, group.clusters[ci].indices, local, packed, dst);
+
+	if (src.empty() || dst.empty())
+		return 0.f;
+
+	clodMesh mesh = {};
+	mesh.vertex_positions = packed.data();
+	mesh.vertex_count = packed.size() / 3;
+	mesh.vertex_positions_stride = sizeof(float) * 3;
+	return clodSimplifyError(&mesh, src.data(), src.size(), dst.data(), dst.size());
+}
+
+static void expandGroupSphere(EvalGroup& group, const float* p)
+{
+	float dx = p[0] - group.simplified.center[0];
+	float dy = p[1] - group.simplified.center[1];
+	float dz = p[2] - group.simplified.center[2];
+	float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+	if (dist > group.simplified.radius)
+		group.simplified.radius = dist;
+}
+
+static void updateDagErrors(EvalBake& bake, const std::vector<float>& original, std::vector<char>& dirty, float merge_prev, float merge_add)
+{
+	for (size_t g = 0; g < bake.groups.size(); ++g)
+	{
+		for (size_t ci = 0; ci < bake.groups[g].clusters.size(); ++ci)
+		{
+			int refined = bake.groups[g].clusters[ci].refined;
+			if (refined >= 0 && dirty[size_t(refined)])
+				dirty[g] = 1;
+		}
+	}
+
+	for (size_t g = 0; g < bake.groups.size(); ++g)
+	{
+		EvalGroup& group = bake.groups[g];
+		float children = 0.f;
+		for (size_t ci = 0; ci < group.clusters.size(); ++ci)
+		{
+			int refined = group.clusters[ci].refined;
+			if (refined >= 0)
+				children = std::max(children, bake.groups[size_t(refined)].simplified.error);
+		}
+		if (!(group.simplified.error < 1e20f))
+			continue;
+		if (dirty[g])
+		{
+			float h = groupHausdorff(bake, int(g), original);
+			group.simplified.error = std::max(children * merge_prev, h) + h * merge_add;
+		}
+		else if (children * merge_prev > group.simplified.error)
+			group.simplified.error = children * merge_prev;
+	}
+}
+
+struct LossVert
+{
+	int group;
+	unsigned int canonical;
+	unsigned char locked;
+};
+
+struct LossCut
+{
+	std::vector<float> positions;
+	std::vector<unsigned int> indices;
+	std::vector<LossVert> verts;
+};
+
+static int refineMesh(const char* meshName, std::vector<float>& positions, std::vector<unsigned int>& indices, int steps)
+{
+	if (steps < 0)
+		steps = 0;
+
+	Vec3 center;
+	float radius;
+	meshBounds(positions, center, radius);
+
+	const int loss_res = 64;
+	float fovy = kFovyDeg * (float)M_PI / 180.f;
+	float proj = 1.f / tanf(fovy * 0.5f);
+	float znear = 0.01f * radius;
+	float cam_dist = 2.5f * radius;
+	float threshold = pixelThreshold(2);
+
+	EvalBake stock = runBake(positions, indices, 0);
+	EvalBake forward = runBake(positions, indices, 1);
+	EvalBake refined = forward;
+
+	// Cut from the +Z bounding-sphere camera at thr=2. Connectivity stays frozen.
+	float cx = center.x;
+	float cy = center.y;
+	float cz = center.z + cam_dist;
+	std::vector<std::pair<int, int>> cut;
+	for (size_t g = 0; g < refined.groups.size(); ++g)
+	{
+		const EvalGroup& group = refined.groups[g];
+		for (size_t c = 0; c < group.clusters.size(); ++c)
+		{
+			const EvalCluster& cluster = group.clusters[c];
+			bool refined_ok = cluster.refined < 0 || boundsError(refined.groups[size_t(cluster.refined)].simplified, cx, cy, cz, proj, znear) <= threshold;
+			bool group_over = boundsError(group.simplified, cx, cy, cz, proj, znear) > threshold;
+			if (refined_ok && group_over)
+				cut.push_back(std::make_pair(int(g), int(c)));
+		}
+	}
+
+	std::vector<std::vector<char>> in_cut(refined.groups.size());
+	for (size_t g = 0; g < refined.groups.size(); ++g)
+		in_cut[g].assign(refined.groups[g].clusters.size(), 0);
+	for (size_t i = 0; i < cut.size(); ++i)
+		in_cut[size_t(cut[i].first)][size_t(cut[i].second)] = 1;
+
+	// Position-welded locks: boundary and cut/non-cut seams stay fixed, including
+	// index duplicates that share a position (the sphere builder does not weld).
+	std::vector<std::vector<unsigned int>> remaps(refined.groups.size());
+	LossCut loss_cut;
+	for (size_t g = 0; g < refined.groups.size(); ++g)
+	{
+		bool any = false;
+		for (size_t c = 0; c < in_cut[g].size(); ++c)
+			any = any || in_cut[g][c];
+		if (!any || refined.groups[g].snapshot < 0)
+			continue;
+
+		const std::vector<float>& snap = refined.snapshots[size_t(refined.groups[g].snapshot)];
+		remaps[g].resize(refined.vertex_count);
+		meshopt_generatePositionRemap(remaps[g].data(), snap.data(), refined.vertex_count, sizeof(float) * 3);
+		const unsigned int* remap = remaps[g].data();
+
+		std::vector<char> used_cut(refined.vertex_count, 0);
+		std::vector<char> used_other(refined.vertex_count, 0);
+		std::map<unsigned long long, int> edges;
+		for (size_t c = 0; c < refined.groups[g].clusters.size(); ++c)
+		{
+			const std::vector<unsigned int>& idx = refined.groups[g].clusters[c].indices;
+			char* used = in_cut[g][c] ? used_cut.data() : used_other.data();
+			for (size_t i = 0; i < idx.size(); ++i)
+				if (idx[i] < refined.vertex_count)
+					used[remap[idx[i]]] = 1;
+			for (size_t i = 0; i + 2 < idx.size(); i += 3)
+			{
+				unsigned int v[3] = {idx[i], idx[i + 1], idx[i + 2]};
+				for (int e = 0; e < 3; ++e)
+				{
+					unsigned int a = remap[v[e]];
+					unsigned int b = remap[v[(e + 1) % 3]];
+					if (a == b)
+						continue;
+					if (a > b)
+						std::swap(a, b);
+					unsigned long long key = (unsigned long long)a << 32 | b;
+					edges[key] += 1;
+				}
+			}
+		}
+		std::vector<unsigned char> weld_lock(refined.vertex_count, 0);
+		for (std::map<unsigned long long, int>::const_iterator it = edges.begin(); it != edges.end(); ++it)
+		{
+			if (it->second != 1)
+				continue;
+			weld_lock[unsigned(it->first >> 32)] = 1;
+			weld_lock[unsigned(it->first & 0xffffffffu)] = 1;
+		}
+		for (size_t v = 0; v < refined.vertex_count; ++v)
+			if (used_other[v])
+				weld_lock[v] = 1;
+
+		std::vector<int> local(refined.vertex_count, -1);
+		for (size_t c = 0; c < refined.groups[g].clusters.size(); ++c)
+		{
+			if (!in_cut[g][c])
+				continue;
+			const std::vector<unsigned int>& idx = refined.groups[g].clusters[c].indices;
+			for (size_t i = 0; i + 2 < idx.size(); i += 3)
+			{
+				unsigned int tri[3];
+				bool ok = true;
+				for (int k = 0; k < 3; ++k)
+				{
+					unsigned int v = idx[i + k];
+					if (v >= refined.vertex_count)
+					{
+						ok = false;
+						break;
+					}
+					unsigned int r = remap[v];
+					if (local[r] < 0)
+					{
+						local[r] = int(loss_cut.verts.size());
+						LossVert lv;
+						lv.group = int(g);
+						lv.canonical = r;
+						lv.locked = weld_lock[r] || !used_cut[r];
+						loss_cut.verts.push_back(lv);
+						loss_cut.positions.push_back(snap[r * 3 + 0]);
+						loss_cut.positions.push_back(snap[r * 3 + 1]);
+						loss_cut.positions.push_back(snap[r * 3 + 2]);
+					}
+					tri[k] = unsigned(local[r]);
+				}
+				if (!ok)
+					continue;
+				loss_cut.indices.push_back(tri[0]);
+				loss_cut.indices.push_back(tri[1]);
+				loss_cut.indices.push_back(tri[2]);
+			}
+		}
+	}
+
+	int unlocked = 0;
+	for (size_t i = 0; i < loss_cut.verts.size(); ++i)
+		if (!loss_cut.verts[i].locked)
+			unlocked++;
+
+	std::vector<Vec3> dirs;
+	buildIcosahedronDirs(dirs);
+	std::vector<ClodLossRay> rays;
+	for (int v = 0; v < kViews; ++v)
+	{
+		Vec3 eye = add(center, scale(dirs[size_t(v)], cam_dist));
+		ClodLossCamera cam = {};
+		cam.eye[0] = eye.x;
+		cam.eye[1] = eye.y;
+		cam.eye[2] = eye.z;
+		cam.center[0] = center.x;
+		cam.center[1] = center.y;
+		cam.center[2] = center.z;
+		cam.up[0] = 0.f;
+		cam.up[1] = 1.f;
+		cam.up[2] = 0.f;
+		cam.fovy_deg = kFovyDeg;
+		cam.resolution = loss_res;
+		size_t base = rays.size();
+		rays.resize(base + size_t(loss_res * loss_res));
+		int n = clodLossWriteCameraRays(&cam, rays.data() + base, loss_res * loss_res);
+		rays.resize(base + size_t(n));
+	}
+	std::vector<ClodRayHit> ref_hits(rays.size());
+	if (!rays.empty())
+		clodAppearanceReference(positions.data(), indices.data(), indices.size(), rays.data(), int(rays.size()), ref_hits.data());
+
+	clodConfig lod_cfg = clodDefaultConfig(128);
+	float merge_prev = lod_cfg.simplify_error_merge_previous;
+	float merge_add = lod_cfg.simplify_error_merge_additive;
+	float step = 1e-3f * radius;
+
+	printf("refine mesh %s steps %d lr %.6g unlocked %d cut_tris %zu rays %zu\n",
+	    meshName, steps, step, unlocked, loss_cut.indices.size() / 3, rays.size());
+	fflush(stdout);
+
+	std::vector<float> grad(loss_cut.verts.size() * 3);
+	float loss = 0.f;
+	if (!loss_cut.indices.empty() && !rays.empty())
+		loss = clodAppearanceLossRays(
+		    loss_cut.positions.data(), loss_cut.verts.size(), loss_cut.indices.data(), loss_cut.indices.size(),
+		    positions.data(), indices.data(), indices.size(),
+		    rays.data(), int(rays.size()), grad.data(), ref_hits.data());
+	float loss_before = loss;
+	printf("refine L_before %.8f\n", loss_before);
+	fflush(stdout);
+
+	for (int s = 0; s < steps; ++s)
+	{
+		bool finite = true;
+		for (size_t i = 0; i < grad.size(); ++i)
+			if (!std::isfinite(grad[i]))
+				finite = false;
+		if (!finite)
+		{
+			fprintf(stderr, "warning: non-finite appearance gradient at step %d\n", s);
+			break;
+		}
+
+		for (size_t i = 0; i < loss_cut.verts.size(); ++i)
+		{
+			if (!loss_cut.verts[i].locked)
+				continue;
+			grad[i * 3 + 0] = 0.f;
+			grad[i * 3 + 1] = 0.f;
+			grad[i * 3 + 2] = 0.f;
+		}
+
+		std::vector<char> moved(refined.groups.size(), 0);
+		for (size_t i = 0; i < loss_cut.verts.size(); ++i)
+		{
+			if (loss_cut.verts[i].locked)
+				continue;
+			int g = loss_cut.verts[i].group;
+			unsigned int canonical = loss_cut.verts[i].canonical;
+			if (refined.groups[size_t(g)].snapshot < 0 || remaps[size_t(g)].empty())
+				continue;
+			float delta[3] = {step * grad[i * 3 + 0], step * grad[i * 3 + 1], step * grad[i * 3 + 2]};
+			if (delta[0] == 0.f && delta[1] == 0.f && delta[2] == 0.f)
+				continue;
+			std::vector<float>& snap = refined.snapshots[size_t(refined.groups[size_t(g)].snapshot)];
+			const unsigned int* remap = remaps[size_t(g)].data();
+			for (size_t v = 0; v < refined.vertex_count; ++v)
+			{
+				if (remap[v] != canonical)
+					continue;
+				snap[v * 3 + 0] -= delta[0];
+				snap[v * 3 + 1] -= delta[1];
+				snap[v * 3 + 2] -= delta[2];
+				expandGroupSphere(refined.groups[size_t(g)], &snap[v * 3]);
+			}
+			moved[size_t(g)] = 1;
+			loss_cut.positions[i * 3 + 0] -= delta[0];
+			loss_cut.positions[i * 3 + 1] -= delta[1];
+			loss_cut.positions[i * 3 + 2] -= delta[2];
+		}
+
+		bool any_moved = false;
+		for (size_t g = 0; g < moved.size(); ++g)
+			any_moved = any_moved || moved[g];
+		if (any_moved)
+			updateDagErrors(refined, positions, moved, merge_prev, merge_add);
+
+		if (!loss_cut.indices.empty() && !rays.empty())
+			loss = clodAppearanceLossRays(
+			    loss_cut.positions.data(), loss_cut.verts.size(), loss_cut.indices.data(), loss_cut.indices.size(),
+			    positions.data(), indices.data(), indices.size(),
+			    rays.data(), int(rays.size()), grad.data(), ref_hits.data());
+		printf("refine step %d L %.8f\n", s, loss);
+		fflush(stdout);
+	}
+
+	float loss_after = loss;
+	printf("refine L_after %.8f\n", loss_after);
+	if (loss_after > loss_before + 1e-6f)
+		fprintf(stderr, "warning: appearance loss did not decrease (%.8f -> %.8f)\n", loss_before, loss_after);
+
+	const char* methods[] = {"stock", "diffsimp", "refined"};
+	EvalBake* bakes[] = {&stock, &forward, &refined};
+	int thresholds[] = {1, 2, 4};
+	printf("%-8s %-8s %-4s %-7s %-10s %-11s %s\n", "mesh", "method", "thr", "iou", "depth_mae", "normal_deg", "cut_tris");
+	for (int mi = 0; mi < 3; ++mi)
+	{
+		for (int thr : thresholds)
+		{
+			Metrics metrics = evalBakeAgainstRef(positions, indices, *bakes[mi], pixelThreshold(thr));
+			printTableRow(meshName, methods[mi], thr, metrics);
+		}
+	}
+	return 0;
+}
+
 static void usage()
 {
-	fprintf(stderr, "usage: clusterlod_eval [--self-test] [--obj path] [--sphere]\n");
+	fprintf(stderr, "usage: clusterlod_eval [--self-test] [--obj path] [--sphere] [--refine] [--steps n]\n");
 }
 
 int main(int argc, char** argv)
 {
 	bool self_test = false;
 	bool run_sphere = false;
+	bool refine = false;
+	int steps = 50;
 	const char* obj_path = NULL;
 
 	for (int i = 1; i < argc; ++i)
@@ -737,6 +1303,10 @@ int main(int argc, char** argv)
 			self_test = true;
 		else if (strcmp(argv[i], "--sphere") == 0)
 			run_sphere = true;
+		else if (strcmp(argv[i], "--refine") == 0)
+			refine = true;
+		else if (strcmp(argv[i], "--steps") == 0 && i + 1 < argc)
+			steps = atoi(argv[++i]);
 		else if (strcmp(argv[i], "--obj") == 0 && i + 1 < argc)
 			obj_path = argv[++i];
 		else if (strcmp(argv[i], "--help") == 0)
@@ -767,7 +1337,7 @@ int main(int argc, char** argv)
 		std::vector<unsigned int> indices;
 		if (!loadObj(obj_path, positions, indices))
 			return 1;
-		status |= evalMesh("pirate", positions, indices);
+		status |= refine ? refineMesh("pirate", positions, indices, steps) : evalMesh("pirate", positions, indices);
 		printf("\n");
 	}
 
@@ -776,7 +1346,7 @@ int main(int argc, char** argv)
 		std::vector<float> positions;
 		std::vector<unsigned int> indices;
 		buildBumpySphere(positions, indices, 2);
-		status |= evalMesh("sphere", positions, indices);
+		status |= refine ? refineMesh("sphere", positions, indices, steps) : evalMesh("sphere", positions, indices);
 	}
 
 	return status;
