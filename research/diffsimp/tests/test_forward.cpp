@@ -130,6 +130,56 @@ TEST(cost_threshold_rejects_expensive_edges)
 		CHECK(selected[e] == 0);
 }
 
+static size_t findEdge(const std::vector<diffsimp_Edge>& edges, unsigned int a, unsigned int b)
+{
+	const unsigned int i = a < b ? a : b;
+	const unsigned int j = a < b ? b : a;
+	for (size_t e = 0; e < edges.size(); ++e)
+		if (edges[e].i == i && edges[e].j == j)
+			return e;
+	return SIZE_MAX;
+}
+
+TEST(shared_vertex_uses_endpoint_union_n1)
+{
+	// Two triangles share only vertex 0 (no shared edge).
+	//   F0: (0,1,2)   F1: (0,3,4)
+	// N1 for e=(0,1) is {F0,F1}, not {F0} alone: (0,1) must beat every other edge
+	// whose endpoints' 1-rings cover each face in that union.
+	//
+	// With equal quadric costs, lex tie-break picks (0,1) as winner on F0 and F1
+	// because every edge incident to vtx 0 competes on both faces under union N1.
+	// Expected selected set: {(0,1)} only.
+	// Bug (edge-only N1): would select {(1,2),(3,4)} — two collapses ignoring cross-triangle
+	// competition at the shared vertex.
+	std::vector<float> pos = {
+		0.f, 0.f, 0.f,
+		1.f, 0.f, 0.f,
+		0.f, 1.f, 0.f,
+		-1.f, 0.f, 0.f,
+		0.f, -1.f, 0.f,
+	};
+	std::vector<unsigned int> idx = {0, 1, 2, 0, 3, 4};
+	diffsimp_Quadric qs[5];
+	diffsimp_computeQuadrics(qs, idx.data(), idx.size(), pos.data(), 5, 12);
+	diffsimp_Config config = diffsimp_defaultConfig(4);
+	std::vector<diffsimp_Edge> edges;
+	diffsimp_buildEdges(&edges, idx.data(), idx.size(), pos.data(), 12, qs, 0, &config);
+	CHECK(edges.size() == 6);
+
+	std::vector<unsigned char> selected;
+	diffsimp_selectIndependent(&selected, edges, idx.data(), idx.size(), 1e6f);
+
+	CHECK(selected[findEdge(edges, 0, 1)] == 1);
+	CHECK(selected[findEdge(edges, 1, 2)] == 0);
+	CHECK(selected[findEdge(edges, 3, 4)] == 0);
+
+	size_t nsel = 0;
+	for (size_t e = 0; e < selected.size(); ++e)
+		nsel += selected[e] ? 1 : 0;
+	CHECK(nsel == 1);
+}
+
 TEST(trim_keeps_lowest_cost_candidates)
 {
 	// Reuse two disjoint triangles (six edges, two selected at tau = +inf).

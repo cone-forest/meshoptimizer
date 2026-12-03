@@ -26,8 +26,9 @@ void diffsimp_buildEdges(
     const unsigned char* vertex_lock,
     const diffsimp_Config* config);
 
-// Independent-region selection (Sec. 3.2). Writes 1 into selected[e] iff
-// edge e is the unique min-cost candidate on every face in N1(e) and C_e <= tau
+// Independent-region selection (Sec. 3.2). N1(e) is N1(vi) ∪ N1(vj), not only
+// faces containing e. Writes 1 into selected[e] iff edge e is the unique
+// min-cost candidate on every face in N1(e) and C_e <= tau
 // and the edge is eligible (not both endpoints locked).
 // Tie-break when costs compare equal: smaller (min(i,j), max(i,j)) wins.
 void diffsimp_selectIndependent(

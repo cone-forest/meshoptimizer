@@ -117,6 +117,7 @@ void diffsimp_buildEdges(
 				std::memcpy(edge.place.ve, vj, sizeof(edge.place.ve));
 				edge.place.clamp = diffsimp_SegmentClamp_End;
 			}
+			// TODO(Task 7): recompute place.cost = E(ve) after snapping to locked endpoint.
 		}
 
 		edges->push_back(edge);
@@ -137,21 +138,34 @@ void diffsimp_selectIndependent(
 
 	std::vector<std::vector<size_t>> edge_faces(edges.size());
 
-	// Map undirected keys to edge indices (i < j in edges).
-	std::map<std::pair<unsigned int, unsigned int>, size_t> edge_index;
-	for (size_t e = 0; e < edges.size(); ++e)
-		edge_index[{edges[e].i, edges[e].j}] = e;
-
+	unsigned int max_vertex = 0;
 	for (size_t f = 0; f < face_count; ++f)
 	{
-		const unsigned int v[3] = {indices[f * 3], indices[f * 3 + 1], indices[f * 3 + 2]};
-		for (int side = 0; side < 3; ++side)
-		{
-			const auto key = undirectedKey(v[side], v[(side + 1) % 3]);
-			const auto it = edge_index.find(key);
-			if (it != edge_index.end())
-				edge_faces[it->second].push_back(f);
-		}
+		for (int k = 0; k < 3; ++k)
+			max_vertex = std::max(max_vertex, indices[f * 3 + k]);
+	}
+
+	std::vector<std::vector<size_t>> vertex_faces(max_vertex + 1);
+	for (size_t f = 0; f < face_count; ++f)
+	{
+		for (int k = 0; k < 3; ++k)
+			vertex_faces[indices[f * 3 + k]].push_back(f);
+	}
+
+	// N1(e) = N1(vi) ∪ N1(vj): all faces incident to either endpoint (Sec. 3.2).
+	for (size_t e = 0; e < edges.size(); ++e)
+	{
+		const unsigned int i = edges[e].i;
+		const unsigned int j = edges[e].j;
+		std::vector<size_t> faces;
+		faces.reserve(vertex_faces[i].size() + vertex_faces[j].size());
+		for (size_t f : vertex_faces[i])
+			faces.push_back(f);
+		for (size_t f : vertex_faces[j])
+			faces.push_back(f);
+		std::sort(faces.begin(), faces.end());
+		faces.erase(std::unique(faces.begin(), faces.end()), faces.end());
+		edge_faces[e] = std::move(faces);
 	}
 
 	std::vector<FaceCandidate> face_best(face_count);
