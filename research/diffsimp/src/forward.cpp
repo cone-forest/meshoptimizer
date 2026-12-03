@@ -420,12 +420,15 @@ size_t diffsimp_simplify(
 			if (nsel == 0)
 				break;
 
-			size_t max_keep = live_vertices > K ? live_vertices - K : 0;
+			const size_t vertex_budget_keep = live_vertices > K ? live_vertices - K : 0;
+			size_t max_keep = vertex_budget_keep;
 			if (config->target_index_count > 0 && live.size() > config->target_index_count)
 			{
-				const size_t room = (live.size() - config->target_index_count) / 3;
-				if (room < max_keep)
-					max_keep = room;
+				// Each collapse removes at most one triangle; rounds stop once indices <= target_index_count.
+				const size_t index_cap =
+				    std::max(size_t(1), (live.size() - config->target_index_count + 2) / 3);
+				max_keep = (vertex_budget_keep == 0) ? index_cap
+				                                       : std::min(vertex_budget_keep, index_cap);
 			}
 			if (max_keep == 0 && live_vertices > K)
 				max_keep = 1;

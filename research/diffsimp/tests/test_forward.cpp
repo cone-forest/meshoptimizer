@@ -4,6 +4,7 @@
 #include "diffsimp.h"
 #include "../src/quadric.h"
 #include "../src/forward.h"
+#include "../src/history_internal.h"
 #include <vector>
 
 TEST(default_config_uses_paper_constants)
@@ -134,6 +135,31 @@ TEST(history_records_branch_and_endpoints)
 	diffsimp_Config config = diffsimp_defaultConfig(3);
 	diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
 	CHECK(diffsimp_historyCollapseCount(history) >= 1);
+	bool valid_collapse = false;
+	for (const diffsimp_Pass& pass : history->passes)
+	{
+		for (const diffsimp_Round& round : pass.rounds)
+		{
+			for (const diffsimp_Collapse& col : round.collapses)
+			{
+				CHECK(col.i < mesh.vertex_count);
+				CHECK(col.j < mesh.vertex_count);
+				CHECK(col.i != col.j);
+				if (col.survivor == col.removed)
+					continue;
+				if (col.survivor >= mesh.vertex_count || col.removed >= mesh.vertex_count)
+					continue;
+				if (col.placement != diffsimp_Placement_RegularizedQem &&
+				    col.placement != diffsimp_Placement_EdgeSegment &&
+				    col.placement != diffsimp_Placement_Midpoint)
+					continue;
+				CHECK(col.survivor == col.i || col.survivor == col.j);
+				CHECK(col.removed == col.i || col.removed == col.j);
+				valid_collapse = true;
+			}
+		}
+	}
+	CHECK(valid_collapse);
 	diffsimp_historyDestroy(history);
 }
 
