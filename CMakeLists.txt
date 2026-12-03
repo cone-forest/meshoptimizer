@@ -278,9 +278,25 @@ if(MESHOPT_BUILD_DIFFSIMP)
         target_sources(test_diffsimp PRIVATE research/diffsimp/tests/test_cuda.cpp)
     endif()
 
+    add_library(clusterlod_diffsimp STATIC
+        research/clusterlod_diffsimp.cpp)
+    set_target_properties(clusterlod_diffsimp PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_diffsimp PUBLIC
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/research>"
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/demo>"
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>"
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/include>")
+    target_link_libraries(clusterlod_diffsimp PUBLIC diffsimp)
+
     add_executable(clusterlod_diffsimp_test
         research/clusterlod_test.cpp)
-    set_target_properties(clusterlod_diffsimp_test PROPERTIES CXX_STANDARD 11)
-    target_include_directories(clusterlod_diffsimp_test PRIVATE demo src)
-    target_link_libraries(clusterlod_diffsimp_test PRIVATE meshoptimizer)
+    set_target_properties(clusterlod_diffsimp_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_diffsimp_test PRIVATE demo src research)
+    target_link_libraries(clusterlod_diffsimp_test PRIVATE clusterlod_diffsimp meshoptimizer)
+
+    add_executable(clusterlod_bake
+        research/clusterlod_bake.cpp)
+    set_target_properties(clusterlod_bake PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_bake PRIVATE demo src research)
+    target_link_libraries(clusterlod_bake PRIVATE clusterlod_diffsimp meshoptimizer)
 endif()

@@ -1,9 +1,11 @@
 #define CLUSTERLOD_IMPLEMENTATION
 #include "meshoptimizer.h"
 #include "clusterlod.h"
+#include "clusterlod_diffsimp.h"
 
 #include <assert.h>
 #include <float.h>
+#include <math.h>
 #include <stdio.h>
 #include <vector>
 #include <string.h>
@@ -15,13 +17,16 @@ struct ClusterRecord
 	std::vector<float> positions;
 	size_t vertex_count;
 	size_t positions_stride;
+	int refined;
+	std::vector<unsigned int> cluster_indices;
 };
 
 struct Bake
 {
 	std::vector<unsigned int> indices;
-	std::vector<int> groups; // group id per cluster block
+	std::vector<int> groups; // cluster count per emitted group
 	std::vector<float> errors;
+	std::vector<int> depths;
 	std::vector<std::vector<ClusterRecord>> cluster_records;
 	size_t mesh_vertex_count;
 	int next_id;
@@ -32,6 +37,7 @@ static int recordGroup(void* ctx, clodGroup group, const clodCluster* clusters, 
 	Bake* bake = (Bake*)ctx;
 	int id = bake->next_id++;
 	bake->errors.push_back(group.simplified.error);
+	bake->depths.push_back(group.depth);
 	std::vector<ClusterRecord> group_records;
 	for (size_t i = 0; i < cluster_count; ++i)
 	{
@@ -41,6 +47,8 @@ static int recordGroup(void* ctx, clodGroup group, const clodCluster* clusters, 
 		rec.had_positions = clusters[i].vertex_positions != NULL;
 		rec.vertex_count = clusters[i].vertex_count;
 		rec.positions_stride = clusters[i].vertex_positions_stride;
+		rec.refined = clusters[i].refined;
+		rec.cluster_indices.assign(clusters[i].indices, clusters[i].indices + clusters[i].index_count);
 		if (rec.had_positions)
 		{
 			size_t stride_floats = clusters[i].vertex_positions_stride / sizeof(float);
@@ -144,6 +152,174 @@ static size_t liftInterior(void* simplify_context, unsigned int* destination, co
 	return index_count > 3 ? index_count - 3 : index_count;
 }
 
+struct IdentityCtx
+{
+	int calls;
+};
+
+static size_t identitySimplify(void* simplify_context, unsigned int* destination, const unsigned int* indices, size_t index_count, float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, const unsigned char* vertex_lock, size_t target_index_count, float* result_error)
+{
+	(void)vertex_positions;
+	(void)vertex_count;
+	(void)vertex_positions_stride;
+	(void)vertex_lock;
+	(void)target_index_count;
+	IdentityCtx* ctx = (IdentityCtx*)simplify_context;
+	if (ctx)
+		ctx->calls++;
+	memcpy(destination, indices, index_count * sizeof(unsigned int));
+	*result_error = 0.f;
+	return index_count;
+}
+
+static void checkDag(const Bake& bake)
+{
+	assert(bake.errors.size() == bake.cluster_records.size());
+	assert(bake.errors.size() == bake.depths.size());
+	assert(bake.next_id == int(bake.errors.size()));
+
+	bool any_terminal = false;
+	bool any_nonterminal = false;
+
+	for (size_t g = 0; g < bake.errors.size(); ++g)
+	{
+		float err = bake.errors[g];
+		if (err == FLT_MAX)
+			any_terminal = true;
+		else
+		{
+			any_nonterminal = true;
+			assert(err >= 0.f && err < FLT_MAX);
+		}
+
+		for (size_t c = 0; c < bake.cluster_records[g].size(); ++c)
+		{
+			int refined = bake.cluster_records[g][c].refined;
+			if (refined == -1)
+				continue;
+			assert(refined >= 0);
+			assert(refined < int(g));
+			if (err != FLT_MAX)
+				assert(err >= bake.errors[size_t(refined)]);
+		}
+	}
+
+	assert(any_terminal);
+	assert(any_nonterminal);
+}
+
+static const std::vector<float>* groupPositions(const std::vector<ClusterRecord>& clusters)
+{
+	if (clusters.empty() || !clusters[0].had_positions)
+		return NULL;
+	return &clusters[0].positions;
+}
+
+static void checkReferencedPositions(const Bake& bake, const std::vector<float>& original, bool require_match)
+{
+	bool saw_move = false;
+	for (size_t g = 0; g < bake.cluster_records.size(); ++g)
+	{
+		const std::vector<float>* pos = groupPositions(bake.cluster_records[g]);
+		if (!pos)
+		{
+			assert(!require_match);
+			continue;
+		}
+		assert(bake.cluster_records[g][0].positions_stride == sizeof(float) * 3);
+		for (size_t c = 0; c < bake.cluster_records[g].size(); ++c)
+		{
+			const ClusterRecord& rec = bake.cluster_records[g][c];
+			for (size_t i = 0; i < rec.cluster_indices.size(); ++i)
+			{
+				unsigned int v = rec.cluster_indices[i];
+				assert(v < bake.mesh_vertex_count);
+				float dx = (*pos)[v * 3 + 0] - original[v * 3 + 0];
+				float dy = (*pos)[v * 3 + 1] - original[v * 3 + 1];
+				float dz = (*pos)[v * 3 + 2] - original[v * 3 + 2];
+				if (dx * dx + dy * dy + dz * dz > 1e-12f)
+					saw_move = true;
+				if (require_match)
+				{
+					assert((*pos)[v * 3 + 0] == original[v * 3 + 0]);
+					assert((*pos)[v * 3 + 1] == original[v * 3 + 1]);
+					assert((*pos)[v * 3 + 2] == original[v * 3 + 2]);
+				}
+			}
+		}
+	}
+	if (!require_match)
+		assert(saw_move);
+}
+
+static void checkLockedSeams(const Bake& bake, const std::vector<float>& original)
+{
+	int max_depth = 0;
+	for (size_t g = 0; g < bake.depths.size(); ++g)
+		if (bake.depths[g] > max_depth)
+			max_depth = bake.depths[g];
+
+	std::vector<const std::vector<float>*> level_end(size_t(max_depth) + 1, NULL);
+	for (size_t g = 0; g < bake.depths.size(); ++g)
+	{
+		const std::vector<float>* pos = groupPositions(bake.cluster_records[g]);
+		if (pos)
+			level_end[size_t(bake.depths[g])] = pos;
+	}
+
+	for (int d = 0; d <= max_depth; ++d)
+	{
+		const std::vector<float>* incoming = (d == 0) ? &original : (d > 0 ? level_end[size_t(d - 1)] : NULL);
+		assert(incoming);
+
+		std::map<unsigned int, int> groups_using;
+		std::map<unsigned int, std::vector<float> > seen_x, seen_y, seen_z;
+		for (size_t g = 0; g < bake.depths.size(); ++g)
+		{
+			if (bake.depths[g] != d)
+				continue;
+			const std::vector<float>* pos = groupPositions(bake.cluster_records[g]);
+			assert(pos);
+			std::map<unsigned int, int> local;
+			for (size_t c = 0; c < bake.cluster_records[g].size(); ++c)
+				for (size_t i = 0; i < bake.cluster_records[g][c].cluster_indices.size(); ++i)
+					local[bake.cluster_records[g][c].cluster_indices[i]] = 1;
+			for (std::map<unsigned int, int>::iterator it = local.begin(); it != local.end(); ++it)
+			{
+				unsigned int v = it->first;
+				groups_using[v] += 1;
+				seen_x[v].push_back((*pos)[v * 3 + 0]);
+				seen_y[v].push_back((*pos)[v * 3 + 1]);
+				seen_z[v].push_back((*pos)[v * 3 + 2]);
+			}
+		}
+
+		for (std::map<unsigned int, int>::iterator it = groups_using.begin(); it != groups_using.end(); ++it)
+		{
+			if (it->second < 2)
+				continue;
+			unsigned int v = it->first;
+			float ix = (*incoming)[v * 3 + 0];
+			float iy = (*incoming)[v * 3 + 1];
+			float iz = (*incoming)[v * 3 + 2];
+			for (size_t s = 0; s < seen_x[v].size(); ++s)
+			{
+				assert(seen_x[v][s] == ix);
+				assert(seen_y[v][s] == iy);
+				assert(seen_z[v][s] == iz);
+			}
+		}
+	}
+}
+
+static std::vector<float> ripple(const std::vector<float>& pos)
+{
+	std::vector<float> wavy = pos;
+	for (size_t v = 0; v < wavy.size() / 3; ++v)
+		wavy[v * 3 + 2] = 0.07f * float((v * 3) % 5);
+	return wavy;
+}
+
 int main()
 {
 	std::vector<unsigned int> idx;
@@ -221,6 +397,59 @@ int main()
 	}
 	assert(saw_lift);
 	printf("lift interior ok, groups=%d\n", lifted_bake.next_id);
+
+	// Sloppy fallback must not run when a hook is installed, even if the hook
+	// returns the input unchanged and simplify_fallback_sloppy stays at the default.
+	clodConfig identity_cfg = clodDefaultConfig(16);
+	assert(identity_cfg.simplify_fallback_sloppy);
+	IdentityCtx ictx = {};
+	identity_cfg.simplify = identitySimplify;
+	identity_cfg.simplify_context = &ictx;
+	Bake identity_bake = runBake(identity_cfg, mesh);
+	assert(ictx.calls > 0);
+	size_t identity_indices = 0;
+	for (size_t g = 0; g < identity_bake.cluster_records.size(); ++g)
+	{
+		assert(identity_bake.errors[g] == FLT_MAX);
+		for (size_t c = 0; c < identity_bake.cluster_records[g].size(); ++c)
+			identity_indices += identity_bake.cluster_records[g][c].cluster_indices.size();
+	}
+	assert(identity_indices == mesh.index_count);
+	printf("sloppy not used on the hook path, calls=%d\n", ictx.calls);
+
+	std::vector<float> wavy = ripple(pos);
+	clodMesh wavy_mesh = makeMesh(idx, wavy);
+
+	clodDiffsimpContext snap_ctx = {};
+	snap_ctx.snap_to_survivor = 1;
+	snap_ctx.group_histories = new std::vector<diffsimp_History*>();
+	clodConfig snap_cfg = clodDefaultConfig(16);
+	clodUseDiffsimp(&snap_cfg, &snap_ctx);
+	Bake snap_bake = runBake(snap_cfg, wavy_mesh);
+	checkDag(snap_bake);
+	checkReferencedPositions(snap_bake, wavy, true);
+	checkLockedSeams(snap_bake, wavy);
+	assert(snap_ctx.group_histories->size() > 0);
+	for (size_t h = 0; h < snap_ctx.group_histories->size(); ++h)
+	{
+		assert((*snap_ctx.group_histories)[h] != NULL);
+		diffsimp_historyDestroy((*snap_ctx.group_histories)[h]);
+	}
+	delete snap_ctx.group_histories;
+	printf("diffsimp snap dag ok, groups=%d\n", snap_bake.next_id);
+
+	clodDiffsimpContext free_ctx = {};
+	free_ctx.snap_to_survivor = 0;
+	free_ctx.group_histories = NULL;
+	clodConfig free_cfg = clodDefaultConfig(16);
+	clodUseDiffsimp(&free_cfg, &free_ctx);
+	Bake free_bake = runBake(free_cfg, wavy_mesh);
+	checkDag(free_bake);
+	checkReferencedPositions(free_bake, wavy, false);
+	checkLockedSeams(free_bake, wavy);
+	for (size_t g = 0; g < free_bake.errors.size(); ++g)
+		assert(free_bake.errors[g] == FLT_MAX || (free_bake.errors[g] >= 0.f && free_bake.errors[g] < FLT_MAX));
+	printf("diffsimp free dag ok, groups=%d\n", free_bake.next_id);
 
 	return 0;
 }

@@ -47,6 +47,10 @@ struct diffsimp_Config
 	float kappa;
 	float eta;
 	float epsilon_s;
+	// 0 = paper three-branch placement. Non-zero: after an edge is chosen, write
+	// the survivor's pre-collapse position and record EdgeSegment clamped to that
+	// endpoint so a later backward uses eq. S12.
+	int snap_to_survivor;
 };
 
 inline diffsimp_Config diffsimp_defaultConfig(size_t target_vertex_count)
@@ -59,6 +63,7 @@ inline diffsimp_Config diffsimp_defaultConfig(size_t target_vertex_count)
 	config.kappa = kDiffsimpKappa;
 	config.eta = kDiffsimpEta;
 	config.epsilon_s = kDiffsimpEpsilonS;
+	config.snap_to_survivor = 0;
 	return config;
 }
 

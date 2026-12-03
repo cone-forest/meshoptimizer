@@ -533,8 +533,26 @@ size_t diffsimp_simplify(
 					removed = i;
 				}
 
+				const float* pre_collapse = vertexPos(positions_out, stride, survivor);
+				const float pre[3] = {pre_collapse[0], pre_collapse[1], pre_collapse[2]};
+				unsigned char rec_placement = edge.place.placement;
+				unsigned char rec_clamp = edge.place.clamp;
+				unsigned char rec_ke = edge.place.k_e;
+
 				float* surv_pos = vertexPosMut(positions_out, stride, survivor);
-				std::memcpy(surv_pos, edge.place.ve, sizeof(float) * 3);
+				if (config->snap_to_survivor)
+				{
+					// Subset mode: keep the survivor where it already is. Record an
+					// endpoint clamp so backward uses eq. S12 instead of the paper point.
+					surv_pos[0] = pre[0];
+					surv_pos[1] = pre[1];
+					surv_pos[2] = pre[2];
+					rec_placement = diffsimp_Placement_EdgeSegment;
+					rec_clamp = (survivor == i) ? diffsimp_SegmentClamp_Start : diffsimp_SegmentClamp_End;
+					rec_ke = 0;
+				}
+				else
+					std::memcpy(surv_pos, edge.place.ve, sizeof(float) * 3);
 
 				replaceVertexInIndices(&live, removed, survivor);
 				removeDegenerateTriangles(&live);
@@ -551,9 +569,9 @@ size_t diffsimp_simplify(
 					col.j = j;
 					col.survivor = survivor;
 					col.removed = removed;
-					col.placement = edge.place.placement;
-					col.clamp = edge.place.clamp;
-					col.k_e = edge.place.k_e;
+					col.placement = rec_placement;
+					col.clamp = rec_clamp;
+					col.k_e = rec_ke;
 					round->collapses.push_back(col);
 				}
 

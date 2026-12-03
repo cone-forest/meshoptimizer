@@ -324,3 +324,72 @@ TEST(trim_keeps_lowest_cost_candidates)
 	CHECK(nsel == 1);
 	CHECK_NEAR(kept_cost, min_cost, 1e-6);
 }
+
+TEST(snap_to_survivor_keeps_input_positions)
+{
+	// Non-planar fan: paper placement moves the survivor; snap must not.
+	std::vector<float> pos = {
+		0.f, 0.f, 0.f,
+		1.f, 0.f, 0.f,
+		0.15f, 1.f, 0.2f,
+		0.35f, 0.25f, 1.f,
+	};
+	std::vector<unsigned int> idx = {0, 1, 2, 0, 1, 3, 1, 2, 3, 2, 0, 3};
+
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 4;
+	mesh.vertex_positions_stride = 12;
+
+	diffsimp_Config defaults = diffsimp_defaultConfig(3);
+	CHECK(defaults.snap_to_survivor == 0);
+
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size(), -100.f);
+	diffsimp_History* history = diffsimp_historyCreate();
+	diffsimp_Config config = diffsimp_defaultConfig(3);
+	config.snap_to_survivor = 1;
+	size_t n = diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
+
+	CHECK(n % 3 == 0);
+	CHECK(n > 0);
+	CHECK(n < idx.size());
+	CHECK(diffsimp_historyCollapseCount(history) >= 1);
+
+	std::vector<int> used(4, 0);
+	for (size_t i = 0; i < n; ++i)
+	{
+		CHECK(dest[i] < 4);
+		used[dest[i]] = 1;
+	}
+	for (int v = 0; v < 4; ++v)
+	{
+		if (!used[v])
+			continue;
+		CHECK_NEAR(out[v * 3 + 0], pos[v * 3 + 0], 1e-6);
+		CHECK_NEAR(out[v * 3 + 1], pos[v * 3 + 1], 1e-6);
+		CHECK_NEAR(out[v * 3 + 2], pos[v * 3 + 2], 1e-6);
+	}
+
+	bool recorded_endpoint = false;
+	for (const diffsimp_Pass& pass : history->passes)
+	{
+		for (const diffsimp_Round& round : pass.rounds)
+		{
+			for (const diffsimp_Collapse& col : round.collapses)
+			{
+				CHECK(col.placement == diffsimp_Placement_EdgeSegment);
+				if (col.survivor == col.i)
+					CHECK(col.clamp == diffsimp_SegmentClamp_Start);
+				else
+					CHECK(col.clamp == diffsimp_SegmentClamp_End);
+				CHECK(col.survivor == col.i || col.survivor == col.j);
+				recorded_endpoint = true;
+			}
+		}
+	}
+	CHECK(recorded_endpoint);
+	diffsimp_historyDestroy(history);
+}
