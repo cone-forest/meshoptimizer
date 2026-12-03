@@ -41,6 +41,20 @@ inline TestStats& testStats()
 			std::fprintf(stderr, "    values: %g vs %g (eps %g)\n", _va, _vb, _eps); \
 	} while (0)
 
+inline float relL2(const float* a, const float* b, int n)
+{
+	double num = 0.0, den = 0.0;
+	for (int i = 0; i < n; ++i)
+	{
+		double d = double(a[i]) - double(b[i]);
+		num += d * d;
+		den += double(b[i]) * double(b[i]);
+	}
+	if (den == 0.0)
+		return float(std::sqrt(num));
+	return float(std::sqrt(num / den));
+}
+
 struct TestCase
 {
 	const char* name;
