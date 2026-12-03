@@ -44,3 +44,15 @@ void diffsimp_placeEdgeVjp(
     const diffsimp_Quadric* Qj,
     const diffsimp_PlacementResult* forward,
     const diffsimp_Config* config);
+
+// Apply a recorded branch (do not re-decide placement) and write ve.
+void diffsimp_placeEdgeApply(
+    float ve[3],
+    const float* vi,
+    const float* vj,
+    const diffsimp_Quadric* Qi,
+    const diffsimp_Quadric* Qj,
+    unsigned char placement,
+    unsigned char clamp,
+    unsigned char k_e,
+    const diffsimp_Config* config);

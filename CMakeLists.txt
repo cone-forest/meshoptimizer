@@ -264,6 +264,7 @@ if(MESHOPT_BUILD_DIFFSIMP)
         research/diffsimp/tests/test_forward.cpp
         research/diffsimp/tests/test_placement.cpp
         research/diffsimp/tests/test_locks.cpp
+        research/diffsimp/tests/test_backward.cpp
     )
 
     add_executable(test_diffsimp ${DIFFSIMP_TEST_SOURCES})

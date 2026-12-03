@@ -643,3 +643,121 @@ size_t diffsimp_simplify(
 		diffsimp_historyRecordFinal(history, live.data(), live.size());
 	return n;
 }
+
+void diffsimp_replayCollect(
+    float* positions_out,
+    std::vector<diffsimp_PassReplay>* pass_replay,
+    const diffsimp_History* history,
+    const diffsimp_Mesh* mesh)
+{
+	if (pass_replay)
+		pass_replay->clear();
+	if (positions_out == nullptr || history == nullptr || mesh == nullptr || mesh->vertex_count == 0)
+		return;
+
+	const size_t n = mesh->vertex_count;
+	const size_t stride = mesh->vertex_positions_stride;
+	std::vector<float> pos(n * 3);
+	for (size_t v = 0; v < n; ++v)
+	{
+		const float* in = vertexPos(mesh->vertex_positions, stride, (unsigned int)v);
+		pos[3 * v + 0] = in[0];
+		pos[3 * v + 1] = in[1];
+		pos[3 * v + 2] = in[2];
+	}
+
+	// Branch decisions stay on the recorded history. η is the paper constant; simplify
+	// tests and the default config use the same value. ā is the stored pass mean area.
+	diffsimp_Config config = diffsimp_defaultConfig(0);
+	std::vector<diffsimp_Quadric> quadrics(n);
+
+	for (const diffsimp_Pass& pass : history->passes)
+	{
+		diffsimp_PassReplay prec;
+		prec.input_positions = pos;
+
+		diffsimp_accumulateQuadrics(
+		    quadrics.data(),
+		    pass.input_indices.data(),
+		    pass.input_indices.size(),
+		    pos.data(),
+		    n,
+		    sizeof(float) * 3,
+		    pass.mean_area);
+
+		for (const diffsimp_Round& round : pass.rounds)
+		{
+			diffsimp_RoundReplay rrep;
+			rrep.collapses.reserve(round.collapses.size());
+			for (const diffsimp_Collapse& col : round.collapses)
+			{
+				diffsimp_CollapseReplay cr = {};
+				for (int k = 0; k < 3; ++k)
+				{
+					cr.vi[k] = pos[3 * col.i + k];
+					cr.vj[k] = pos[3 * col.j + k];
+				}
+				cr.Qi = quadrics[col.i];
+				cr.Qj = quadrics[col.j];
+				diffsimp_placeEdgeApply(
+				    cr.ve,
+				    cr.vi,
+				    cr.vj,
+				    &cr.Qi,
+				    &cr.Qj,
+				    col.placement,
+				    col.clamp,
+				    col.k_e,
+				    &config);
+				rrep.collapses.push_back(cr);
+			}
+
+			// Round collapses are simultaneous: endpoints are disjoint, so each
+			// update reads the round-start quadrics captured above.
+			for (size_t c = 0; c < round.collapses.size(); ++c)
+			{
+				const diffsimp_Collapse& col = round.collapses[c];
+				const diffsimp_CollapseReplay& cr = rrep.collapses[c];
+				for (int k = 0; k < 3; ++k)
+					pos[3 * col.survivor + k] = cr.ve[k];
+
+				diffsimp_Quadric Qe = cr.Qi;
+				diffsimp_quadricAdd(&Qe, &cr.Qj);
+				quadrics[col.survivor] = Qe;
+				diffsimp_quadricZero(&quadrics[col.removed]);
+			}
+			prec.rounds.push_back(std::move(rrep));
+		}
+
+		if (pass_replay)
+			pass_replay->push_back(std::move(prec));
+	}
+
+	for (size_t v = 0; v < n; ++v)
+	{
+		float* out = vertexPosMut(positions_out, stride, (unsigned int)v);
+		out[0] = pos[3 * v + 0];
+		out[1] = pos[3 * v + 1];
+		out[2] = pos[3 * v + 2];
+	}
+}
+
+void diffsimp_replayForward(
+    float* positions_out,
+    unsigned int* destination,
+    size_t* index_count,
+    const diffsimp_History* history,
+    const diffsimp_Mesh* mesh)
+{
+	diffsimp_replayCollect(positions_out, nullptr, history, mesh);
+
+	if (destination == nullptr || index_count == nullptr || history == nullptr)
+		return;
+
+	const size_t n = history->final_indices.size();
+	const size_t cap = *index_count;
+	const size_t write = n < cap ? n : cap;
+	if (write > 0)
+		std::memcpy(destination, history->final_indices.data(), write * sizeof(unsigned int));
+	*index_count = n;
+}

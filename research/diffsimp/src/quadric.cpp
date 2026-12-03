@@ -134,10 +134,24 @@ float diffsimp_computeQuadrics(
 	}
 
 	const float mean_area = (valid_faces == 0) ? 1.f : (area_sum / static_cast<float>(valid_faces));
+	diffsimp_accumulateQuadrics(
+	    vertex_quadrics, indices, index_count, positions, vertex_count, stride_bytes, mean_area);
+	return mean_area;
+}
 
+void diffsimp_accumulateQuadrics(
+    diffsimp_Quadric* vertex_quadrics,
+    const unsigned int* indices,
+    size_t index_count,
+    const float* positions,
+    size_t vertex_count,
+    size_t stride_bytes,
+    float mean_area)
+{
 	for (size_t v = 0; v < vertex_count; ++v)
 		diffsimp_quadricZero(&vertex_quadrics[v]);
 
+	const size_t face_count = index_count / 3;
 	for (size_t f = 0; f < face_count; ++f)
 	{
 		const unsigned int i = indices[f * 3 + 0];
@@ -155,6 +169,4 @@ float diffsimp_computeQuadrics(
 		diffsimp_quadricAdd(&vertex_quadrics[j], &k_f);
 		diffsimp_quadricAdd(&vertex_quadrics[k], &k_f);
 	}
-
-	return mean_area;
 }

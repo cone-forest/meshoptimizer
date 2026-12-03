@@ -286,6 +286,81 @@ diffsimp_PlacementResult diffsimp_placeEdge(
 	return result;
 }
 
+void diffsimp_placeEdgeApply(
+    float ve[3],
+    const float* vi,
+    const float* vj,
+    const diffsimp_Quadric* Qi,
+    const diffsimp_Quadric* Qj,
+    unsigned char placement,
+    unsigned char clamp,
+    unsigned char k_e,
+    const diffsimp_Config* config)
+{
+	ve[0] = 0.f;
+	ve[1] = 0.f;
+	ve[2] = 0.f;
+
+	diffsimp_Quadric Qe = *Qi;
+	diffsimp_quadricAdd(&Qe, Qj);
+
+	float A[9], b[3], c;
+	diffsimp_quadricBlocks(&Qe, A, b, &c);
+	(void)c;
+
+	const float eta = config ? config->eta : kDiffsimpEta;
+
+	// S4. Recorded regularized branch: k_e stays fixed, λ_e = η |(A_e)_{k_e k_e}|.
+	if (placement == diffsimp_Placement_RegularizedQem)
+	{
+		const unsigned ke = k_e < 3 ? unsigned(k_e) : 0u;
+		const float lambda = eta * std::fabs(A[ke * 3 + ke]);
+
+		float M[9];
+		std::memcpy(M, A, sizeof(M));
+		M[0] += lambda;
+		M[4] += lambda;
+		M[8] += lambda;
+
+		const float rhs[3] = {-b[0], -b[1], -b[2]};
+		solve3x3(M, rhs, ve);
+		return;
+	}
+
+	// S6 / S12. Recorded clamp: start → v_i, end → v_j, interior → α* with the branch held fixed.
+	if (placement == diffsimp_Placement_EdgeSegment)
+	{
+		if (clamp == diffsimp_SegmentClamp_Start)
+		{
+			std::memcpy(ve, vi, sizeof(float) * 3);
+			return;
+		}
+		if (clamp == diffsimp_SegmentClamp_End)
+		{
+			std::memcpy(ve, vj, sizeof(float) * 3);
+			return;
+		}
+
+		const float delta[3] = {vj[0] - vi[0], vj[1] - vi[1], vj[2] - vi[2]};
+		float Ad[3];
+		mul3(A, delta, Ad);
+		const float rho = dot3(delta, Ad);
+		float Avi[3];
+		mul3(A, vi, Avi);
+		const float Avib[3] = {Avi[0] + b[0], Avi[1] + b[1], Avi[2] + b[2]};
+		const float alpha = -dot3(delta, Avib) / rho;
+		ve[0] = vi[0] + alpha * delta[0];
+		ve[1] = vi[1] + alpha * delta[1];
+		ve[2] = vi[2] + alpha * delta[2];
+		return;
+	}
+
+	// Midpoint: v_e = 1/2 (v_i + v_j).
+	ve[0] = 0.5f * (vi[0] + vj[0]);
+	ve[1] = 0.5f * (vi[1] + vj[1]);
+	ve[2] = 0.5f * (vi[2] + vj[2]);
+}
+
 void diffsimp_placeEdgeVjp(
     diffsimp_PlacementVjp* out,
     const float g_ve[3],

@@ -44,3 +44,44 @@ void diffsimp_trimSelection(
     std::vector<unsigned char>* selected,
     const std::vector<diffsimp_Edge>& edges,
     size_t max_keep);
+
+// Reapply the recorded collapse history to mesh->vertex_positions.
+// Does not re-run discrete selection. Writes stride-aware positions_out
+// (capacity mesh->vertex_count) and destination indices; *index_count is
+// an in/out capacity on entry and the simplified count on exit.
+void diffsimp_replayForward(
+    float* positions_out,
+    unsigned int* destination,
+    size_t* index_count,
+    const diffsimp_History* history,
+    const diffsimp_Mesh* mesh);
+
+// One recorded collapse, evaluated on the round-start positions and quadrics.
+struct diffsimp_CollapseReplay
+{
+	float vi[3];
+	float vj[3];
+	diffsimp_Quadric Qi;
+	diffsimp_Quadric Qj;
+	float ve[3];
+};
+
+struct diffsimp_RoundReplay
+{
+	std::vector<diffsimp_CollapseReplay> collapses;
+};
+
+// Pass-input positions (tight xyz) and per-round primals of C_σ.
+struct diffsimp_PassReplay
+{
+	std::vector<float> input_positions;
+	std::vector<diffsimp_RoundReplay> rounds;
+};
+
+// Replay C_σ from mesh->vertex_positions. Writes stride-aware positions_out.
+// If pass_replay is non-NULL, appends one entry per history pass (round-start primals).
+void diffsimp_replayCollect(
+    float* positions_out,
+    std::vector<diffsimp_PassReplay>* pass_replay,
+    const diffsimp_History* history,
+    const diffsimp_Mesh* mesh);

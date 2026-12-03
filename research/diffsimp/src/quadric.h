@@ -30,3 +30,14 @@ float diffsimp_computeQuadrics(
     const float* positions,
     size_t vertex_count,
     size_t stride_bytes);
+
+// S14 accumulation with ā held fixed (Sec. 4.1 footnote). Zeros vertex_quadrics, then adds
+// each non-degenerate face quadric into its three vertices. Degenerate faces (||s||=0) are skipped.
+void diffsimp_accumulateQuadrics(
+    diffsimp_Quadric* vertex_quadrics,
+    const unsigned int* indices,
+    size_t index_count,
+    const float* positions,
+    size_t vertex_count,
+    size_t stride_bytes,
+    float mean_area);
