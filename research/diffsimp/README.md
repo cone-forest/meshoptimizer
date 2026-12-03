@@ -13,6 +13,12 @@ cmake --build build/diffsimp --target test_diffsimp
 
 CUDA kernels are optional (`-DMESHOPT_DIFFSIMP_CUDA=ON` requires a CUDA toolkit). PyTorch is not a library dependency of this code.
 
+Optional PyTorch autograd replay (Appendix C.2.3) checks CPU backward against `research/diffsimp/tests/replay_history.py` when PyTorch is installed:
+
+```bash
+python3 -c "import torch" && DIFFSIMP_PYTORCH=1 ./build/diffsimp/test_diffsimp
+```
+
 ## Scope
 
 - **Clustered LOD extension:** locked-vertex behaviour is specific to the clustered LOD integration in this fork.

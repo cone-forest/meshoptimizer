@@ -1,8 +1,11 @@
 #include "test_harness.h"
 #include "diffsimp.h"
 #include "../src/forward.h"
+#include "../src/history_internal.h"
 #include <vector>
 #include <cstdlib>
+#include <cstdio>
+#include <string>
 
 static void randomLinearLoss(std::vector<float>& g, size_t vertex_count, unsigned seed)
 {
@@ -151,5 +154,134 @@ TEST(backward_random_linear_loss_on_cube)
 	std::vector<float> fd;
 	finiteDifference(fd, g_out, pos, mesh, history, 1e-4f);
 	CHECK(relL2(g_in.data(), fd.data(), 24) < 5e-3f);
+	diffsimp_historyDestroy(history);
+}
+
+static bool writeFloatFile(const char* path, const float* data, size_t count)
+{
+	FILE* f = std::fopen(path, "wb");
+	if (!f)
+		return false;
+	const bool ok = std::fwrite(data, sizeof(float), count, f) == count;
+	std::fclose(f);
+	return ok;
+}
+
+static bool readFloatFile(const char* path, std::vector<float>& out, size_t count)
+{
+	FILE* f = std::fopen(path, "rb");
+	if (!f)
+		return false;
+	out.resize(count);
+	const bool ok = std::fread(out.data(), sizeof(float), count, f) == count;
+	std::fclose(f);
+	return ok;
+}
+
+TEST(history_roundtrip_file)
+{
+	std::vector<float> pos = {
+		-1.f, -1.f, -1.f,  1.f, -1.f, -1.f,  1.f, 1.f, -1.f,  -1.f, 1.f, -1.f,
+		-1.f, -1.f,  1.f,  1.f, -1.f,  1.f,  1.f, 1.f,  1.f,  -1.f, 1.f,  1.f,
+	};
+	std::vector<unsigned int> idx = {
+		0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6,
+		0, 4, 5, 0, 5, 1, 2, 6, 7, 2, 7, 3,
+		0, 3, 7, 0, 7, 4, 1, 5, 6, 1, 6, 2,
+	};
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 8;
+	mesh.vertex_positions_stride = 12;
+	diffsimp_History* history = diffsimp_historyCreate();
+	diffsimp_Config config = diffsimp_defaultConfig(4);
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size());
+	diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
+
+	const size_t pass_count = diffsimp_historyPassCount(history);
+	const size_t collapse_count = diffsimp_historyCollapseCount(history);
+	CHECK(pass_count >= 1);
+	CHECK(collapse_count >= 1);
+
+	const char* path = "/tmp/diffsimp_history_roundtrip.bin";
+	CHECK(diffsimp_historySave(history, path) == 0);
+
+	diffsimp_History* loaded = diffsimp_historyLoad(path);
+	CHECK(loaded != nullptr);
+	CHECK(diffsimp_historyPassCount(loaded) == pass_count);
+	CHECK(diffsimp_historyCollapseCount(loaded) == collapse_count);
+
+	size_t loaded_collapse = 0;
+	for (const diffsimp_Pass& pass : loaded->passes)
+	{
+		for (const diffsimp_Round& round : pass.rounds)
+			loaded_collapse += round.collapses.size();
+	}
+	CHECK(loaded_collapse == collapse_count);
+
+	diffsimp_historyDestroy(loaded);
+	diffsimp_historyDestroy(history);
+}
+
+TEST(pytorch_replay_optional)
+{
+	const char* pytest = std::getenv("DIFFSIMP_PYTORCH");
+	if (!pytest || std::string(pytest) == "0")
+		return;
+
+	std::vector<float> pos = {
+		-1.f, -1.f, -1.f,  1.f, -1.f, -1.f,  1.f, 1.f, -1.f,  -1.f, 1.f, -1.f,
+		-1.f, -1.f,  1.f,  1.f, -1.f,  1.f,  1.f, 1.f,  1.f,  -1.f, 1.f,  1.f,
+	};
+	std::vector<unsigned int> idx = {
+		0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6,
+		0, 4, 5, 0, 5, 1, 2, 6, 7, 2, 7, 3,
+		0, 3, 7, 0, 7, 4, 1, 5, 6, 1, 6, 2,
+	};
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 8;
+	mesh.vertex_positions_stride = 12;
+	diffsimp_History* history = diffsimp_historyCreate();
+	diffsimp_Config config = diffsimp_defaultConfig(4);
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size());
+	diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
+
+	std::vector<float> g_out;
+	randomLinearLoss(g_out, 8, /*seed=*/1);
+	std::vector<float> g_cpu(24, 0.f);
+	diffsimp_backwardCpu(g_cpu.data(), g_out.data(), history, &mesh);
+
+	const char* hist_path = "/tmp/diffsimp_pytorch_hist.bin";
+	const char* gout_path = "/tmp/diffsimp_pytorch_gout.bin";
+	const char* gin_path = "/tmp/diffsimp_pytorch_gin.bin";
+	CHECK(diffsimp_historySave(history, hist_path) == 0);
+	CHECK(writeFloatFile(gout_path, g_out.data(), g_out.size()));
+
+	const char* dtype_flag = std::getenv("DIFFSIMP_PYTORCH_DTYPE");
+	std::string cmd = "python3 research/diffsimp/tests/replay_history.py --history ";
+	cmd += hist_path;
+	cmd += " --gout ";
+	cmd += gout_path;
+	cmd += " --gin ";
+	cmd += gin_path;
+	if (dtype_flag && std::string(dtype_flag) == "float64")
+		cmd += " --dtype float64";
+
+	const int rc = std::system(cmd.c_str());
+	CHECK(rc == 0);
+
+	std::vector<float> g_replay;
+	CHECK(readFloatFile(gin_path, g_replay, 24));
+
+	const float tol = (dtype_flag && std::string(dtype_flag) == "float64") ? 1e-10f : 1e-5f;
+	CHECK(relL2(g_cpu.data(), g_replay.data(), 24) < tol);
+
 	diffsimp_historyDestroy(history);
 }
