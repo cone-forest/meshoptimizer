@@ -255,30 +255,6 @@ diffsimp_PlacementResult diffsimp_placeEdge(
 			else if (alpha_star > 0.f && alpha_star < 1.f)
 				result.clamp = diffsimp_SegmentClamp_Interior;
 		}
-		else if (mu_max > 0.f && std::fabs(numer) <= config->epsilon_s && rho <= config->epsilon_s && pickKe(A) == 2)
-		{
-			// S5 fails (energy is flat along the edge) but regularization still applies for
-			// dominant-z planar quadrics where S3 also fails due to rank deficiency.
-			result.placement = diffsimp_Placement_RegularizedQem;
-			result.k_e = pickKe(A);
-			const float lambda = config->eta * maxAbsDiagonal(A);
-			float M[9];
-			std::memcpy(M, A, sizeof(M));
-			M[0] += lambda;
-			M[4] += lambda;
-			M[8] += lambda;
-			const float rhs[3] = {-b[0], -b[1], -b[2]};
-			solve3x3(M, rhs, result.ve);
-			result.clamp = diffsimp_SegmentClamp_None;
-		}
-		else if (mu_max > 0.f && std::fabs(numer) <= config->epsilon_s && rho <= config->epsilon_s)
-		{
-			result.placement = diffsimp_Placement_EdgeSegment;
-			result.ve[0] = vi[0];
-			result.ve[1] = vi[1];
-			result.ve[2] = vi[2];
-			result.clamp = diffsimp_SegmentClamp_Start;
-		}
 		else
 		{
 			result.placement = diffsimp_Placement_Midpoint;
