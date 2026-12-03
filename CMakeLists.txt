@@ -233,6 +233,10 @@ option(MESHOPT_DIFFSIMP_CUDA "Build DiffSimp CUDA kernels (requires a CUDA toolk
 
 if(MESHOPT_BUILD_DIFFSIMP)
     if(MESHOPT_DIFFSIMP_CUDA)
+        # Tasks 11–12 (CUDA forward/backward kernels) are not in this tree yet.
+        if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/src/cuda/forward.cu")
+            message(FATAL_ERROR "MESHOPT_DIFFSIMP_CUDA=ON but research/diffsimp/src/cuda/*.cu is not present yet (CPU DiffSimp only).")
+        endif()
         enable_language(CUDA)
         find_package(CUDAToolkit REQUIRED)
     endif()

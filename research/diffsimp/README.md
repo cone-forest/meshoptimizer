@@ -11,7 +11,7 @@ cmake -S . -B build/diffsimp -DMESHOPT_BUILD_DIFFSIMP=ON
 cmake --build build/diffsimp --target test_diffsimp
 ```
 
-CUDA kernels are optional (`-DMESHOPT_DIFFSIMP_CUDA=ON` requires a CUDA toolkit). PyTorch is not a library dependency of this code.
+CUDA kernels are optional (`-DMESHOPT_DIFFSIMP_CUDA=ON` requires a CUDA toolkit). The CUDA forward/backward sources are not checked in yet; enabling the option fails configure until they land. PyTorch is not a library dependency of this code.
 
 Optional PyTorch autograd replay (Appendix C.2.3) checks CPU backward against `research/diffsimp/tests/replay_history.py` when PyTorch is installed:
 
