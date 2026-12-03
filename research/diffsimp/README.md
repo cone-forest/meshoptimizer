@@ -25,3 +25,9 @@ python3 -c "import torch" && DIFFSIMP_PYTORCH=1 ./build/diffsimp/test_diffsimp
 - **Out of scope:** UV attributes are not handled here.
 
 Default meshoptimizer builds (`MESHOPT_BUILD_DIFFSIMP=OFF`) are unchanged.
+
+## Chaining through clustered LOD
+
+`clodChainBackward` (`research/clusterlod_chain.h`) applies `diffsimp_backwardCpu` to each kept group's recorded history, coarse to fine. Levels share the original vertex buffer, so a gradient on a removed vertex lands on that same id. `clodChainBindHistories` zips `group_histories` onto emitted groups: hook call `i` belongs to emitted group `i`, including calls that `clodBuild` later marks terminal (those records store NULL; the caller still owns the history). The final root cluster has no hook call. Do not pack histories down onto the non-terminal subset.
+
+A later cut-based optimisation should bake once (frozen DAG and histories), evaluate the loss on one or more runtime cuts, call `clodChainBackward`, and step the original or finest-level unlocked vertices. Parents can then be re-placed with `diffsimp_replayForward` and the recorded collapses, without clustering again. That optimisation is not implemented here. Clustering, partitioning, boundary locks, and the stuck-group decision stay constant.

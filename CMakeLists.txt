@@ -279,7 +279,8 @@ if(MESHOPT_BUILD_DIFFSIMP)
     endif()
 
     add_library(clusterlod_diffsimp STATIC
-        research/clusterlod_diffsimp.cpp)
+        research/clusterlod_diffsimp.cpp
+        research/clusterlod_chain.cpp)
     set_target_properties(clusterlod_diffsimp PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
     target_include_directories(clusterlod_diffsimp PUBLIC
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/research>"

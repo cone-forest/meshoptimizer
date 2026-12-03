@@ -14,9 +14,11 @@ struct clodDiffsimpContext
 	//     indexing model, not to match meshopt connectivity.
 	int snap_to_survivor;
 	// If non-NULL, each hook invocation appends a history the caller owns
-	// (destroy with diffsimp_historyDestroy). Approach 1.5 (Task 18) reads these.
+	// (destroy with diffsimp_historyDestroy). Approach 1.5 reads these.
 	// The hook does not see simplify_threshold, so a group clusterlod later
-	// marks terminal is still recorded.
+	// marks terminal is still recorded. Zip with clodChainBindHistories:
+	// entry i is emitted group i, not the i-th non-terminal group. The final
+	// root cluster is emitted with no entry.
 	std::vector<diffsimp_History*>* group_histories; // C++ test/baker only
 };
 

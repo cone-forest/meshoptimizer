@@ -2,6 +2,8 @@
 #include "meshoptimizer.h"
 #include "clusterlod.h"
 #include "clusterlod_diffsimp.h"
+#include "clusterlod_chain.h"
+#include "diffsimp/src/forward.h"
 
 #include <assert.h>
 #include <float.h>
@@ -450,6 +452,177 @@ int main()
 	for (size_t g = 0; g < free_bake.errors.size(); ++g)
 		assert(free_bake.errors[g] == FLT_MAX || (free_bake.errors[g] >= 0.f && free_bake.errors[g] < FLT_MAX));
 	printf("diffsimp free dag ok, groups=%d\n", free_bake.next_id);
+
+	// Chained VJP: gradients of a coarse cut reach a vertex removed by the
+	// first DiffSimp. group_histories is hook-call order, including any
+	// group clodBuild later marks terminal, and it is one shorter than the
+	// emitted list when the final root cluster is output with no hook call.
+	// clodChainBindHistories keeps that index alignment. It does not pack
+	// histories down onto the non-terminal subset.
+	{
+		clodDiffsimpContext chain_ctx = {};
+		chain_ctx.snap_to_survivor = 0;
+		chain_ctx.group_histories = new std::vector<diffsimp_History*>();
+		clodConfig chain_cfg = clodDefaultConfig(16);
+		clodUseDiffsimp(&chain_cfg, &chain_ctx);
+		Bake chain_bake = runBake(chain_cfg, wavy_mesh);
+		std::vector<diffsimp_History*>& histories = *chain_ctx.group_histories;
+		assert(histories.size() + 1 == chain_bake.groups.size() || histories.size() == chain_bake.groups.size());
+		assert(histories.size() >= 2);
+
+		std::vector<clodGroupRecord> records(chain_bake.groups.size());
+		clodChainBindHistories(records.data(), chain_bake.depths.data(), chain_bake.errors.data(), records.size(), histories.data(), histories.size(), chain_bake.mesh_vertex_count);
+
+		int depths_with_history = 0;
+		int prev_depth = -1;
+		size_t kept = 0;
+		for (size_t i = 0; i < records.size(); ++i)
+		{
+			const bool terminal = chain_bake.errors[i] == FLT_MAX;
+			const bool has_hook = i < histories.size();
+			if (has_hook && !terminal)
+			{
+				assert(records[i].history == histories[i]);
+				kept++;
+				if (records[i].depth != prev_depth)
+				{
+					depths_with_history++;
+					prev_depth = records[i].depth;
+				}
+			}
+			else
+				assert(records[i].history == NULL);
+			assert(records[i].group_id == int(i));
+			assert(records[i].vertex_count == chain_bake.mesh_vertex_count);
+		}
+		assert(depths_with_history >= 2);
+		assert(kept >= 2);
+
+		int coarse = -1;
+		for (size_t i = 0; i < records.size(); ++i)
+			if (records[i].history)
+				coarse = int(i);
+		assert(coarse >= 0);
+
+		const size_t n = chain_bake.mesh_vertex_count;
+		std::vector<unsigned char> cut(n, 0);
+		for (size_t g = 0; g < chain_bake.cluster_records.size(); ++g)
+			for (size_t c = 0; c < chain_bake.cluster_records[g].size(); ++c)
+			{
+				if (chain_bake.cluster_records[g][c].refined != coarse)
+					continue;
+				const std::vector<unsigned int>& ind = chain_bake.cluster_records[g][c].cluster_indices;
+				for (size_t k = 0; k < ind.size(); ++k)
+					if (ind[k] < n)
+						cut[ind[k]] = 1;
+			}
+		size_t ncut = 0;
+		for (size_t v = 0; v < n; ++v)
+			ncut += cut[v];
+		assert(ncut > 0);
+
+		std::vector<float> g_cut(n * 3, 0.f);
+		for (size_t v = 0; v < n; ++v)
+			if (cut[v])
+			{
+				g_cut[3 * v + 0] = 1.f;
+				g_cut[3 * v + 1] = 1.f;
+				g_cut[3 * v + 2] = 1.f;
+			}
+
+		diffsimp_Mesh original = {};
+		original.indices = idx.data();
+		original.index_count = idx.size();
+		original.vertex_positions = wavy.data();
+		original.vertex_count = n;
+		original.vertex_positions_stride = 12;
+
+		std::vector<float> g_input(n * 3, 0.f);
+		clodChainBackward(g_input.data(), g_cut.data(), records.data(), records.size(), &original);
+
+		// A vertex in the depth-0 group that is absent from the next level
+		// was removed by the first simplify. Its cut gradient has to travel
+		// through C_sigma; it is not itself a cut vertex.
+		std::vector<unsigned char> removed(n, 0);
+		std::vector<unsigned char> survived(n, 0);
+		const int fine_depth = records[0].depth;
+		for (size_t g = 0; g < chain_bake.depths.size(); ++g)
+		{
+			if (chain_bake.depths[g] != fine_depth || !records[g].history)
+				continue;
+			for (size_t c = 0; c < chain_bake.cluster_records[g].size(); ++c)
+			{
+				const std::vector<unsigned int>& ind = chain_bake.cluster_records[g][c].cluster_indices;
+				for (size_t k = 0; k < ind.size(); ++k)
+					if (ind[k] < n)
+						removed[ind[k]] = 1;
+			}
+			for (size_t p = 0; p < chain_bake.cluster_records.size(); ++p)
+				for (size_t c = 0; c < chain_bake.cluster_records[p].size(); ++c)
+				{
+					if (chain_bake.cluster_records[p][c].refined != int(g))
+						continue;
+					const std::vector<unsigned int>& ind = chain_bake.cluster_records[p][c].cluster_indices;
+					for (size_t k = 0; k < ind.size(); ++k)
+						if (ind[k] < n)
+							survived[ind[k]] = 1;
+				}
+		}
+		int best = -1;
+		float best_mag = 0.f;
+		for (size_t v = 0; v < n; ++v)
+		{
+			if (!removed[v] || survived[v] || cut[v])
+				continue;
+			float mag = fabsf(g_input[3 * v]) + fabsf(g_input[3 * v + 1]) + fabsf(g_input[3 * v + 2]);
+			if (mag > best_mag)
+			{
+				best_mag = mag;
+				best = int(v);
+			}
+		}
+		assert(best >= 0);
+		assert(best_mag > 1e-2f);
+
+		auto replayLoss = [&](const std::vector<float>& base) {
+			std::vector<float> cur = base;
+			std::vector<float> out(n * 3);
+			for (size_t i = 0; i < records.size(); ++i)
+			{
+				if (!records[i].history)
+					continue;
+				diffsimp_Mesh replay_mesh = {};
+				replay_mesh.indices = original.indices;
+				replay_mesh.index_count = original.index_count;
+				replay_mesh.vertex_positions = cur.data();
+				replay_mesh.vertex_count = n;
+				replay_mesh.vertex_positions_stride = 12;
+				diffsimp_replayForward(out.data(), NULL, NULL, records[i].history, &replay_mesh);
+				cur.swap(out);
+			}
+			double loss = 0.0;
+			for (size_t v = 0; v < n; ++v)
+				if (cut[v])
+					loss += double(cur[3 * v]) + double(cur[3 * v + 1]) + double(cur[3 * v + 2]);
+			return loss;
+		};
+
+		const float eps = 1e-4f;
+		for (int k = 0; k < 3; ++k)
+		{
+			std::vector<float> pos_p = wavy, pos_m = wavy;
+			pos_p[3 * best + k] += eps;
+			pos_m[3 * best + k] -= eps;
+			double fd = (replayLoss(pos_p) - replayLoss(pos_m)) / (2.0 * double(eps));
+			double err = fabs(double(g_input[3 * best + k]) - fd);
+			assert(err < 5e-3);
+		}
+		printf("chain backward fd ok, removed vertex=%d |g|=%g depths=%d\n", best, best_mag, depths_with_history);
+
+		for (size_t h = 0; h < histories.size(); ++h)
+			diffsimp_historyDestroy(histories[h]);
+		delete chain_ctx.group_histories;
+	}
 
 	return 0;
 }

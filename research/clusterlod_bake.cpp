@@ -458,20 +458,25 @@ int main(int argc, char** argv)
 
 	clodConfig config = clodDefaultConfig(128);
 	clodDiffsimpContext diff_ctx = {};
+	std::vector<diffsimp_History*> histories;
 	if (mode == 1)
 	{
 		diff_ctx.snap_to_survivor = 0;
+		diff_ctx.group_histories = &histories;
 		clodUseDiffsimp(&config, &diff_ctx);
 	}
 	else if (mode == 2)
 	{
 		diff_ctx.snap_to_survivor = 1;
+		diff_ctx.group_histories = &histories;
 		clodUseDiffsimp(&config, &diff_ctx);
 	}
 
 	BakeOut bake = {};
 	bake.vertex_count = mesh.vertex_count;
 	clodBuild(config, mesh, &bake, recordBake);
+	for (size_t h = 0; h < histories.size(); ++h)
+		diffsimp_historyDestroy(histories[h]);
 
 	if (!dagOk(bake))
 		return 1;
