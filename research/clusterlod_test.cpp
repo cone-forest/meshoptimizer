@@ -3,15 +3,27 @@
 #include "clusterlod.h"
 
 #include <assert.h>
+#include <float.h>
 #include <stdio.h>
 #include <vector>
 #include <string.h>
+#include <map>
+
+struct ClusterRecord
+{
+	bool had_positions;
+	std::vector<float> positions;
+	size_t vertex_count;
+	size_t positions_stride;
+};
 
 struct Bake
 {
 	std::vector<unsigned int> indices;
 	std::vector<int> groups; // group id per cluster block
 	std::vector<float> errors;
+	std::vector<std::vector<ClusterRecord>> cluster_records;
+	size_t mesh_vertex_count;
 	int next_id;
 };
 
@@ -20,12 +32,25 @@ static int recordGroup(void* ctx, clodGroup group, const clodCluster* clusters, 
 	Bake* bake = (Bake*)ctx;
 	int id = bake->next_id++;
 	bake->errors.push_back(group.simplified.error);
+	std::vector<ClusterRecord> group_records;
 	for (size_t i = 0; i < cluster_count; ++i)
 	{
 		bake->indices.insert(bake->indices.end(), clusters[i].indices, clusters[i].indices + clusters[i].index_count);
 		bake->indices.push_back(0xFFFFFFFFu); // cluster separator
+		ClusterRecord rec = {};
+		rec.had_positions = clusters[i].vertex_positions != NULL;
+		rec.vertex_count = clusters[i].vertex_count;
+		rec.positions_stride = clusters[i].vertex_positions_stride;
+		if (rec.had_positions)
+		{
+			size_t stride_floats = clusters[i].vertex_positions_stride / sizeof(float);
+			rec.positions.assign(clusters[i].vertex_positions,
+			    clusters[i].vertex_positions + bake->mesh_vertex_count * stride_floats);
+		}
+		group_records.push_back(rec);
 	}
 	bake->groups.push_back(int(cluster_count));
+	bake->cluster_records.push_back(group_records);
 	return id;
 }
 
@@ -68,6 +93,7 @@ static clodMesh makeMesh(const std::vector<unsigned int>& idx, const std::vector
 static Bake runBake(clodConfig config, const clodMesh& mesh)
 {
 	Bake bake = {};
+	bake.mesh_vertex_count = mesh.vertex_count;
 	clodBuild(config, mesh, &bake, recordGroup);
 	return bake;
 }
@@ -97,6 +123,25 @@ static size_t passthroughSimplify(void* simplify_context, unsigned int* destinat
 	    vertex_lock, target_index_count, FLT_MAX, options, result_error);
 	memcpy(destination, dest.data(), n * sizeof(unsigned int));
 	return n;
+}
+
+static size_t liftInterior(void* simplify_context, unsigned int* destination, const unsigned int* indices, size_t index_count, float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, const unsigned char* vertex_lock, size_t target_index_count, float* result_error)
+{
+	(void)simplify_context;
+	(void)target_index_count;
+	memcpy(destination, indices, index_count * sizeof(unsigned int));
+	size_t stride = vertex_positions_stride / sizeof(float);
+	(void)vertex_count;
+	for (size_t i = 0; i < index_count; ++i)
+	{
+		unsigned int v = indices[i];
+		if (vertex_lock && (vertex_lock[v] & 1))
+			continue;
+		vertex_positions[v * stride + 2] += 0.25f;
+	}
+	*result_error = 0.f;
+	// Shrink by one triangle so the build can converge while indices still cover all lifted verts.
+	return index_count > 3 ? index_count - 3 : index_count;
 }
 
 int main()
@@ -132,6 +177,50 @@ int main()
 	Bake hook_nf = runBake(hooked, mesh);
 	assert(stock_nf.indices == hook_nf.indices);
 	printf("passthrough hook ok\n");
+
+	for (size_t g = 0; g < stock.cluster_records.size(); ++g)
+		for (size_t c = 0; c < stock.cluster_records[g].size(); ++c)
+			assert(!stock.cluster_records[g][c].had_positions);
+
+	clodConfig lifted = clodDefaultConfig(16);
+	lifted.simplify_fallback_sloppy = false;
+	lifted.simplify_fallback_permissive = false;
+	lifted.simplify_threshold = 2.f;
+	lifted.simplify = liftInterior;
+	Bake lifted_bake = runBake(lifted, mesh);
+	assert(lifted_bake.cluster_records.size() > 0);
+	for (size_t g = 0; g < lifted_bake.errors.size(); ++g)
+		assert(lifted_bake.errors[g] >= 0.24f || lifted_bake.errors[g] == FLT_MAX);
+
+	std::map<unsigned, float> seam_z;
+	bool saw_lift = false;
+	for (size_t g = 0; g < lifted_bake.cluster_records.size(); ++g)
+	{
+		for (size_t c = 0; c < lifted_bake.cluster_records[g].size(); ++c)
+		{
+			const ClusterRecord& rec = lifted_bake.cluster_records[g][c];
+			assert(rec.had_positions);
+			assert(rec.positions_stride == 12);
+			size_t stride = rec.positions_stride / sizeof(float);
+			for (size_t v = 0; v < lifted_bake.mesh_vertex_count; ++v)
+			{
+				float z = rec.positions[v * stride + 2];
+				if (z >= 0.24f)
+					saw_lift = true;
+				else
+				{
+					assert(z == 0.f);
+					std::map<unsigned, float>::iterator it = seam_z.find(unsigned(v));
+					if (it == seam_z.end())
+						seam_z[unsigned(v)] = z;
+					else
+						assert(it->second == z);
+				}
+			}
+		}
+	}
+	assert(saw_lift);
+	printf("lift interior ok, groups=%d\n", lifted_bake.next_id);
 
 	return 0;
 }
