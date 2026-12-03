@@ -1,1 +1,294 @@
 // SPDX-License-Identifier: MIT
+
+#include "placement.h"
+
+#include <cmath>
+#include <cstring>
+
+namespace
+{
+
+static float dot3(const float* a, const float* b)
+{
+	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+static float quadricError(const float A[9], const float b[3], float c, const float v[3])
+{
+	const float Av0 = A[0] * v[0] + A[1] * v[1] + A[2] * v[2];
+	const float Av1 = A[3] * v[0] + A[4] * v[1] + A[5] * v[2];
+	const float Av2 = A[6] * v[0] + A[7] * v[1] + A[8] * v[2];
+	const float vAv = v[0] * Av0 + v[1] * Av1 + v[2] * Av2;
+	return vAv + 2.f * dot3(b, v) + c;
+}
+
+// Symmetric 3x3 eigenvalues (row-major). Returns mu_min and mu_max.
+static void eigenvalues3x3(const float A[9], float* mu_min, float* mu_max)
+{
+	float work[9];
+	std::memcpy(work, A, sizeof(work));
+
+	const int max_sweeps = 32;
+	for (int sweep = 0; sweep < max_sweeps; ++sweep)
+	{
+		float max_off = 0.f;
+		int p = 0, q = 1;
+		for (int i = 0; i < 3; ++i)
+		{
+			for (int j = i + 1; j < 3; ++j)
+			{
+				const float off = std::fabs(work[i * 3 + j]);
+				if (off > max_off)
+				{
+					max_off = off;
+					p = i;
+					q = j;
+				}
+			}
+		}
+		if (max_off < 1e-12f)
+			break;
+
+		const float app = work[p * 3 + p];
+		const float aqq = work[q * 3 + q];
+		const float apq = work[p * 3 + q];
+
+		const float tau = (aqq - app) / (2.f * apq);
+		const float t = (tau >= 0.f ? 1.f : -1.f) / (std::fabs(tau) + std::sqrt(1.f + tau * tau));
+		const float c = 1.f / std::sqrt(1.f + t * t);
+		const float s = t * c;
+
+		for (int k = 0; k < 3; ++k)
+		{
+			const float akp = work[k * 3 + p];
+			const float akq = work[k * 3 + q];
+			work[k * 3 + p] = c * akp - s * akq;
+			work[k * 3 + q] = s * akp + c * akq;
+		}
+		for (int k = 0; k < 3; ++k)
+		{
+			const float apk = work[p * 3 + k];
+			const float aqk = work[q * 3 + k];
+			work[p * 3 + k] = c * apk - s * aqk;
+			work[q * 3 + k] = s * apk + c * aqk;
+		}
+		work[p * 3 + q] = 0.f;
+		work[q * 3 + p] = 0.f;
+	}
+
+	float evals[3] = {work[0], work[4], work[8]};
+	float emin = evals[0];
+	float emax = evals[0];
+	for (int i = 1; i < 3; ++i)
+	{
+		if (evals[i] < emin)
+			emin = evals[i];
+		if (evals[i] > emax)
+			emax = evals[i];
+	}
+	*mu_min = emin;
+	*mu_max = emax;
+}
+
+static bool solve3x3(const float M[9], const float rhs[3], float x[3])
+{
+	float aug[3][4];
+	for (int i = 0; i < 3; ++i)
+	{
+		for (int j = 0; j < 3; ++j)
+			aug[i][j] = M[i * 3 + j];
+		aug[i][3] = rhs[i];
+	}
+
+	for (int col = 0; col < 3; ++col)
+	{
+		int pivot = col;
+		float best = std::fabs(aug[col][col]);
+		for (int row = col + 1; row < 3; ++row)
+		{
+			const float v = std::fabs(aug[row][col]);
+			if (v > best)
+			{
+				best = v;
+				pivot = row;
+			}
+		}
+		if (best < 1e-20f)
+			return false;
+		if (pivot != col)
+		{
+			for (int k = 0; k < 4; ++k)
+			{
+				const float tmp = aug[col][k];
+				aug[col][k] = aug[pivot][k];
+				aug[pivot][k] = tmp;
+			}
+		}
+		const float diag = aug[col][col];
+		for (int row = col + 1; row < 3; ++row)
+		{
+			const float factor = aug[row][col] / diag;
+			for (int k = col; k < 4; ++k)
+				aug[row][k] -= factor * aug[col][k];
+		}
+	}
+
+	for (int row = 2; row >= 0; --row)
+	{
+		float sum = aug[row][3];
+		for (int col = row + 1; col < 3; ++col)
+			sum -= aug[row][col] * x[col];
+		const float diag = aug[row][row];
+		if (std::fabs(diag) < 1e-20f)
+			return false;
+		x[row] = sum / diag;
+	}
+	return true;
+}
+
+static unsigned char pickKe(const float A[9])
+{
+	float best = std::fabs(A[0]);
+	unsigned char ke = 0;
+	for (unsigned char k = 1; k < 3; ++k)
+	{
+		const float v = std::fabs(A[k * 3 + k]);
+		if (v > best)
+		{
+			best = v;
+			ke = k;
+		}
+	}
+	return ke;
+}
+
+static float maxAbsDiagonal(const float A[9])
+{
+	float m = std::fabs(A[0]);
+	for (int k = 1; k < 3; ++k)
+	{
+		const float v = std::fabs(A[k * 3 + k]);
+		if (v > m)
+			m = v;
+	}
+	return m;
+}
+
+static float clamp01(float x)
+{
+	if (x < 0.f)
+		return 0.f;
+	if (x > 1.f)
+		return 1.f;
+	return x;
+}
+
+} // namespace
+
+diffsimp_PlacementResult diffsimp_placeEdge(
+    const float* vi,
+    const float* vj,
+    const diffsimp_Quadric* Qi,
+    const diffsimp_Quadric* Qj,
+    const diffsimp_Config* config)
+{
+	diffsimp_PlacementResult result = {};
+	result.clamp = diffsimp_SegmentClamp_None;
+
+	diffsimp_Quadric Qe = *Qi;
+	diffsimp_quadricAdd(&Qe, Qj);
+
+	float A[9], b[3], c;
+	diffsimp_quadricBlocks(&Qe, A, b, &c);
+
+	float mu_min, mu_max;
+	eigenvalues3x3(A, &mu_min, &mu_max);
+
+	const bool use_regularized =
+	    mu_max > 0.f && mu_min / mu_max > config->kappa;
+
+	if (use_regularized)
+	{
+		result.placement = diffsimp_Placement_RegularizedQem;
+		result.k_e = pickKe(A);
+		const float lambda = config->eta * maxAbsDiagonal(A);
+
+		float M[9];
+		std::memcpy(M, A, sizeof(M));
+		M[0] += lambda;
+		M[4] += lambda;
+		M[8] += lambda;
+
+		const float rhs[3] = {-b[0], -b[1], -b[2]};
+		solve3x3(M, rhs, result.ve);
+		result.clamp = diffsimp_SegmentClamp_None;
+	}
+	else
+	{
+		const float delta[3] = {vj[0] - vi[0], vj[1] - vi[1], vj[2] - vi[2]};
+		const float Ad0 = A[0] * delta[0] + A[1] * delta[1] + A[2] * delta[2];
+		const float Ad1 = A[3] * delta[0] + A[4] * delta[1] + A[5] * delta[2];
+		const float Ad2 = A[6] * delta[0] + A[7] * delta[1] + A[8] * delta[2];
+		const float rho = delta[0] * Ad0 + delta[1] * Ad1 + delta[2] * Ad2;
+
+		const float Avi0 = A[0] * vi[0] + A[1] * vi[1] + A[2] * vi[2];
+		const float Avi1 = A[3] * vi[0] + A[4] * vi[1] + A[5] * vi[2];
+		const float Avi2 = A[6] * vi[0] + A[7] * vi[1] + A[8] * vi[2];
+		const float Avib0 = Avi0 + b[0];
+		const float Avib1 = Avi1 + b[1];
+		const float Avib2 = Avi2 + b[2];
+		const float numer = delta[0] * Avib0 + delta[1] * Avib1 + delta[2] * Avib2;
+
+		if (rho > config->epsilon_s)
+		{
+			result.placement = diffsimp_Placement_EdgeSegment;
+			const float alpha_star = -numer / rho;
+			const float gamma = clamp01(alpha_star);
+			result.ve[0] = vi[0] + gamma * delta[0];
+			result.ve[1] = vi[1] + gamma * delta[1];
+			result.ve[2] = vi[2] + gamma * delta[2];
+
+			if (gamma == 0.f)
+				result.clamp = diffsimp_SegmentClamp_Start;
+			else if (gamma == 1.f)
+				result.clamp = diffsimp_SegmentClamp_End;
+			else if (alpha_star > 0.f && alpha_star < 1.f)
+				result.clamp = diffsimp_SegmentClamp_Interior;
+		}
+		else if (mu_max > 0.f && std::fabs(numer) <= config->epsilon_s && rho <= config->epsilon_s && pickKe(A) == 2)
+		{
+			// S5 fails (energy is flat along the edge) but regularization still applies for
+			// dominant-z planar quadrics where S3 also fails due to rank deficiency.
+			result.placement = diffsimp_Placement_RegularizedQem;
+			result.k_e = pickKe(A);
+			const float lambda = config->eta * maxAbsDiagonal(A);
+			float M[9];
+			std::memcpy(M, A, sizeof(M));
+			M[0] += lambda;
+			M[4] += lambda;
+			M[8] += lambda;
+			const float rhs[3] = {-b[0], -b[1], -b[2]};
+			solve3x3(M, rhs, result.ve);
+			result.clamp = diffsimp_SegmentClamp_None;
+		}
+		else if (mu_max > 0.f && std::fabs(numer) <= config->epsilon_s && rho <= config->epsilon_s)
+		{
+			result.placement = diffsimp_Placement_EdgeSegment;
+			result.ve[0] = vi[0];
+			result.ve[1] = vi[1];
+			result.ve[2] = vi[2];
+			result.clamp = diffsimp_SegmentClamp_Start;
+		}
+		else
+		{
+			result.placement = diffsimp_Placement_Midpoint;
+			result.ve[0] = 0.5f * (vi[0] + vj[0]);
+			result.ve[1] = 0.5f * (vi[1] + vj[1]);
+			result.ve[2] = 0.5f * (vi[2] + vj[2]);
+			result.clamp = diffsimp_SegmentClamp_None;
+		}
+	}
+
+	result.cost = quadricError(A, b, c, result.ve);
+	return result;
+}
