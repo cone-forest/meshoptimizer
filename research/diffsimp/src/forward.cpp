@@ -7,6 +7,7 @@
 #include "quadric.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -25,6 +26,69 @@ static bool isLocked(const unsigned char* vertex_lock, unsigned int v)
 {
 	return vertex_lock && (vertex_lock[v] & 1);
 }
+
+static float dot3(const float* a, const float* b)
+{
+	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+static float quadricErrorAt(const diffsimp_Quadric& Qe, const float v[3])
+{
+	float A[9], b[3], c;
+	diffsimp_quadricBlocks(&Qe, A, b, &c);
+	const float Av0 = A[0] * v[0] + A[1] * v[1] + A[2] * v[2];
+	const float Av1 = A[3] * v[0] + A[4] * v[1] + A[5] * v[2];
+	const float Av2 = A[6] * v[0] + A[7] * v[1] + A[8] * v[2];
+	const float vAv = v[0] * Av0 + v[1] * Av1 + v[2] * Av2;
+	return vAv + 2.f * dot3(b, v) + c;
+}
+
+#ifndef NDEBUG
+static void debugAssertLockedPreserved(
+    const unsigned char* vertex_lock,
+    const float* input_positions,
+    const float* output_positions,
+    size_t stride_bytes,
+    const std::vector<unsigned int>& live,
+    size_t vertex_count)
+{
+	if (!vertex_lock)
+		return;
+
+	std::vector<unsigned char> still_live(vertex_count, 0);
+	for (unsigned int idx : live)
+	{
+		if (idx < vertex_count)
+			still_live[idx] = 1;
+	}
+
+	if (!live.empty())
+	{
+		for (size_t v = 0; v < vertex_count; ++v)
+		{
+			if (!isLocked(vertex_lock, (unsigned int)v))
+				continue;
+			assert(still_live[v] && "locked vertex was removed from the mesh");
+			const float* in = vertexPos(input_positions, stride_bytes, (unsigned int)v);
+			const float* out = vertexPos(output_positions, stride_bytes, (unsigned int)v);
+			for (int k = 0; k < 3; ++k)
+				assert(std::fabs(in[k] - out[k]) <= 1e-5f);
+		}
+	}
+	else
+	{
+		for (size_t v = 0; v < vertex_count; ++v)
+		{
+			if (!isLocked(vertex_lock, (unsigned int)v) || !still_live[v])
+				continue;
+			const float* in = vertexPos(input_positions, stride_bytes, (unsigned int)v);
+			const float* out = vertexPos(output_positions, stride_bytes, (unsigned int)v);
+			for (int k = 0; k < 3; ++k)
+				assert(std::fabs(in[k] - out[k]) <= 1e-5f);
+		}
+	}
+}
+#endif
 
 static std::pair<unsigned int, unsigned int> undirectedKey(unsigned int a, unsigned int b)
 {
@@ -195,7 +259,9 @@ void diffsimp_buildEdges(
 				std::memcpy(edge.place.ve, vj, sizeof(edge.place.ve));
 				edge.place.clamp = diffsimp_SegmentClamp_End;
 			}
-			// TODO(Task 7): recompute place.cost = E(ve) after snapping to locked endpoint.
+			diffsimp_Quadric Qe = vertex_quadrics[i];
+			diffsimp_quadricAdd(&Qe, &vertex_quadrics[j]);
+			edge.place.cost = quadricErrorAt(Qe, edge.place.ve);
 		}
 
 		edges->push_back(edge);
@@ -494,6 +560,16 @@ size_t diffsimp_simplify(
 				pass_collapses++;
 				live_vertices = countLiveVertices(live.data(), live.size(), mesh->vertex_count);
 
+#ifndef NDEBUG
+				debugAssertLockedPreserved(
+				    mesh->vertex_lock,
+				    mesh->vertex_positions,
+				    positions_out,
+				    stride,
+				    live,
+				    mesh->vertex_count);
+#endif
+
 				if (budgetsSatisfied(live_vertices, live.size(), config))
 					break;
 				if (config->target_index_count > 0 && live.size() <= config->target_index_count)
@@ -551,6 +627,16 @@ size_t diffsimp_simplify(
 			std::memcpy(out, in, sizeof(float) * 3);
 		}
 	}
+
+#ifndef NDEBUG
+	debugAssertLockedPreserved(
+	    mesh->vertex_lock,
+	    mesh->vertex_positions,
+	    positions_out,
+	    stride,
+	    live,
+	    mesh->vertex_count);
+#endif
 
 	const size_t n = copyIndicesToDestination(destination, live);
 	if (history)
