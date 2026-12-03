@@ -277,4 +277,10 @@ if(MESHOPT_BUILD_DIFFSIMP)
     if(MESHOPT_DIFFSIMP_CUDA)
         target_sources(test_diffsimp PRIVATE research/diffsimp/tests/test_cuda.cpp)
     endif()
+
+    add_executable(clusterlod_diffsimp_test
+        research/clusterlod_test.cpp)
+    set_target_properties(clusterlod_diffsimp_test PROPERTIES CXX_STANDARD 11)
+    target_include_directories(clusterlod_diffsimp_test PRIVATE demo src)
+    target_link_libraries(clusterlod_diffsimp_test PRIVATE meshoptimizer)
 endif()

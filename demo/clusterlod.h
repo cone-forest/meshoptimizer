@@ -12,6 +12,21 @@
 
 #include <stddef.h>
 
+// Optional group simplifier. NULL keeps stock behaviour
+// (meshopt_simplifyWithAttributes plus the existing permissive/sloppy fallbacks).
+// When non-NULL, this replaces the primary simplify path only.
+// simplify_fallback_permissive and simplify_fallback_sloppy are not used:
+// if the callback returns more than simplify_threshold of the input triangles,
+// the group is marked terminal, as when regular simplification is stuck.
+//
+// destination has capacity index_count.
+// vertex_positions is a writable working buffer (vertex_count entries, stride in bytes)
+// that the callback may update for unlocked interiors. Locked vertices (bit 0 of
+// vertex_lock) must keep their incoming positions.
+// result_error is an absolute mesh-space simplification error.
+// Returns the simplified index count (multiple of 3).
+typedef size_t (*clodSimplify)(void* simplify_context, unsigned int* destination, const unsigned int* indices, size_t index_count, float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, const unsigned char* vertex_lock, size_t target_index_count, float* result_error);
+
 struct clodConfig
 {
 	// configuration of each cluster; maps to meshopt_buildMeshlets* parameters
@@ -71,6 +86,9 @@ struct clodConfig
 	// should clodCluster::indices be optimized for locality; helps with rasterization performance and ray tracing performance in fast-build modes
 	bool optimize_clusters;
 	int optimize_clusters_level;
+
+	clodSimplify simplify;
+	void* simplify_context;
 };
 
 struct clodMesh
@@ -455,9 +473,57 @@ static void simplifyFallback(std::vector<unsigned int>& lod, const clodMesh& mes
 		lod[i] = subset[lod[i]].id;
 }
 
+static void applyEdgeLimit(float* error, const clodConfig& config, const clodMesh& mesh, const std::vector<unsigned int>& indices)
+{
+	if (config.simplify_error_edge_limit <= 0)
+		return;
+
+	float max_edge_sq = 0;
+
+	for (size_t i = 0; i < indices.size(); i += 3)
+	{
+		unsigned int a = indices[i + 0], b = indices[i + 1], c = indices[i + 2];
+		assert(a < mesh.vertex_count && b < mesh.vertex_count && c < mesh.vertex_count);
+
+		const float* va = &mesh.vertex_positions[a * (mesh.vertex_positions_stride / sizeof(float))];
+		const float* vb = &mesh.vertex_positions[b * (mesh.vertex_positions_stride / sizeof(float))];
+		const float* vc = &mesh.vertex_positions[c * (mesh.vertex_positions_stride / sizeof(float))];
+
+		// compute squared edge lengths
+		float eab = (va[0] - vb[0]) * (va[0] - vb[0]) + (va[1] - vb[1]) * (va[1] - vb[1]) + (va[2] - vb[2]) * (va[2] - vb[2]);
+		float eac = (va[0] - vc[0]) * (va[0] - vc[0]) + (va[1] - vc[1]) * (va[1] - vc[1]) + (va[2] - vc[2]) * (va[2] - vc[2]);
+		float ebc = (vb[0] - vc[0]) * (vb[0] - vc[0]) + (vb[1] - vc[1]) * (vb[1] - vc[1]) + (vb[2] - vc[2]) * (vb[2] - vc[2]);
+
+		float emax = std::max(std::max(eab, eac), ebc);
+		float emin = std::min(std::min(eab, eac), ebc);
+
+		// we prefer using min edge length to reduce the number of triangles <1px thick, but need some stopgap for thin and long triangles like wires
+		max_edge_sq = std::max(max_edge_sq, std::max(emin, emax / 4));
+	}
+
+	// adjust the error to limit it for dense clusters based on edge lengths
+	*error = std::min(*error, sqrtf(max_edge_sq) * config.simplify_error_edge_limit);
+}
+
 static void simplify(std::vector<unsigned int>& lod, const clodConfig& config, const clodMesh& mesh, const std::vector<unsigned int>& indices, const std::vector<unsigned char>& locks, size_t target_count, float* error)
 {
 	assert(target_count <= indices.size());
+
+	if (config.simplify)
+	{
+		lod.resize(indices.size());
+		float* positions = const_cast<float*>(mesh.vertex_positions);
+		lod.resize(config.simplify(config.simplify_context, &lod[0], &indices[0], indices.size(),
+		    positions, mesh.vertex_count, mesh.vertex_positions_stride,
+		    locks.empty() ? NULL : &locks[0], target_count, error));
+
+		if (lod.empty() && !indices.empty())
+			lod.assign(indices.begin(), indices.begin() + 3);
+
+		applyEdgeLimit(error, config, mesh, indices);
+		return;
+	}
+
 	lod.resize(indices.size());
 
 	unsigned int options = meshopt_SimplifySparse | meshopt_SimplifyErrorAbsolute;
@@ -493,35 +559,7 @@ static void simplify(std::vector<unsigned int>& lod, const clodConfig& config, c
 	if (lod.empty() && !indices.empty())
 		lod.assign(indices.begin(), indices.begin() + 3);
 
-	// optionally limit error by edge length, aiming to remove subpixel triangles even if the attribute error is high
-	if (config.simplify_error_edge_limit > 0)
-	{
-		float max_edge_sq = 0;
-
-		for (size_t i = 0; i < indices.size(); i += 3)
-		{
-			unsigned int a = indices[i + 0], b = indices[i + 1], c = indices[i + 2];
-			assert(a < mesh.vertex_count && b < mesh.vertex_count && c < mesh.vertex_count);
-
-			const float* va = &mesh.vertex_positions[a * (mesh.vertex_positions_stride / sizeof(float))];
-			const float* vb = &mesh.vertex_positions[b * (mesh.vertex_positions_stride / sizeof(float))];
-			const float* vc = &mesh.vertex_positions[c * (mesh.vertex_positions_stride / sizeof(float))];
-
-			// compute squared edge lengths
-			float eab = (va[0] - vb[0]) * (va[0] - vb[0]) + (va[1] - vb[1]) * (va[1] - vb[1]) + (va[2] - vb[2]) * (va[2] - vb[2]);
-			float eac = (va[0] - vc[0]) * (va[0] - vc[0]) + (va[1] - vc[1]) * (va[1] - vc[1]) + (va[2] - vc[2]) * (va[2] - vc[2]);
-			float ebc = (vb[0] - vc[0]) * (vb[0] - vc[0]) + (vb[1] - vc[1]) * (vb[1] - vc[1]) + (vb[2] - vc[2]) * (vb[2] - vc[2]);
-
-			float emax = std::max(std::max(eab, eac), ebc);
-			float emin = std::min(std::min(eab, eac), ebc);
-
-			// we prefer using min edge length to reduce the number of triangles <1px thick, but need some stopgap for thin and long triangles like wires
-			max_edge_sq = std::max(max_edge_sq, std::max(emin, emax / 4));
-		}
-
-		// adjust the error to limit it for dense clusters based on edge lengths
-		*error = std::min(*error, sqrtf(max_edge_sq) * config.simplify_error_edge_limit);
-	}
+	applyEdgeLimit(error, config, mesh, indices);
 }
 
 static int outputGroup(const clodConfig& config, const clodMesh& mesh, const Cluster* group, size_t group_size, const std::vector<unsigned int>& cluster_indices, const clodBounds& simplified, int depth, void* output_context, clodOutput output_callback)
