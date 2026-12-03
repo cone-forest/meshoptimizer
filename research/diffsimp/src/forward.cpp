@@ -2,7 +2,9 @@
 
 #include "diffsimp.h"
 #include "forward.h"
+#include "history_internal.h"
 #include "placement.h"
+#include "quadric.h"
 
 #include <algorithm>
 #include <cmath>
@@ -53,6 +55,82 @@ static bool betterEdgeCandidate(float cost_a, unsigned int ia, unsigned int ja, 
 	if (cost_b < cost_a)
 		return false;
 	return lexEdgeLess(ia, ja, ib, jb);
+}
+
+static float* vertexPosMut(float* positions, size_t stride_bytes, unsigned int index)
+{
+	return reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(positions) + stride_bytes * index);
+}
+
+static void copyVertexPositions(float* dst, size_t dst_stride, const float* src, size_t src_stride, size_t vertex_count)
+{
+	for (size_t v = 0; v < vertex_count; ++v)
+	{
+		const float* in = vertexPos(src, src_stride, (unsigned int)v);
+		float* out = vertexPosMut(dst, dst_stride, (unsigned int)v);
+		std::memcpy(out, in, sizeof(float) * 3);
+	}
+}
+
+static size_t countLiveVertices(const unsigned int* indices, size_t index_count, size_t vertex_count)
+{
+	std::vector<unsigned char> live(vertex_count, 0);
+	for (size_t i = 0; i < index_count; ++i)
+	{
+		if (indices[i] < vertex_count)
+			live[indices[i]] = 1;
+	}
+	size_t n = 0;
+	for (size_t v = 0; v < vertex_count; ++v)
+		n += live[v] ? 1 : 0;
+	return n;
+}
+
+static void removeDegenerateTriangles(std::vector<unsigned int>* indices)
+{
+	std::vector<unsigned int> out;
+	out.reserve(indices->size());
+	for (size_t t = 0; t + 2 < indices->size(); t += 3)
+	{
+		const unsigned int a = (*indices)[t];
+		const unsigned int b = (*indices)[t + 1];
+		const unsigned int c = (*indices)[t + 2];
+		if (a == b || b == c || c == a)
+			continue;
+		out.push_back(a);
+		out.push_back(b);
+		out.push_back(c);
+	}
+	*indices = std::move(out);
+}
+
+static void replaceVertexInIndices(std::vector<unsigned int>* indices, unsigned int removed, unsigned int survivor)
+{
+	for (size_t i = 0; i < indices->size(); ++i)
+	{
+		if ((*indices)[i] == removed)
+			(*indices)[i] = survivor;
+	}
+}
+
+static bool budgetsSatisfied(
+    size_t live_vertices,
+    size_t index_count,
+    const diffsimp_Config* config)
+{
+	if (live_vertices > config->target_vertex_count)
+		return false;
+	if (config->target_index_count > 0 && index_count > config->target_index_count)
+		return false;
+	return true;
+}
+
+static size_t copyIndicesToDestination(unsigned int* destination, const std::vector<unsigned int>& live)
+{
+	if (live.empty())
+		return 0;
+	std::memcpy(destination, live.data(), live.size() * sizeof(unsigned int));
+	return live.size();
 }
 
 } // namespace
@@ -248,10 +326,231 @@ size_t diffsimp_simplify(
 	const diffsimp_Mesh* mesh,
 	const diffsimp_Config* config)
 {
-	(void)destination;
-	(void)positions_out;
-	(void)history;
-	(void)mesh;
-	(void)config;
-	return 0;
+	if (mesh == nullptr || config == nullptr || destination == nullptr || positions_out == nullptr)
+		return 0;
+	if (mesh->index_count < 3 || mesh->vertex_count == 0)
+		return 0;
+
+	const size_t stride = mesh->vertex_positions_stride;
+	copyVertexPositions(positions_out, stride, mesh->vertex_positions, stride, mesh->vertex_count);
+
+	std::vector<unsigned int> live(mesh->indices, mesh->indices + mesh->index_count);
+	removeDegenerateTriangles(&live);
+
+	if (history)
+	{
+		diffsimp_historyClear(history);
+		diffsimp_historyRecordInput(
+		    history,
+		    mesh->indices,
+		    mesh->index_count,
+		    mesh->vertex_positions,
+		    mesh->vertex_count,
+		    stride,
+		    mesh->vertex_lock);
+	}
+
+	const size_t K = config->target_vertex_count;
+	size_t live_vertices = countLiveVertices(live.data(), live.size(), mesh->vertex_count);
+
+	if (budgetsSatisfied(live_vertices, live.size(), config))
+	{
+		const size_t n = copyIndicesToDestination(destination, live);
+		if (history)
+			diffsimp_historyRecordFinal(history, live.data(), live.size());
+		return n;
+	}
+
+	std::vector<diffsimp_Quadric> vertex_quadrics(mesh->vertex_count);
+	float tau = config->tau1;
+
+	for (;;)
+	{
+		if (budgetsSatisfied(live_vertices, live.size(), config))
+			break;
+
+		for (diffsimp_Quadric& q : vertex_quadrics)
+			diffsimp_quadricZero(&q);
+
+		const float mean_area = diffsimp_computeQuadrics(
+		    vertex_quadrics.data(),
+		    live.data(),
+		    live.size(),
+		    positions_out,
+		    mesh->vertex_count,
+		    stride);
+
+		if (history)
+		{
+			diffsimp_historyBeginPass(
+			    history,
+			    live.data(),
+			    live.size(),
+			    positions_out,
+			    mesh->vertex_count,
+			    stride,
+			    mean_area);
+		}
+
+		size_t pass_collapses = 0;
+
+		for (;;)
+		{
+			if (budgetsSatisfied(live_vertices, live.size(), config))
+				break;
+
+			std::vector<diffsimp_Edge> edges;
+			diffsimp_buildEdges(
+			    &edges,
+			    live.data(),
+			    live.size(),
+			    positions_out,
+			    stride,
+			    vertex_quadrics.data(),
+			    mesh->vertex_lock,
+			    config);
+
+			std::vector<unsigned char> selected;
+			diffsimp_selectIndependent(&selected, edges, live.data(), live.size(), tau);
+
+			size_t nsel = 0;
+			for (unsigned char s : selected)
+				nsel += s ? 1 : 0;
+
+			if (nsel == 0)
+				break;
+
+			size_t max_keep = live_vertices > K ? live_vertices - K : 0;
+			if (config->target_index_count > 0 && live.size() > config->target_index_count)
+			{
+				const size_t room = (live.size() - config->target_index_count) / 3;
+				if (room < max_keep)
+					max_keep = room;
+			}
+			if (max_keep == 0 && live_vertices > K)
+				max_keep = 1;
+
+			diffsimp_trimSelection(&selected, edges, max_keep);
+
+			nsel = 0;
+			for (unsigned char s : selected)
+				nsel += s ? 1 : 0;
+			if (nsel == 0)
+				break;
+
+			diffsimp_Round* round = history ? diffsimp_historyBeginRound(history) : nullptr;
+
+			for (size_t e = 0; e < edges.size(); ++e)
+			{
+				if (!selected[e])
+					continue;
+
+				const diffsimp_Edge& edge = edges[e];
+				const unsigned int i = edge.i;
+				const unsigned int j = edge.j;
+				const bool lock_i = isLocked(mesh->vertex_lock, i);
+				const bool lock_j = isLocked(mesh->vertex_lock, j);
+
+				unsigned int survivor = i;
+				unsigned int removed = j;
+				if (lock_i && !lock_j)
+				{
+					survivor = i;
+					removed = j;
+				}
+				else if (lock_j && !lock_i)
+				{
+					survivor = j;
+					removed = i;
+				}
+
+				float* surv_pos = vertexPosMut(positions_out, stride, survivor);
+				std::memcpy(surv_pos, edge.place.ve, sizeof(float) * 3);
+
+				replaceVertexInIndices(&live, removed, survivor);
+				removeDegenerateTriangles(&live);
+
+				diffsimp_Quadric Qe = vertex_quadrics[i];
+				diffsimp_quadricAdd(&Qe, &vertex_quadrics[j]);
+				vertex_quadrics[survivor] = Qe;
+				diffsimp_quadricZero(&vertex_quadrics[removed]);
+
+				if (round)
+				{
+					diffsimp_Collapse col = {};
+					col.i = i;
+					col.j = j;
+					col.survivor = survivor;
+					col.removed = removed;
+					col.placement = edge.place.placement;
+					col.clamp = edge.place.clamp;
+					col.k_e = edge.place.k_e;
+					round->collapses.push_back(col);
+				}
+
+				pass_collapses++;
+				live_vertices = countLiveVertices(live.data(), live.size(), mesh->vertex_count);
+
+				if (budgetsSatisfied(live_vertices, live.size(), config))
+					break;
+				if (config->target_index_count > 0 && live.size() <= config->target_index_count)
+					break;
+			}
+
+			if (budgetsSatisfied(live_vertices, live.size(), config))
+				break;
+			if (config->target_index_count > 0 && live.size() <= config->target_index_count)
+				break;
+		}
+
+		if (history)
+			diffsimp_historyEndPass(history, live.data(), live.size());
+
+		if (budgetsSatisfied(live_vertices, live.size(), config))
+			break;
+
+		if (pass_collapses == 0)
+		{
+			std::vector<diffsimp_Edge> probe;
+			diffsimp_buildEdges(
+			    &probe,
+			    live.data(),
+			    live.size(),
+			    positions_out,
+			    stride,
+			    vertex_quadrics.data(),
+			    mesh->vertex_lock,
+			    config);
+			bool any_eligible = false;
+			for (const diffsimp_Edge& edge : probe)
+			{
+				if (edge.eligible)
+				{
+					any_eligible = true;
+					break;
+				}
+			}
+			if (!any_eligible)
+				break;
+		}
+
+		tau *= config->tau_scale;
+	}
+
+	if (live.size() < 3)
+	{
+		// Degenerate guard: keep one input triangle.
+		live.assign(mesh->indices, mesh->indices + 3);
+		for (size_t v = 0; v < 3 && v < mesh->vertex_count; ++v)
+		{
+			const float* in = vertexPos(mesh->vertex_positions, stride, (unsigned int)v);
+			float* out = vertexPosMut(positions_out, stride, (unsigned int)v);
+			std::memcpy(out, in, sizeof(float) * 3);
+		}
+	}
+
+	const size_t n = copyIndicesToDestination(destination, live);
+	if (history)
+		diffsimp_historyRecordFinal(history, live.data(), live.size());
+	return n;
 }

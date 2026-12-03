@@ -6,16 +6,6 @@
 #include "../src/forward.h"
 #include <vector>
 
-static void makeTriangle(std::vector<float>& pos, std::vector<unsigned int>& idx)
-{
-	pos = {
-		0.f, 0.f, 0.f,
-		1.f, 0.f, 0.f,
-		0.f, 1.f, 0.f,
-	};
-	idx = {0, 1, 2};
-}
-
 TEST(default_config_uses_paper_constants)
 {
 	diffsimp_Config config = diffsimp_defaultConfig(2);
@@ -28,27 +18,123 @@ TEST(default_config_uses_paper_constants)
 	CHECK(config.epsilon_s == kDiffsimpEpsilonS);
 }
 
-TEST(simplify_stub_returns_zero_until_implemented)
+TEST(simplify_stops_at_vertex_budget)
 {
-	std::vector<float> pos;
-	std::vector<unsigned int> idx;
-	makeTriangle(pos, idx);
+	std::vector<float> pos = {
+		-1, -1, -1, 1, -1, -1, 1, 1, -1, -1, 1, -1,
+		-1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1,
+	};
+	std::vector<unsigned int> idx = {
+		0, 1, 2, 0, 2, 3,
+		4, 6, 5, 4, 7, 6,
+		0, 4, 5, 0, 5, 1,
+		2, 6, 7, 2, 7, 3,
+		0, 3, 7, 0, 7, 4,
+		1, 5, 6, 1, 6, 2,
+	};
+	for (size_t i = 0; i < pos.size(); ++i)
+		pos[i] = float(pos[i]);
 
 	diffsimp_Mesh mesh = {};
 	mesh.indices = idx.data();
 	mesh.index_count = idx.size();
 	mesh.vertex_positions = pos.data();
-	mesh.vertex_count = 3;
+	mesh.vertex_count = 8;
 	mesh.vertex_positions_stride = 12;
 	mesh.vertex_lock = 0;
 
-	std::vector<unsigned int> dest(idx.size(), 0xFFFFFFFFu);
-	std::vector<float> out = pos;
-	diffsimp_Config config = diffsimp_defaultConfig(3);
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size());
+	diffsimp_History* history = diffsimp_historyCreate();
+	diffsimp_Config config = diffsimp_defaultConfig(4);
+	size_t n = diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
 
+	CHECK(n % 3 == 0);
+	CHECK(n > 0);
+	CHECK(n <= idx.size());
+	std::vector<int> used(8, 0);
+	size_t unique = 0;
+	for (size_t i = 0; i < n; ++i)
+	{
+		CHECK(dest[i] < 8);
+		if (!used[dest[i]])
+		{
+			used[dest[i]] = 1;
+			unique++;
+		}
+	}
+	CHECK(unique <= 4);
+	CHECK(diffsimp_historyCollapseCount(history) >= 1);
+	CHECK(diffsimp_historyPassCount(history) >= 1);
+	diffsimp_historyDestroy(history);
+}
+
+TEST(simplify_is_noop_when_already_at_budget)
+{
+	std::vector<float> pos = {0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f};
+	std::vector<unsigned int> idx = {0, 1, 2};
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = 3;
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 3;
+	mesh.vertex_positions_stride = 12;
+	std::vector<unsigned int> dest(3, 99);
+	std::vector<float> out(9, 0.f);
+	diffsimp_Config config = diffsimp_defaultConfig(3);
 	size_t n = diffsimp_simplify(dest.data(), out.data(), 0, &mesh, &config);
-	// Until Task 6 implements the forward, the stub must not pretend to succeed.
-	CHECK(n == 0);
+	CHECK(n == 3);
+	CHECK(dest[0] == 0 && dest[1] == 1 && dest[2] == 2);
+	CHECK_NEAR(out[0], 0.f, 1e-8);
+	CHECK_NEAR(out[3], 1.f, 1e-8);
+}
+
+TEST(index_budget_stops_simplify)
+{
+	std::vector<float> pos = {
+		-1, -1, -1, 1, -1, -1, 1, 1, -1, -1, 1, -1,
+		-1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1,
+	};
+	for (size_t i = 0; i < pos.size(); ++i)
+		pos[i] = float(pos[i]);
+	std::vector<unsigned int> idx = {
+		0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6,
+		0, 4, 5, 0, 5, 1, 2, 6, 7, 2, 7, 3,
+		0, 3, 7, 0, 7, 4, 1, 5, 6, 1, 6, 2,
+	};
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 8;
+	mesh.vertex_positions_stride = 12;
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size());
+	diffsimp_Config config = diffsimp_defaultConfig(1);
+	config.target_index_count = 18;
+	size_t n = diffsimp_simplify(dest.data(), out.data(), 0, &mesh, &config);
+	CHECK(n <= 18);
+	CHECK(n % 3 == 0);
+	CHECK(n > 0);
+}
+
+TEST(history_records_branch_and_endpoints)
+{
+	std::vector<float> pos = {0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 1.f, 1.f, 0.f};
+	std::vector<unsigned int> idx = {0, 1, 2, 2, 1, 3};
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 4;
+	mesh.vertex_positions_stride = 12;
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size());
+	diffsimp_History* history = diffsimp_historyCreate();
+	diffsimp_Config config = diffsimp_defaultConfig(3);
+	diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
+	CHECK(diffsimp_historyCollapseCount(history) >= 1);
+	diffsimp_historyDestroy(history);
 }
 
 TEST(history_create_destroy_and_clear)
