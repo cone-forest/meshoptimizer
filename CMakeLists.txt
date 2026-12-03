@@ -227,3 +227,50 @@ if(MESHOPT_INSTALL)
 	    COMPONENT meshoptimizer
 	    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/meshoptimizer)
 endif()
+
+option(MESHOPT_BUILD_DIFFSIMP "Build the research DiffSimp library and tests" OFF)
+option(MESHOPT_DIFFSIMP_CUDA "Build DiffSimp CUDA kernels (requires a CUDA toolkit)" OFF)
+
+if(MESHOPT_BUILD_DIFFSIMP)
+    if(MESHOPT_DIFFSIMP_CUDA)
+        enable_language(CUDA)
+        find_package(CUDAToolkit REQUIRED)
+    endif()
+
+    set(DIFFSIMP_SOURCES
+        research/diffsimp/src/quadric.cpp
+        research/diffsimp/src/placement.cpp
+        research/diffsimp/src/forward.cpp
+        research/diffsimp/src/history.cpp
+        research/diffsimp/src/backward_cpu.cpp
+    )
+
+    add_library(diffsimp STATIC ${DIFFSIMP_SOURCES})
+    set_target_properties(diffsimp PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(diffsimp PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/include>")
+
+    if(MESHOPT_DIFFSIMP_CUDA)
+        target_sources(diffsimp PRIVATE
+            research/diffsimp/src/cuda/forward.cu
+            research/diffsimp/src/cuda/backward.cu)
+        set_target_properties(diffsimp PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
+        target_compile_definitions(diffsimp PUBLIC DIFFSIMP_CUDA)
+        target_link_libraries(diffsimp PUBLIC CUDA::cudart)
+    endif()
+
+    set(DIFFSIMP_TEST_SOURCES
+        research/diffsimp/tests/test_main.cpp
+        research/diffsimp/tests/test_quadric.cpp
+    )
+
+    add_executable(test_diffsimp ${DIFFSIMP_TEST_SOURCES})
+    set_target_properties(test_diffsimp PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(test_diffsimp PRIVATE
+        research/diffsimp/include
+        research/diffsimp/tests)
+    target_link_libraries(test_diffsimp PRIVATE diffsimp)
+
+    if(MESHOPT_DIFFSIMP_CUDA)
+        target_sources(test_diffsimp PRIVATE research/diffsimp/tests/test_cuda.cpp)
+    endif()
+endif()
