@@ -78,6 +78,8 @@ struct diffsimp_PassReplay
 	std::vector<diffsimp_RoundReplay> rounds;
 };
 
+struct diffsimp_Pass;
+
 // Replay C_σ from mesh->vertex_positions. Writes stride-aware positions_out.
 // If pass_replay is non-NULL, appends one entry per history pass (round-start primals).
 void diffsimp_replayCollect(
@@ -85,3 +87,13 @@ void diffsimp_replayCollect(
     std::vector<diffsimp_PassReplay>* pass_replay,
     const diffsimp_History* history,
     const diffsimp_Mesh* mesh);
+
+void diffsimp_replayPasses(
+    float* positions_out,
+    size_t stride_bytes_out,
+    std::vector<diffsimp_PassReplay>* pass_replay,
+    const float* positions_in,
+    size_t stride_bytes_in,
+    size_t vertex_count,
+    float eta,
+    const std::vector<diffsimp_Pass>& passes);

@@ -31,6 +31,13 @@ struct diffsimp_History
 	std::vector<unsigned char> vertex_lock;
 	std::vector<unsigned int> final_indices;
 	std::vector<diffsimp_Pass> passes;
+
+	// Optional compact active-vertex representation populated by clodDiffsimpSimplify
+	// so GPU backward and chain replay only process vertices touched by this group.
+	std::vector<unsigned int> compact_l2g;
+	std::vector<unsigned int> compact_original_indices;
+	std::vector<unsigned char> compact_vertex_lock;
+	std::vector<diffsimp_Pass> compact_passes;
 };
 
 void diffsimp_historyRecordInput(

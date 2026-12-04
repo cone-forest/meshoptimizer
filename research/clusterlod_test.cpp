@@ -1105,6 +1105,34 @@ int main()
 		printf("diffsimp no-degen and no-thrash ok, histories=%zu\n", histories.size());
 
 		for (size_t h = 0; h < histories.size(); ++h)
+		{
+			const diffsimp_History* hh = histories[h];
+			assert(!hh->compact_l2g.empty());
+			assert(hh->compact_passes.size() == hh->passes.size());
+			for (size_t k = 1; k < hh->compact_l2g.size(); ++k)
+				assert(hh->compact_l2g[k - 1] < hh->compact_l2g[k]);
+		}
+
+#ifdef DIFFSIMP_CUDA
+		if (diffsimp_cudaAvailable())
+		{
+			std::vector<float> g_cpu(n * 3, 0.f), g_gpu(n * 3, 0.f);
+			std::vector<float> g_out_group(n * 3, 0.f);
+			for (size_t k = 0; k < n * 3; ++k)
+				g_out_group[k] = 0.05f * float(int(k % 7) - 3);
+			diffsimp_backwardCpu(g_cpu.data(), g_out_group.data(), histories[0], &original);
+			diffsimp_backwardCuda(g_gpu.data(), g_out_group.data(), histories[0], &original);
+			for (size_t k = 0; k < n * 3; ++k)
+			{
+				float diff = fabsf(g_cpu[k] - g_gpu[k]);
+				(void)diff;
+				assert(diff < 1e-5f);
+			}
+			printf("clod cuda compact backward parity ok\n");
+		}
+#endif
+
+		for (size_t h = 0; h < histories.size(); ++h)
 			diffsimp_historyDestroy(histories[h]);
 		delete chain_ctx.group_histories;
 	}

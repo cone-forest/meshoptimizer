@@ -47,6 +47,7 @@ enum cudaError
 {
 	cudaSuccess = 0,
 	cudaErrorMemoryAllocation = 2,
+	cudaErrorCudartUnloading = 4,
 	cudaErrorNoDevice = 100,
 	cudaErrorUnknown = 999
 };
@@ -99,7 +100,23 @@ inline cudaError_t cudaMemcpy(void* dst, const void* src, size_t bytes, cudaMemc
 	return cudaSuccess;
 }
 
+inline cudaError_t cudaMemcpyAsync(void* dst, const void* src, size_t bytes, cudaMemcpyKind, void* = 0)
+{
+	if (bytes == 0)
+		return cudaSuccess;
+	std::memcpy(dst, src, bytes);
+	return cudaSuccess;
+}
+
 inline cudaError_t cudaMemset(void* dst, int value, size_t bytes)
+{
+	if (bytes == 0)
+		return cudaSuccess;
+	std::memset(dst, value, bytes);
+	return cudaSuccess;
+}
+
+inline cudaError_t cudaMemsetAsync(void* dst, int value, size_t bytes, void* = 0)
 {
 	if (bytes == 0)
 		return cudaSuccess;
@@ -340,8 +357,6 @@ inline dim3 diffsimp_as_dim3(T n)
 	{ \
 		kernel<<<grid, block>>>(__VA_ARGS__); \
 		cudaError_t diffsimp_launch_err_ = cudaGetLastError(); \
-		if (diffsimp_launch_err_ == cudaSuccess) \
-			diffsimp_launch_err_ = cudaDeviceSynchronize(); \
 		if (diffsimp_launch_err_ != cudaSuccess) \
 			diffsimp_note_launch_error(diffsimp_launch_err_); \
 	} while (0)
@@ -363,4 +378,19 @@ inline void diffsimp_note_launch_error(cudaError_t err)
 inline void diffsimp_clear_launch_error()
 {
 	diffsimp_launch_status() = cudaSuccess;
+}
+
+inline cudaError_t diffsimp_cuda_sync()
+{
+#ifdef DIFFSIMP_CUDA_EMULATE
+	return diffsimp_launch_status();
+#else
+	if (diffsimp_launch_status() == cudaSuccess)
+	{
+		cudaError_t err = cudaDeviceSynchronize();
+		if (err != cudaSuccess)
+			diffsimp_note_launch_error(err);
+	}
+	return diffsimp_launch_status();
+#endif
 }

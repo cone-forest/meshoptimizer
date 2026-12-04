@@ -28,6 +28,49 @@ struct diffsimp_CollapseWrite
 	float ve[3];
 };
 
+struct diffsimp_PickedInfo
+{
+	unsigned int i;
+	unsigned int j;
+	unsigned int survivor;
+	unsigned int removed;
+	float ve[3];
+	unsigned char placement;
+	unsigned char clamp;
+	unsigned char k_e;
+	unsigned char overflow;
+	unsigned int deg_surv;
+	unsigned int deg_rem;
+	unsigned int shared_tris;
+	unsigned int third_n;
+	unsigned int third_v[8];
+	unsigned int third_deg[8];
+	unsigned int third_cnt[8];
+};
+
+struct diffsimp_BackwardCollapse
+{
+	unsigned int i;
+	unsigned int j;
+	unsigned int survivor;
+	unsigned int removed;
+	unsigned char placement;
+	unsigned char clamp;
+	unsigned char k_e;
+	unsigned char pad;
+	float vi[3];
+	float vj[3];
+	float ve[3];
+	diffsimp_Quadric Qi;
+	diffsimp_Quadric Qj;
+};
+
+struct diffsimp_FaceRef
+{
+	unsigned int face;
+	unsigned int corner;
+};
+
 __host__ __device__ inline float diffsimp_fabsf(float x)
 {
 #if defined(__CUDA_ARCH__)
@@ -692,6 +735,81 @@ __host__ __device__ inline void diffsimp_face_quadric_position_vjp(
 	g_corner[8] = g_vk[2];
 }
 
+__host__ __device__ inline void diffsimp_place_edge_apply(
+    float ve[3],
+    const float* vi,
+    const float* vj,
+    const diffsimp_Quadric* Qi,
+    const diffsimp_Quadric* Qj,
+    unsigned char placement,
+    unsigned char clamp,
+    unsigned char k_e,
+    float eta)
+{
+	ve[0] = 0.f;
+	ve[1] = 0.f;
+	ve[2] = 0.f;
+
+	diffsimp_Quadric Qe = *Qi;
+	diffsimp_q_add(&Qe, Qj);
+
+	float A[9], b[3], c;
+	diffsimp_q_blocks(&Qe, A, b, &c);
+	(void)c;
+
+	if (placement == diffsimp_Placement_RegularizedQem)
+	{
+		const unsigned ke = k_e < 3 ? (unsigned)k_e : 0u;
+		const float lambda = eta * diffsimp_fabsf(A[ke * 3 + ke]);
+
+		float M[9];
+		for (int i = 0; i < 9; ++i)
+			M[i] = A[i];
+		M[0] += lambda;
+		M[4] += lambda;
+		M[8] += lambda;
+
+		const float rhs[3] = {-b[0], -b[1], -b[2]};
+		diffsimp_solve3(M, rhs, ve);
+		return;
+	}
+
+	if (placement == diffsimp_Placement_EdgeSegment)
+	{
+		if (clamp == diffsimp_SegmentClamp_Start)
+		{
+			ve[0] = vi[0];
+			ve[1] = vi[1];
+			ve[2] = vi[2];
+			return;
+		}
+		if (clamp == diffsimp_SegmentClamp_End)
+		{
+			ve[0] = vj[0];
+			ve[1] = vj[1];
+			ve[2] = vj[2];
+			return;
+		}
+
+		const float delta[3] = {vj[0] - vi[0], vj[1] - vi[1], vj[2] - vi[2]};
+		float Ad[3];
+		diffsimp_mul3(A, delta, Ad);
+		const float rho = diffsimp_dot3(delta, Ad);
+		float Avi[3];
+		diffsimp_mul3(A, vi, Avi);
+		const float Avib[3] = {Avi[0] + b[0], Avi[1] + b[1], Avi[2] + b[2]};
+		const float alpha = -diffsimp_dot3(delta, Avib) / rho;
+		ve[0] = vi[0] + alpha * delta[0];
+		ve[1] = vi[1] + alpha * delta[1];
+		ve[2] = vi[2] + alpha * delta[2];
+		return;
+	}
+
+	ve[0] = 0.5f * (vi[0] + vj[0]);
+	ve[1] = 0.5f * (vi[1] + vj[1]);
+	ve[2] = 0.5f * (vi[2] + vj[2]);
+}
+
 __global__ void diffsimp_computeFaceQuadrics(
     const unsigned int* indices,
     const float* positions,
@@ -761,3 +879,17 @@ __global__ void diffsimp_applyCollapseWrites(
     diffsimp_Quadric* quadrics,
     const diffsimp_CollapseWrite* writes,
     unsigned int write_count);
+
+__global__ void diffsimp_emitFaceVertexKeys(
+    const unsigned int* indices,
+    const float* slen,
+    unsigned int face_count,
+    unsigned int vertex_count,
+    unsigned int* vert_deg,
+    unsigned long long* keys);
+
+__global__ void diffsimp_extractFaceIds(
+    const unsigned long long* sorted_keys,
+    const unsigned int* offsets,
+    unsigned int vertex_count,
+    unsigned int* face_ids);

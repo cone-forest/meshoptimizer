@@ -281,7 +281,60 @@ void diffsimp_backwardCpu(
 		return;
 	}
 
-	const size_t stride_floats = mesh->vertex_positions_stride / sizeof(float);
+	const size_t stride = mesh->vertex_positions_stride;
+	if (!history->compact_l2g.empty() &&
+	    history->compact_passes.size() == history->passes.size() &&
+	    n == history->vertex_count)
+	{
+		const size_t local_n = history->compact_l2g.size();
+		std::vector<float> local_in(local_n * 3);
+		std::vector<float> local_scratch(local_n * 3);
+		std::vector<float> g_local(local_n * 3);
+		for (size_t lv = 0; lv < local_n; ++lv)
+		{
+			const unsigned int gv = history->compact_l2g[lv];
+			const float* p = reinterpret_cast<const float*>(
+			    reinterpret_cast<const unsigned char*>(mesh->vertex_positions) + stride * gv);
+			local_in[3 * lv + 0] = p[0];
+			local_in[3 * lv + 1] = p[1];
+			local_in[3 * lv + 2] = p[2];
+			g_local[3 * lv + 0] = g_positions_out[3 * gv + 0];
+			g_local[3 * lv + 1] = g_positions_out[3 * gv + 1];
+			g_local[3 * lv + 2] = g_positions_out[3 * gv + 2];
+		}
+
+		std::vector<diffsimp_PassReplay> replays;
+		diffsimp_replayPasses(
+		    local_scratch.data(),
+		    sizeof(float) * 3,
+		    &replays,
+		    local_in.data(),
+		    sizeof(float) * 3,
+		    local_n,
+		    history->eta,
+		    history->compact_passes);
+
+		diffsimp_Config config = diffsimp_defaultConfig(0);
+		config.eta = history->eta;
+		const size_t npasses = history->compact_passes.size();
+		for (size_t step = 0; step < npasses; ++step)
+		{
+			const size_t p = npasses - 1 - step;
+			reversePass(g_local, history->compact_passes[p], replays[p], &config);
+		}
+
+		std::memcpy(g_positions_in, g_positions_out, n * 3 * sizeof(float));
+		for (size_t lv = 0; lv < local_n; ++lv)
+		{
+			const unsigned int gv = history->compact_l2g[lv];
+			g_positions_in[3 * gv + 0] = g_local[3 * lv + 0];
+			g_positions_in[3 * gv + 1] = g_local[3 * lv + 1];
+			g_positions_in[3 * gv + 2] = g_local[3 * lv + 2];
+		}
+		return;
+	}
+
+	const size_t stride_floats = stride / sizeof(float);
 	std::vector<float> scratch(n * stride_floats);
 	std::vector<diffsimp_PassReplay> replays;
 	diffsimp_replayCollect(scratch.data(), &replays, history, mesh);

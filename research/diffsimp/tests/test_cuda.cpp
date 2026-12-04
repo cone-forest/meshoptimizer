@@ -639,3 +639,98 @@ TEST(cuda_backward_respects_custom_eta)
 	checkBackwardOrders(mesh, history, g_out);
 	diffsimp_historyDestroy(history);
 }
+
+TEST(cuda_workspace_reuse_across_sizes)
+{
+	if (skipIfNoDevice())
+		return;
+
+	// Run large -> small -> larger meshes sequentially on the same thread-local
+	// ForwardWorkspace / BackwardWorkspace, including index-only budget path.
+	std::vector<float> p_big, p_cube, p_med;
+	std::vector<unsigned int> i_big, i_cube, i_med;
+	gridMesh(24, p_big, i_big);
+	cubeMesh(p_cube, i_cube);
+	gridMesh(12, p_med, i_med);
+
+	const int orders = cudaOrders();
+	for (int order = 0; order < orders; ++order)
+	{
+		{
+			diffsimp_Mesh m = {i_big.data(), i_big.size(), p_big.data(), p_big.size() / 3, 12, 0};
+			diffsimp_Config c = diffsimp_defaultConfig(m.vertex_count / 2);
+			c.tau1 = 1e-8f;
+			checkMatch(m, c, p_big, order);
+		}
+		{
+			diffsimp_Mesh m = {i_cube.data(), i_cube.size(), p_cube.data(), 8, 12, 0};
+			diffsimp_Config c = diffsimp_defaultConfig(0);
+			c.target_index_count = 18;
+			checkMatch(m, c, p_cube, order);
+		}
+		{
+			diffsimp_Mesh m = {i_med.data(), i_med.size(), p_med.data(), p_med.size() / 3, 12, 0};
+			diffsimp_Config c = diffsimp_defaultConfig(0);
+			c.target_index_count = i_med.size() / 2;
+			c.tau1 = 1e-8f;
+			checkMatch(m, c, p_med, order);
+		}
+	}
+}
+
+TEST(cuda_backward_matches_cpu_on_compact_history)
+{
+	if (skipIfNoDevice())
+		return;
+
+	// Embed a 4-vertex tetrahedron at sparse global indices inside a 20-vertex mesh
+	// and populate compact_l2g / compact_passes to verify the sparse CUDA backward path.
+	const size_t global_n = 20;
+	std::vector<float> pos(global_n * 3, 0.f);
+	const unsigned int map[4] = {2u, 7u, 13u, 18u};
+	const float local_pos[12] = {
+	    0.f, 0.f, 0.f,
+	    1.f, 0.f, 0.f,
+	    0.2f, 1.f, 0.1f,
+	    0.3f, 0.3f, 1.f,
+	};
+	for (int k = 0; k < 4; ++k)
+	{
+		pos[map[k] * 3 + 0] = local_pos[k * 3 + 0];
+		pos[map[k] * 3 + 1] = local_pos[k * 3 + 1];
+		pos[map[k] * 3 + 2] = local_pos[k * 3 + 2];
+	}
+	std::vector<unsigned int> local_idx = {0, 1, 2, 0, 1, 3, 1, 2, 3, 2, 0, 3};
+	std::vector<unsigned int> global_idx = {
+	    map[0], map[1], map[2],
+	    map[0], map[1], map[3],
+	    map[1], map[2], map[3],
+	    map[2], map[0], map[3],
+	};
+
+	diffsimp_Mesh local_mesh = {local_idx.data(), local_idx.size(), local_pos, 4, 12, 0};
+	diffsimp_Config cfg = diffsimp_defaultConfig(3);
+	std::vector<unsigned int> dest_local(local_idx.size());
+	std::vector<float> out_local(12);
+	diffsimp_History* hlocal = diffsimp_historyCreate();
+	diffsimp_simplify(dest_local.data(), out_local.data(), hlocal, &local_mesh, &cfg);
+
+	diffsimp_Mesh global_mesh = {global_idx.data(), global_idx.size(), pos.data(), global_n, 12, 0};
+	std::vector<unsigned int> dest_global(global_idx.size());
+	std::vector<float> out_global(global_n * 3);
+	diffsimp_History* hcompact = diffsimp_historyCreate();
+	diffsimp_simplify(dest_global.data(), out_global.data(), hcompact, &global_mesh, &cfg);
+
+	hcompact->compact_l2g.assign(map, map + 4);
+	hcompact->compact_original_indices = local_idx;
+	hcompact->compact_passes = hlocal->passes;
+	CHECK(hcompact->compact_passes.size() == hcompact->passes.size());
+
+	std::vector<float> g_out(global_n * 3);
+	fillSeededGrad(g_out, 0xC0FAC7u);
+
+	checkBackwardOrders(global_mesh, hcompact, g_out);
+
+	diffsimp_historyDestroy(hlocal);
+	diffsimp_historyDestroy(hcompact);
+}

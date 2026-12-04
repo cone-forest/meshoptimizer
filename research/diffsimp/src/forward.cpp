@@ -974,37 +974,40 @@ size_t diffsimp_simplify(
 	return n;
 }
 
-void diffsimp_replayCollect(
+void diffsimp_replayPasses(
     float* positions_out,
+    size_t stride_bytes_out,
     std::vector<diffsimp_PassReplay>* pass_replay,
-    const diffsimp_History* history,
-    const diffsimp_Mesh* mesh)
+    const float* positions_in,
+    size_t stride_bytes_in,
+    size_t vertex_count,
+    float eta,
+    const std::vector<diffsimp_Pass>& passes)
 {
 	if (pass_replay)
 		pass_replay->clear();
-	if (positions_out == nullptr || history == nullptr || mesh == nullptr || mesh->vertex_count == 0)
+	if (positions_out == nullptr || positions_in == nullptr || vertex_count == 0)
 		return;
 
-	const size_t n = mesh->vertex_count;
-	const size_t stride = mesh->vertex_positions_stride;
+	const size_t n = vertex_count;
 	std::vector<float> pos(n * 3);
 	for (size_t v = 0; v < n; ++v)
 	{
-		const float* in = vertexPos(mesh->vertex_positions, stride, (unsigned int)v);
+		const float* in = vertexPos(positions_in, stride_bytes_in, (unsigned int)v);
 		pos[3 * v + 0] = in[0];
 		pos[3 * v + 1] = in[1];
 		pos[3 * v + 2] = in[2];
 	}
 
-	// Branch decisions stay on the recorded history. Use the recorded eta and pass mean area.
 	diffsimp_Config config = diffsimp_defaultConfig(0);
-	config.eta = history->eta;
+	config.eta = eta;
 	std::vector<diffsimp_Quadric> quadrics(n);
 
-	for (const diffsimp_Pass& pass : history->passes)
+	for (const diffsimp_Pass& pass : passes)
 	{
 		diffsimp_PassReplay prec;
-		prec.input_positions = pos;
+		if (pass_replay)
+			prec.input_positions = pos;
 
 		diffsimp_accumulateQuadrics(
 		    quadrics.data(),
@@ -1056,7 +1059,8 @@ void diffsimp_replayCollect(
 				quadrics[col.survivor] = Qe;
 				diffsimp_quadricZero(&quadrics[col.removed]);
 			}
-			prec.rounds.push_back(std::move(rrep));
+			if (pass_replay)
+				prec.rounds.push_back(std::move(rrep));
 		}
 
 		if (pass_replay)
@@ -1065,11 +1069,79 @@ void diffsimp_replayCollect(
 
 	for (size_t v = 0; v < n; ++v)
 	{
-		float* out = vertexPosMut(positions_out, stride, (unsigned int)v);
+		float* out = vertexPosMut(positions_out, stride_bytes_out, (unsigned int)v);
 		out[0] = pos[3 * v + 0];
 		out[1] = pos[3 * v + 1];
 		out[2] = pos[3 * v + 2];
 	}
+}
+
+void diffsimp_replayCollect(
+    float* positions_out,
+    std::vector<diffsimp_PassReplay>* pass_replay,
+    const diffsimp_History* history,
+    const diffsimp_Mesh* mesh)
+{
+	if (pass_replay)
+		pass_replay->clear();
+	if (positions_out == nullptr || history == nullptr || mesh == nullptr || mesh->vertex_count == 0)
+		return;
+
+	const size_t n = mesh->vertex_count;
+	const size_t stride = mesh->vertex_positions_stride;
+
+	if (pass_replay == nullptr &&
+	    !history->compact_l2g.empty() &&
+	    history->compact_passes.size() == history->passes.size() &&
+	    n == history->vertex_count)
+	{
+		const size_t local_n = history->compact_l2g.size();
+		std::vector<float> local_in(local_n * 3);
+		std::vector<float> local_out(local_n * 3);
+		for (size_t lv = 0; lv < local_n; ++lv)
+		{
+			const float* in = vertexPos(mesh->vertex_positions, stride, history->compact_l2g[lv]);
+			local_in[3 * lv + 0] = in[0];
+			local_in[3 * lv + 1] = in[1];
+			local_in[3 * lv + 2] = in[2];
+		}
+		diffsimp_replayPasses(
+		    local_out.data(),
+		    sizeof(float) * 3,
+		    nullptr,
+		    local_in.data(),
+		    sizeof(float) * 3,
+		    local_n,
+		    history->eta,
+		    history->compact_passes);
+		for (size_t v = 0; v < n; ++v)
+		{
+			const float* in = vertexPos(mesh->vertex_positions, stride, (unsigned int)v);
+			float* out = vertexPosMut(positions_out, stride, (unsigned int)v);
+			out[0] = in[0];
+			out[1] = in[1];
+			out[2] = in[2];
+		}
+		for (size_t lv = 0; lv < local_n; ++lv)
+		{
+			float* out = vertexPosMut(positions_out, stride, history->compact_l2g[lv]);
+			out[0] = local_out[3 * lv + 0];
+			out[1] = local_out[3 * lv + 1];
+			out[2] = local_out[3 * lv + 2];
+		}
+		return;
+	}
+
+	// Branch decisions stay on the recorded history. Use the recorded eta and pass mean area.
+	diffsimp_replayPasses(
+	    positions_out,
+	    stride,
+	    pass_replay,
+	    mesh->vertex_positions,
+	    stride,
+	    n,
+	    history->eta,
+	    history->passes);
 }
 
 void diffsimp_replayForward(

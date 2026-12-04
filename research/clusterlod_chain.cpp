@@ -19,6 +19,17 @@ static bool hasNonZero(const std::vector<float>& v)
 	return false;
 }
 
+static bool hasNonZeroCompact(const std::vector<float>& v, const std::vector<unsigned int>& l2g)
+{
+	for (size_t lv = 0; lv < l2g.size(); ++lv)
+	{
+		const unsigned int gv = l2g[lv];
+		if (v[3 * gv + 0] != 0.f || v[3 * gv + 1] != 0.f || v[3 * gv + 2] != 0.f)
+			return true;
+	}
+	return false;
+}
+
 static void backwardDispatch(
     float* g_in,
     const float* g_out,
@@ -109,7 +120,9 @@ void clodChainReplay(
 
 	const size_t n = vertex_count;
 	std::vector<float> work(base_positions, base_positions + n * 3);
-	std::vector<float> next(n * 3);
+	std::vector<float> next;
+	std::vector<float> local_in;
+	std::vector<float> local_out;
 
 	for (size_t i = 0; i < group_count; ++i)
 	{
@@ -120,6 +133,40 @@ void clodChainReplay(
 		if (!history)
 			continue;
 
+		if (!history->compact_l2g.empty() &&
+		    history->compact_passes.size() == history->passes.size() &&
+		    n == history->vertex_count)
+		{
+			const size_t local_n = history->compact_l2g.size();
+			local_in.resize(local_n * 3);
+			local_out.resize(local_n * 3);
+			for (size_t lv = 0; lv < local_n; ++lv)
+			{
+				const unsigned int gv = history->compact_l2g[lv];
+				local_in[3 * lv + 0] = work[3 * gv + 0];
+				local_in[3 * lv + 1] = work[3 * gv + 1];
+				local_in[3 * lv + 2] = work[3 * gv + 2];
+			}
+			diffsimp_replayPasses(
+			    local_out.data(),
+			    sizeof(float) * 3,
+			    NULL,
+			    local_in.data(),
+			    sizeof(float) * 3,
+			    local_n,
+			    history->eta,
+			    history->compact_passes);
+			for (size_t lv = 0; lv < local_n; ++lv)
+			{
+				const unsigned int gv = history->compact_l2g[lv];
+				work[3 * gv + 0] = local_out[3 * lv + 0];
+				work[3 * gv + 1] = local_out[3 * lv + 1];
+				work[3 * gv + 2] = local_out[3 * lv + 2];
+			}
+			continue;
+		}
+
+		next.resize(n * 3);
 		diffsimp_Mesh mesh = {};
 		mesh.vertex_positions = work.data();
 		mesh.vertex_count = n;
@@ -160,14 +207,20 @@ void clodChainBackwardSnapshots(
 	if (g_final)
 		std::memcpy(g.data(), g_final, n * 3 * sizeof(float));
 
+	std::vector<float> packed;
+	std::vector<float> g_in(n * 3);
+
 	// Emission order is depth-major. Walking it backwards is coarse to fine,
 	// and within one depth it undoes the hook calls from last to first.
 	for (size_t step = group_count; step-- > 0;)
 	{
 		const diffsimp_History* history = groups ? groups[step].history : NULL;
-		if (history && hasNonZero(g))
+		const bool active = history &&
+		                    ((!history->compact_l2g.empty() && n == history->vertex_count)
+		                         ? hasNonZeroCompact(g, history->compact_l2g)
+		                         : hasNonZero(g));
+		if (active)
 		{
-			std::vector<float> packed;
 			const float* pos = NULL;
 			size_t stride = sizeof(float) * 3;
 			if (group_snapshots && group_snapshots[step])
@@ -214,7 +267,6 @@ void clodChainBackwardSnapshots(
 				if (!history->vertex_lock.empty())
 					mesh.vertex_lock = history->vertex_lock.data();
 
-				std::vector<float> g_in(n * 3);
 				backwardDispatch(g_in.data(), g.data(), history, &mesh);
 				g.swap(g_in);
 			}

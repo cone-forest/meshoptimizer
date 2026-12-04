@@ -1,22 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Factorized backward (Sec. 4.3, Appendix B.3–B.4).
-//
-// Host, the same reconstruction diffsimp_backwardCpu uses:
-//   diffsimp_replayCollect rebuilds each collapse's v_i, v_j, Q_i, Q_j and v_e.
-//   Passes and rounds are walked in reverse. Branch, clamp and k_e stay on the
-//   recorded collapse. η is the paper default (histories do not store it). ā is
-//   the stored pass mean area and is not differentiated.
-//
-// Device:
-//   initTerminalGrad copies g_out into g_v and clears g_Q (10 floats, quadric layout).
-//   placementVjp is one thread per collapse (S8–S13). Round endpoints are disjoint,
-//   so g_v and g_Q need no atomics. G_e is added into both endpoints' g_Q.
-//   accumulateFaceQuadricGrad writes g_Kf = g_Qi + g_Qj + g_Qk (eq. 8).
-//   faceQuadricVjp applies S15–S17 and stores the three corner gradients.
-//   gatherFacePositionGrad adds those gradients per vertex in ascending face order.
-//   A float atomicAdd would make that sum depend on thread order, so the gather is
-//   used instead. g_Q is cleared at each pass: quadrics do not carry across passes,
-//   while g_v does.
+// Factorized backward (Sec. 4.3, Appendix B.3–B.4), fully GPU-resident replay + VJP.
 
 #include <algorithm>
 #include <cstdio>
@@ -27,6 +10,7 @@
 #include "../history_internal.h"
 
 #include "kernels.cuh"
+#include "workspace.cuh"
 
 static_assert(sizeof(diffsimp_Quadric) == sizeof(float) * 10, "quadric is 10 floats");
 
@@ -36,39 +20,24 @@ static_assert(sizeof(diffsimp_Quadric) == sizeof(float) * 10, "quadric is 10 flo
 		const unsigned int diffsimp_n_ = (unsigned int)(count); \
 		if (diffsimp_n_ > 0u) \
 		{ \
-			const unsigned int diffsimp_block_ = 128u; \
+			const unsigned int diffsimp_block_ = 256u; \
 			const unsigned int diffsimp_grid_ = (diffsimp_n_ + diffsimp_block_ - 1u) / diffsimp_block_; \
 			DIFFSIMP_LAUNCH(kernel, diffsimp_grid_, diffsimp_block_, __VA_ARGS__); \
 		} \
 	} while (0)
 
-struct diffsimp_BackwardCollapse
-{
-	unsigned int i;
-	unsigned int j;
-	unsigned int survivor;
-	unsigned int removed;
-	unsigned char placement;
-	unsigned char clamp;
-	unsigned char k_e;
-	unsigned char pad;
-	float vi[3];
-	float vj[3];
-	float ve[3];
-	diffsimp_Quadric Qi;
-	diffsimp_Quadric Qj;
-};
-
-struct diffsimp_FaceRef
-{
-	unsigned int face;
-	unsigned int corner;
-};
+using diffsimp_cuda::DevMem;
+using diffsimp_cuda::copy_down;
+using diffsimp_cuda::copy_up;
+using diffsimp_cuda::gpu_exclusive_sum_u32;
+using diffsimp_cuda::gpu_sort_keys_u64;
+using diffsimp_cuda::launch_ok;
+using diffsimp_cuda::memset_bytes;
 
 __global__ void diffsimp_initTerminalGrad(
-    float* g_v,
-    diffsimp_Quadric* g_Q,
-    const float* g_out,
+    float* __restrict__ g_v,
+    diffsimp_Quadric* __restrict__ g_Q,
+    const float* __restrict__ g_out,
     unsigned int vertex_count)
 {
 	const unsigned int v = blockIdx.x * blockDim.x + threadIdx.x;
@@ -80,7 +49,7 @@ __global__ void diffsimp_initTerminalGrad(
 	diffsimp_q_zero(&g_Q[v]);
 }
 
-__global__ void diffsimp_zeroQuadricGrad(diffsimp_Quadric* g_Q, unsigned int vertex_count)
+__global__ void diffsimp_zeroQuadricGrad(diffsimp_Quadric* __restrict__ g_Q, unsigned int vertex_count)
 {
 	const unsigned int v = blockIdx.x * blockDim.x + threadIdx.x;
 	if (v >= vertex_count)
@@ -88,10 +57,222 @@ __global__ void diffsimp_zeroQuadricGrad(diffsimp_Quadric* g_Q, unsigned int ver
 	diffsimp_q_zero(&g_Q[v]);
 }
 
+__global__ void diffsimp_bwdCopyFloat3(
+    float* __restrict__ dst,
+    const float* __restrict__ src,
+    unsigned int vertex_count)
+{
+	const unsigned int v = blockIdx.x * blockDim.x + threadIdx.x;
+	if (v >= vertex_count)
+		return;
+	dst[3u * v + 0u] = src[3u * v + 0u];
+	dst[3u * v + 1u] = src[3u * v + 1u];
+	dst[3u * v + 2u] = src[3u * v + 2u];
+}
+
+__global__ void diffsimp_bwdComputeFaceQuadrics(
+    const unsigned int* __restrict__ indices,
+    const float* __restrict__ positions,
+    unsigned int face_count,
+    unsigned int vertex_count,
+    float* __restrict__ slen,
+    diffsimp_Quadric* __restrict__ face_q)
+{
+	const unsigned int f = blockIdx.x * blockDim.x + threadIdx.x;
+	if (f >= face_count)
+		return;
+
+	const unsigned int i0 = indices[f * 3u + 0u];
+	const unsigned int i1 = indices[f * 3u + 1u];
+	const unsigned int i2 = indices[f * 3u + 2u];
+	if (i0 >= vertex_count || i1 >= vertex_count || i2 >= vertex_count)
+	{
+		slen[f] = 0.f;
+		diffsimp_q_zero(&face_q[f]);
+		return;
+	}
+	const float* p0 = positions + i0 * 3u;
+	const float* p1 = positions + i1 * 3u;
+	const float* p2 = positions + i2 * 3u;
+	const diffsimp_FaceGeom g = diffsimp_face_geom(p0, p1, p2);
+	slen[f] = g.slen;
+	const float w = g.valid ? g.slen * 0.5f : 0.f;
+	diffsimp_quadric_weighted(&face_q[f], &g, w);
+}
+
+__global__ void diffsimp_bwdScaleFaceQuadrics(
+    const unsigned int* __restrict__ indices,
+    const float* __restrict__ positions,
+    unsigned int face_count,
+    unsigned int vertex_count,
+    float mean_area,
+    diffsimp_Quadric* __restrict__ face_q)
+{
+	const unsigned int f = blockIdx.x * blockDim.x + threadIdx.x;
+	if (f >= face_count)
+		return;
+
+	const unsigned int i0 = indices[f * 3u + 0u];
+	const unsigned int i1 = indices[f * 3u + 1u];
+	const unsigned int i2 = indices[f * 3u + 2u];
+	if (i0 >= vertex_count || i1 >= vertex_count || i2 >= vertex_count)
+	{
+		diffsimp_q_zero(&face_q[f]);
+		return;
+	}
+	const float* p0 = positions + i0 * 3u;
+	const float* p1 = positions + i1 * 3u;
+	const float* p2 = positions + i2 * 3u;
+	const diffsimp_FaceGeom g = diffsimp_face_geom(p0, p1, p2);
+	const float w = (!g.valid || mean_area == 0.f) ? 0.f : g.slen / (2.f * mean_area);
+	diffsimp_quadric_weighted(&face_q[f], &g, w);
+}
+
+__global__ void diffsimp_bwdEmitFaceVertexKeys(
+    const unsigned int* __restrict__ indices,
+    const float* __restrict__ slen,
+    unsigned int face_count,
+    unsigned int vertex_count,
+    unsigned int* __restrict__ vert_deg,
+    unsigned long long* __restrict__ keys)
+{
+	const unsigned int f = blockIdx.x * blockDim.x + threadIdx.x;
+	if (f >= face_count)
+		return;
+
+	if (slen[f] == 0.f)
+	{
+		keys[f * 3u + 0u] = 0xffffffffffffffffull;
+		keys[f * 3u + 1u] = 0xffffffffffffffffull;
+		keys[f * 3u + 2u] = 0xffffffffffffffffull;
+		return;
+	}
+
+	const unsigned int a = indices[f * 3u + 0u];
+	const unsigned int b = indices[f * 3u + 1u];
+	const unsigned int c = indices[f * 3u + 2u];
+	// Match diffsimp_accumulateQuadrics: skip vertex if duplicate in same face.
+	const unsigned int vs[3] = {a, b, c};
+	for (unsigned int k = 0; k < 3u; ++k)
+	{
+		const unsigned int v = vs[k];
+		bool dup = false;
+		for (unsigned int p = 0; p < k; ++p)
+		{
+			if (vs[p] == v)
+				dup = true;
+		}
+		if (!dup && v < vertex_count)
+		{
+			atomicAdd(&vert_deg[v], 1u);
+			keys[f * 3u + k] = (static_cast<unsigned long long>(v) << 32) | static_cast<unsigned long long>(f);
+		}
+		else
+		{
+			keys[f * 3u + k] = 0xffffffffffffffffull;
+		}
+	}
+}
+
+__global__ void diffsimp_bwdExtractFaceIds(
+    const unsigned long long* __restrict__ sorted_keys,
+    const unsigned int* __restrict__ offsets,
+    unsigned int vertex_count,
+    unsigned int* __restrict__ face_ids)
+{
+	const unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
+	if (idx >= offsets[vertex_count])
+		return;
+	face_ids[idx] = static_cast<unsigned int>(sorted_keys[idx]);
+}
+
+__global__ void diffsimp_bwdScatterVertexQuadrics(
+    const diffsimp_Quadric* __restrict__ face_q,
+    const unsigned int* __restrict__ face_ids,
+    const unsigned int* __restrict__ offsets,
+    diffsimp_Quadric* __restrict__ vertex_q,
+    unsigned int vertex_count)
+{
+	const unsigned int v = blockIdx.x * blockDim.x + threadIdx.x;
+	if (v >= vertex_count)
+		return;
+
+	diffsimp_Quadric acc;
+	diffsimp_q_zero(&acc);
+	for (unsigned int k = offsets[v]; k < offsets[v + 1u]; ++k)
+		diffsimp_q_add(&acc, &face_q[face_ids[k]]);
+	vertex_q[v] = acc;
+}
+
+__global__ void diffsimp_bwdReplayRoundCollapses(
+    float* __restrict__ positions,
+    diffsimp_Quadric* __restrict__ quadrics,
+    const diffsimp_Collapse* __restrict__ collapses,
+    unsigned int count,
+    unsigned int vertex_count,
+    float eta,
+    diffsimp_BackwardCollapse* __restrict__ jobs)
+{
+	const unsigned int e = blockIdx.x * blockDim.x + threadIdx.x;
+	if (e >= count)
+		return;
+
+	const diffsimp_Collapse col = collapses[e];
+	if (col.i >= vertex_count || col.j >= vertex_count || col.survivor >= vertex_count || col.removed >= vertex_count)
+	{
+		diffsimp_BackwardCollapse bad = {};
+		bad.i = vertex_count;
+		bad.j = vertex_count;
+		bad.survivor = vertex_count;
+		bad.removed = vertex_count;
+		jobs[e] = bad;
+		return;
+	}
+
+	const float vi[3] = {positions[col.i * 3u + 0u], positions[col.i * 3u + 1u], positions[col.i * 3u + 2u]};
+	const float vj[3] = {positions[col.j * 3u + 0u], positions[col.j * 3u + 1u], positions[col.j * 3u + 2u]};
+	const diffsimp_Quadric Qi = quadrics[col.i];
+	const diffsimp_Quadric Qj = quadrics[col.j];
+
+	float ve[3];
+	diffsimp_place_edge_apply(ve, vi, vj, &Qi, &Qj, col.placement, col.clamp, col.k_e, eta);
+
+	diffsimp_BackwardCollapse job;
+	job.i = col.i;
+	job.j = col.j;
+	job.survivor = col.survivor;
+	job.removed = col.removed;
+	job.placement = col.placement;
+	job.clamp = col.clamp;
+	job.k_e = col.k_e;
+	job.pad = 0u;
+	job.vi[0] = vi[0];
+	job.vi[1] = vi[1];
+	job.vi[2] = vi[2];
+	job.vj[0] = vj[0];
+	job.vj[1] = vj[1];
+	job.vj[2] = vj[2];
+	job.ve[0] = ve[0];
+	job.ve[1] = ve[1];
+	job.ve[2] = ve[2];
+	job.Qi = Qi;
+	job.Qj = Qj;
+	jobs[e] = job;
+
+	positions[col.survivor * 3u + 0u] = ve[0];
+	positions[col.survivor * 3u + 1u] = ve[1];
+	positions[col.survivor * 3u + 2u] = ve[2];
+
+	diffsimp_Quadric Qe = Qi;
+	diffsimp_q_add(&Qe, &Qj);
+	quadrics[col.survivor] = Qe;
+	diffsimp_q_zero(&quadrics[col.removed]);
+}
+
 __global__ void diffsimp_placementVjp(
-    float* g_v,
-    diffsimp_Quadric* g_Q,
-    const diffsimp_BackwardCollapse* jobs,
+    float* __restrict__ g_v,
+    diffsimp_Quadric* __restrict__ g_Q,
+    const diffsimp_BackwardCollapse* __restrict__ jobs,
     unsigned int job_count,
     unsigned int vertex_count,
     float eta)
@@ -127,14 +308,11 @@ __global__ void diffsimp_placementVjp(
 	    job.k_e,
 	    eta);
 
-	// eq. 7. Read g_Qe before either endpoint is overwritten.
 	diffsimp_Quadric g_endpoint = g_Q[job.survivor];
 	diffsimp_q_add_G(&g_endpoint, vjp.G_A, vjp.G_b);
 	g_Q[job.i] = g_endpoint;
 	g_Q[job.j] = g_endpoint;
 
-	// g_ve is consumed by the placement VJP. The removed vertex keeps its
-	// pre-collapse position, so that identity gradient is added back.
 	float g_i0 = vjp.g_vi[0];
 	float g_i1 = vjp.g_vi[1];
 	float g_i2 = vjp.g_vi[2];
@@ -162,11 +340,11 @@ __global__ void diffsimp_placementVjp(
 }
 
 __global__ void diffsimp_accumulateFaceQuadricGrad(
-    const unsigned int* indices,
-    const diffsimp_Quadric* g_Q,
+    const unsigned int* __restrict__ indices,
+    const diffsimp_Quadric* __restrict__ g_Q,
     unsigned int face_count,
     unsigned int vertex_count,
-    diffsimp_Quadric* g_Kf)
+    diffsimp_Quadric* __restrict__ g_Kf)
 {
 	const unsigned int f = blockIdx.x * blockDim.x + threadIdx.x;
 	if (f >= face_count)
@@ -187,14 +365,14 @@ __global__ void diffsimp_accumulateFaceQuadricGrad(
 }
 
 __global__ void diffsimp_faceQuadricVjp(
-    const unsigned int* indices,
-    const float* positions,
+    const unsigned int* __restrict__ indices,
+    const float* __restrict__ positions,
     size_t stride_bytes,
-    const diffsimp_Quadric* g_Kf,
+    const diffsimp_Quadric* __restrict__ g_Kf,
     unsigned int face_count,
     unsigned int vertex_count,
     float mean_area,
-    float* face_gv)
+    float* __restrict__ face_gv)
 {
 	const unsigned int f = blockIdx.x * blockDim.x + threadIdx.x;
 	if (f >= face_count)
@@ -217,11 +395,51 @@ __global__ void diffsimp_faceQuadricVjp(
 	diffsimp_face_quadric_position_vjp(dst, &g_Kf[f], vi, vj, vk, mean_area);
 }
 
+__global__ void diffsimp_bwdEmitCornerKeys(
+    const unsigned int* __restrict__ indices,
+    unsigned int face_count,
+    unsigned int vertex_count,
+    unsigned int* __restrict__ vert_deg,
+    unsigned long long* __restrict__ keys)
+{
+	const unsigned int f = blockIdx.x * blockDim.x + threadIdx.x;
+	if (f >= face_count)
+		return;
+
+	for (unsigned int c = 0; c < 3u; ++c)
+	{
+		const unsigned int v = indices[f * 3u + c];
+		if (v < vertex_count)
+		{
+			atomicAdd(&vert_deg[v], 1u);
+			keys[f * 3u + c] = (static_cast<unsigned long long>(v) << 32) | static_cast<unsigned long long>(f * 3u + c);
+		}
+		else
+		{
+			keys[f * 3u + c] = 0xffffffffffffffffull;
+		}
+	}
+}
+
+__global__ void diffsimp_bwdExtractFaceRefs(
+    const unsigned long long* __restrict__ sorted_keys,
+    const unsigned int* __restrict__ offsets,
+    unsigned int vertex_count,
+    diffsimp_FaceRef* __restrict__ corners)
+{
+	const unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
+	if (idx >= offsets[vertex_count])
+		return;
+	const unsigned int fc = static_cast<unsigned int>(sorted_keys[idx]);
+	corners[idx].face = fc / 3u;
+	corners[idx].corner = fc - (corners[idx].face * 3u);
+}
+
 __global__ void diffsimp_gatherFacePositionGrad(
-    float* g_v,
-    const float* face_gv,
-    const diffsimp_FaceRef* corners,
-    const unsigned int* offsets,
+    float* __restrict__ g_v,
+    const float* __restrict__ face_gv,
+    const diffsimp_FaceRef* __restrict__ corners,
+    const unsigned int* __restrict__ offsets,
     unsigned int vertex_count)
 {
 	const unsigned int v = blockIdx.x * blockDim.x + threadIdx.x;
@@ -248,295 +466,398 @@ __global__ void diffsimp_gatherFacePositionGrad(
 namespace
 {
 
-struct DevMem
+struct BackwardWorkspace
 {
-	void* p;
-	size_t cap;
+	DevMem g_out_buf;
+	DevMem g_v_buf;
+	DevMem g_Q_buf;
+	DevMem pos_buf;
+	DevMem pass_pos_buf;
+	DevMem pass_indices_buf;
+	DevMem quad_buf;
+	DevMem face_q_buf;
+	DevMem slen_buf;
+	DevMem deg_buf;
+	DevMem off_buf;
+	DevMem vf_key_buf;
+	DevMem vf_key_sorted_buf;
+	DevMem adj_buf;
+	DevMem collapses_buf;
+	DevMem jobs_buf;
+	DevMem g_Kf_buf;
+	DevMem face_gv_buf;
+	DevMem corner_key_buf;
+	DevMem corner_key_sorted_buf;
+	DevMem corners_buf;
+	DevMem cub_temp;
 
-	DevMem()
-		: p(0)
-		, cap(0)
-	{
-	}
-
-	~DevMem()
-	{
-		reset();
-	}
-
-	void reset()
-	{
-		if (p)
-			cudaFree(p);
-		p = 0;
-		cap = 0;
-	}
-
-	bool ensure(size_t bytes)
-	{
-		if (bytes <= cap && (p || bytes == 0))
-			return true;
-		reset();
-		if (bytes == 0)
-			return true;
-		cudaError_t err = cudaMalloc(&p, bytes);
-		if (err != cudaSuccess || !p)
-		{
-			p = 0;
-			cap = 0;
-			std::fprintf(stderr, "diffsimp CUDA alloc: %s\n", cudaGetErrorString(err));
-			return false;
-		}
-		cap = bytes;
-		return true;
-	}
-
-	DevMem(const DevMem&) = delete;
-	DevMem& operator=(const DevMem&) = delete;
+	std::vector<float> host_pos_tight;
+	std::vector<float> host_g_out_tight;
+	std::vector<float> host_g_in_tight;
+	std::vector<unsigned int> host_all_indices;
+	std::vector<diffsimp_Collapse> host_all_collapses;
 };
 
-struct BackwardBuffers
+static BackwardWorkspace& get_backward_workspace()
 {
-	DevMem* g_v;
-	DevMem* g_Q;
-	DevMem* jobs;
-	DevMem* indices;
-	DevMem* positions;
-	DevMem* g_Kf;
-	DevMem* face_gv;
-	DevMem* corners;
-	DevMem* offsets;
-};
-
-static bool launch_ok()
-{
-	const cudaError_t err = diffsimp_launch_status();
-	if (err == cudaSuccess)
-		return true;
-	std::fprintf(stderr, "diffsimp CUDA: %s\n", cudaGetErrorString(err));
-	return false;
+	thread_local BackwardWorkspace ws;
+	return ws;
 }
 
-static bool copy_up(DevMem* buf, const void* src, size_t bytes)
-{
-	if (!buf->ensure(bytes))
-		return false;
-	if (bytes == 0)
-		return true;
-	const cudaError_t err = cudaMemcpy(buf->p, src, bytes, cudaMemcpyHostToDevice);
-	if (err != cudaSuccess)
-	{
-		std::fprintf(stderr, "diffsimp CUDA copy: %s\n", cudaGetErrorString(err));
-		return false;
-	}
-	return true;
-}
-
-static bool copy_down(void* dst, DevMem* buf, size_t bytes)
-{
-	if (bytes == 0)
-		return true;
-	const cudaError_t err = cudaMemcpy(dst, buf->p, bytes, cudaMemcpyDeviceToHost);
-	if (err != cudaSuccess)
-	{
-		std::fprintf(stderr, "diffsimp CUDA copy: %s\n", cudaGetErrorString(err));
-		return false;
-	}
-	return true;
-}
-
-struct HostCorner
-{
-	unsigned int vertex;
-	unsigned int face;
-	unsigned int corner;
-};
-
-static bool host_corner_less(const HostCorner& a, const HostCorner& b)
-{
-	if (a.vertex != b.vertex)
-		return a.vertex < b.vertex;
-	if (a.face != b.face)
-		return a.face < b.face;
-	return a.corner < b.corner;
-}
-
-// One slot per corner, ascending (vertex, face, corner). That is the order the CPU adds into each g_v.
-static void build_face_refs(
-    std::vector<diffsimp_FaceRef>* corners,
-    std::vector<unsigned int>* offsets,
-    const std::vector<unsigned int>& indices,
-    size_t vertex_count)
-{
-	const size_t face_count = indices.size() / 3;
-	std::vector<HostCorner> pairs;
-	pairs.reserve(face_count * 3);
-	for (size_t f = 0; f < face_count; ++f)
-	{
-		for (int c = 0; c < 3; ++c)
-		{
-			const unsigned int v = indices[f * 3 + (size_t)c];
-			if (v >= vertex_count)
-				continue;
-			HostCorner h;
-			h.vertex = v;
-			h.face = (unsigned int)f;
-			h.corner = (unsigned int)c;
-			pairs.push_back(h);
-		}
-	}
-	std::sort(pairs.begin(), pairs.end(), host_corner_less);
-
-	offsets->assign(vertex_count + 1, 0);
-	for (size_t k = 0; k < pairs.size(); ++k)
-		(*offsets)[pairs[k].vertex + 1u]++;
-	for (size_t v = 1; v <= vertex_count; ++v)
-		(*offsets)[v] += (*offsets)[v - 1];
-
-	corners->resize(pairs.size());
-	std::vector<unsigned int> cursor(offsets->begin(), offsets->end() - 1);
-	for (size_t k = 0; k < pairs.size(); ++k)
-	{
-		const unsigned int v = pairs[k].vertex;
-		diffsimp_FaceRef ref;
-		ref.face = pairs[k].face;
-		ref.corner = pairs[k].corner;
-		(*corners)[cursor[v]++] = ref;
-	}
-}
-
-static bool backward_pass(
-    BackwardBuffers* buf,
-    const diffsimp_Pass& pass,
-    const diffsimp_PassReplay& replay,
+static bool backward_gpu_core(
+    BackwardWorkspace* ws,
+    float* g_in_tight,
+    const float* g_out_tight,
+    const float* pos_in_tight,
     size_t vertex_count,
+    const std::vector<diffsimp_Pass>& passes,
     float eta)
 {
-	if (replay.rounds.size() != pass.rounds.size() || replay.input_positions.size() != vertex_count * 3)
+	const unsigned int n = (unsigned int)vertex_count;
+	const size_t npasses = passes.size();
+	if (n == 0)
+		return true;
+	if (npasses == 0)
 	{
-		std::fprintf(stderr, "diffsimp CUDA: replay does not match history\n");
-		return false;
+		std::memcpy(g_in_tight, g_out_tight, vertex_count * 3 * sizeof(float));
+		return true;
 	}
 
-	const unsigned int n = (unsigned int)vertex_count;
-	const size_t nrounds = pass.rounds.size();
-	for (size_t step = 0; step < nrounds; ++step)
+	std::vector<size_t> pass_idx_offsets(npasses, 0);
+	std::vector<size_t> round_col_offsets;
+	size_t total_indices = 0;
+	size_t total_collapses = 0;
+	size_t max_faces = 0;
+
+	for (size_t p = 0; p < npasses; ++p)
 	{
-		const size_t r = nrounds - 1 - step;
-		const diffsimp_Round& round = pass.rounds[r];
-		const diffsimp_RoundReplay& primal = replay.rounds[r];
-		if (primal.collapses.size() != round.collapses.size())
+		pass_idx_offsets[p] = total_indices;
+		total_indices += passes[p].input_indices.size();
+		const size_t fc = passes[p].input_indices.size() / 3;
+		if (fc > max_faces)
+			max_faces = fc;
+		for (size_t r = 0; r < passes[p].rounds.size(); ++r)
 		{
-			std::fprintf(stderr, "diffsimp CUDA: replay does not match history\n");
-			return false;
+			round_col_offsets.push_back(total_collapses);
+			total_collapses += passes[p].rounds[r].collapses.size();
 		}
+	}
 
-		std::vector<diffsimp_BackwardCollapse> jobs;
-		jobs.reserve(round.collapses.size());
-		std::vector<unsigned char> seen(vertex_count, 0);
-		for (size_t e = 0; e < round.collapses.size(); ++e)
+	ws->host_all_indices.resize(total_indices);
+	for (size_t p = 0; p < npasses; ++p)
+	{
+		if (!passes[p].input_indices.empty())
 		{
-			const diffsimp_Collapse& col = round.collapses[e];
-			const diffsimp_CollapseReplay& cp = primal.collapses[e];
-			if ((col.i < vertex_count && seen[col.i]) || (col.j < vertex_count && seen[col.j]))
-				std::fprintf(stderr, "diffsimp CUDA: overlapping collapse %u %u\n", col.i, col.j);
-			if (col.i < vertex_count)
-				seen[col.i] = 1;
-			if (col.j < vertex_count)
-				seen[col.j] = 1;
+			std::memcpy(
+			    ws->host_all_indices.data() + pass_idx_offsets[p],
+			    passes[p].input_indices.data(),
+			    passes[p].input_indices.size() * sizeof(unsigned int));
+		}
+	}
 
-			diffsimp_BackwardCollapse job = {};
-			job.i = col.i;
-			job.j = col.j;
-			job.survivor = col.survivor;
-			job.removed = col.removed;
-			job.placement = col.placement;
-			job.clamp = col.clamp;
-			job.k_e = col.k_e;
-			for (int k = 0; k < 3; ++k)
+	ws->host_all_collapses.resize(total_collapses);
+	{
+		size_t off = 0;
+		for (size_t p = 0; p < npasses; ++p)
+		{
+			for (size_t r = 0; r < passes[p].rounds.size(); ++r)
 			{
-				job.vi[k] = cp.vi[k];
-				job.vj[k] = cp.vj[k];
-				job.ve[k] = cp.ve[k];
+				const std::vector<diffsimp_Collapse>& cols = passes[p].rounds[r].collapses;
+				if (!cols.empty())
+				{
+					std::memcpy(ws->host_all_collapses.data() + off, cols.data(), cols.size() * sizeof(diffsimp_Collapse));
+					off += cols.size();
+				}
 			}
-			job.Qi = cp.Qi;
-			job.Qj = cp.Qj;
-			jobs.push_back(job);
+		}
+	}
+
+	const size_t pos_bytes = vertex_count * 3 * sizeof(float);
+	if (!copy_up(&ws->g_out_buf, g_out_tight, pos_bytes))
+		return false;
+	if (!copy_up(&ws->pos_buf, pos_in_tight, pos_bytes))
+		return false;
+	if (!copy_up(&ws->pass_indices_buf, ws->host_all_indices.empty() ? 0 : ws->host_all_indices.data(), total_indices * sizeof(unsigned int)))
+		return false;
+	if (!copy_up(&ws->collapses_buf, ws->host_all_collapses.empty() ? 0 : ws->host_all_collapses.data(), total_collapses * sizeof(diffsimp_Collapse)))
+		return false;
+
+	if (!ws->g_v_buf.ensure(pos_bytes) ||
+	    !ws->g_Q_buf.ensure(vertex_count * sizeof(diffsimp_Quadric)) ||
+	    !ws->pass_pos_buf.ensure(npasses * pos_bytes) ||
+	    !ws->quad_buf.ensure(vertex_count * sizeof(diffsimp_Quadric)) ||
+	    !ws->jobs_buf.ensure(sizeof(diffsimp_BackwardCollapse) * (total_collapses ? total_collapses : 1)))
+		return false;
+
+	if (max_faces > 0)
+	{
+		const size_t max_slots = max_faces * 3;
+		if (!ws->face_q_buf.ensure(max_faces * sizeof(diffsimp_Quadric)) ||
+		    !ws->slen_buf.ensure(max_faces * sizeof(float)) ||
+		    !ws->deg_buf.ensure((vertex_count + 1) * sizeof(unsigned int)) ||
+		    !ws->off_buf.ensure((vertex_count + 1) * sizeof(unsigned int)) ||
+		    !ws->vf_key_buf.ensure(max_slots * sizeof(unsigned long long)) ||
+		    !ws->vf_key_sorted_buf.ensure(max_slots * sizeof(unsigned long long)) ||
+		    !ws->adj_buf.ensure(max_slots * sizeof(unsigned int)) ||
+		    !ws->g_Kf_buf.ensure(max_faces * sizeof(diffsimp_Quadric)) ||
+		    !ws->face_gv_buf.ensure(max_faces * 9 * sizeof(float)) ||
+		    !ws->corner_key_buf.ensure(max_slots * sizeof(unsigned long long)) ||
+		    !ws->corner_key_sorted_buf.ensure(max_slots * sizeof(unsigned long long)) ||
+		    !ws->corners_buf.ensure(max_slots * sizeof(diffsimp_FaceRef)))
+			return false;
+	}
+
+	DIFFSIMP_LAUNCH_1D(
+	    diffsimp_initTerminalGrad,
+	    n,
+	    static_cast<float*>(ws->g_v_buf.p),
+	    static_cast<diffsimp_Quadric*>(ws->g_Q_buf.p),
+	    static_cast<const float*>(ws->g_out_buf.p),
+	    n);
+	if (!launch_ok())
+		return false;
+
+	// Forward replay pass-by-pass on GPU to populate pass input positions and round BackwardCollapse jobs.
+	std::vector<size_t> pass_round_base(npasses, 0);
+	size_t flat_round = 0;
+	for (size_t p = 0; p < npasses; ++p)
+	{
+		pass_round_base[p] = flat_round;
+		float* d_pass_pos = static_cast<float*>(ws->pass_pos_buf.p) + p * vertex_count * 3;
+		DIFFSIMP_LAUNCH_1D(
+		    diffsimp_bwdCopyFloat3,
+		    n,
+		    d_pass_pos,
+		    static_cast<const float*>(ws->pos_buf.p),
+		    n);
+		if (!launch_ok())
+			return false;
+
+		const unsigned int face_count = (unsigned int)(passes[p].input_indices.size() / 3);
+		const unsigned int* d_idx = static_cast<const unsigned int*>(ws->pass_indices_buf.p) + pass_idx_offsets[p];
+		if (face_count > 0u)
+		{
+			DIFFSIMP_LAUNCH_1D(
+			    diffsimp_bwdComputeFaceQuadrics,
+			    face_count,
+			    d_idx,
+			    static_cast<const float*>(ws->pos_buf.p),
+			    face_count,
+			    n,
+			    static_cast<float*>(ws->slen_buf.p),
+			    static_cast<diffsimp_Quadric*>(ws->face_q_buf.p));
+			if (!launch_ok())
+				return false;
+
+			DIFFSIMP_LAUNCH_1D(
+			    diffsimp_bwdScaleFaceQuadrics,
+			    face_count,
+			    d_idx,
+			    static_cast<const float*>(ws->pos_buf.p),
+			    face_count,
+			    n,
+			    passes[p].mean_area,
+			    static_cast<diffsimp_Quadric*>(ws->face_q_buf.p));
+			if (!launch_ok())
+				return false;
+
+			if (!memset_bytes(&ws->deg_buf, 0, sizeof(unsigned int) * (vertex_count + 1)))
+				return false;
+
+			DIFFSIMP_LAUNCH_1D(
+			    diffsimp_bwdEmitFaceVertexKeys,
+			    face_count,
+			    d_idx,
+			    static_cast<const float*>(ws->slen_buf.p),
+			    face_count,
+			    n,
+			    static_cast<unsigned int*>(ws->deg_buf.p),
+			    static_cast<unsigned long long*>(ws->vf_key_buf.p));
+			if (!launch_ok())
+				return false;
+
+			if (!gpu_exclusive_sum_u32(
+			        &ws->cub_temp,
+			        static_cast<const unsigned int*>(ws->deg_buf.p),
+			        static_cast<unsigned int*>(ws->off_buf.p),
+			        vertex_count + 1))
+				return false;
+
+			const unsigned int slots = face_count * 3u;
+			if (!gpu_sort_keys_u64(
+			        &ws->cub_temp,
+			        static_cast<const unsigned long long*>(ws->vf_key_buf.p),
+			        static_cast<unsigned long long*>(ws->vf_key_sorted_buf.p),
+			        slots))
+				return false;
+
+			DIFFSIMP_LAUNCH_1D(
+			    diffsimp_bwdExtractFaceIds,
+			    slots,
+			    static_cast<const unsigned long long*>(ws->vf_key_sorted_buf.p),
+			    static_cast<const unsigned int*>(ws->off_buf.p),
+			    n,
+			    static_cast<unsigned int*>(ws->adj_buf.p));
+			if (!launch_ok())
+				return false;
+
+			DIFFSIMP_LAUNCH_1D(
+			    diffsimp_bwdScatterVertexQuadrics,
+			    n,
+			    static_cast<const diffsimp_Quadric*>(ws->face_q_buf.p),
+			    static_cast<const unsigned int*>(ws->adj_buf.p),
+			    static_cast<const unsigned int*>(ws->off_buf.p),
+			    static_cast<diffsimp_Quadric*>(ws->quad_buf.p),
+			    n);
+			if (!launch_ok())
+				return false;
+		}
+		else
+		{
+			if (!memset_bytes(&ws->quad_buf, 0, vertex_count * sizeof(diffsimp_Quadric)))
+				return false;
 		}
 
-		if (jobs.empty())
+		for (size_t r = 0; r < passes[p].rounds.size(); ++r)
+		{
+			const unsigned int rc = (unsigned int)passes[p].rounds[r].collapses.size();
+			const size_t col_off = round_col_offsets[flat_round++];
+			if (rc > 0u)
+			{
+				DIFFSIMP_LAUNCH_1D(
+				    diffsimp_bwdReplayRoundCollapses,
+				    rc,
+				    static_cast<float*>(ws->pos_buf.p),
+				    static_cast<diffsimp_Quadric*>(ws->quad_buf.p),
+				    static_cast<const diffsimp_Collapse*>(ws->collapses_buf.p) + col_off,
+				    rc,
+				    n,
+				    eta,
+				    static_cast<diffsimp_BackwardCollapse*>(ws->jobs_buf.p) + col_off);
+				if (!launch_ok())
+					return false;
+			}
+		}
+	}
+
+	// Reverse backward pass-by-pass on GPU.
+	for (size_t step = 0; step < npasses; ++step)
+	{
+		if (step > 0)
+		{
+			DIFFSIMP_LAUNCH_1D(diffsimp_zeroQuadricGrad, n, static_cast<diffsimp_Quadric*>(ws->g_Q_buf.p), n);
+			if (!launch_ok())
+				return false;
+		}
+		const size_t p = npasses - 1 - step;
+		const diffsimp_Pass& pass = passes[p];
+		const size_t nrounds = pass.rounds.size();
+		const size_t rbase = pass_round_base[p];
+
+		for (size_t rstep = 0; rstep < nrounds; ++rstep)
+		{
+			const size_t r = nrounds - 1 - rstep;
+			const unsigned int rc = (unsigned int)pass.rounds[r].collapses.size();
+			if (rc == 0u)
+				continue;
+			const size_t col_off = round_col_offsets[rbase + r];
+			DIFFSIMP_LAUNCH_1D(
+			    diffsimp_placementVjp,
+			    rc,
+			    static_cast<float*>(ws->g_v_buf.p),
+			    static_cast<diffsimp_Quadric*>(ws->g_Q_buf.p),
+			    static_cast<const diffsimp_BackwardCollapse*>(ws->jobs_buf.p) + col_off,
+			    rc,
+			    n,
+			    eta);
+			if (!launch_ok())
+				return false;
+		}
+
+		const unsigned int face_count = (unsigned int)(pass.input_indices.size() / 3);
+		if (face_count == 0u || pass.mean_area == 0.f)
 			continue;
-		if (!copy_up(buf->jobs, jobs.data(), jobs.size() * sizeof(diffsimp_BackwardCollapse)))
-			return false;
+
+		const unsigned int* d_idx = static_cast<const unsigned int*>(ws->pass_indices_buf.p) + pass_idx_offsets[p];
+		const float* d_pass_pos = static_cast<const float*>(ws->pass_pos_buf.p) + p * vertex_count * 3;
+
 		DIFFSIMP_LAUNCH_1D(
-		    diffsimp_placementVjp,
-		    jobs.size(),
-		    static_cast<float*>(buf->g_v->p),
-		    static_cast<diffsimp_Quadric*>(buf->g_Q->p),
-		    static_cast<const diffsimp_BackwardCollapse*>(buf->jobs->p),
-		    (unsigned int)jobs.size(),
+		    diffsimp_accumulateFaceQuadricGrad,
+		    face_count,
+		    d_idx,
+		    static_cast<const diffsimp_Quadric*>(ws->g_Q_buf.p),
+		    face_count,
 		    n,
-		    eta);
+		    static_cast<diffsimp_Quadric*>(ws->g_Kf_buf.p));
+		if (!launch_ok())
+			return false;
+
+		DIFFSIMP_LAUNCH_1D(
+		    diffsimp_faceQuadricVjp,
+		    face_count,
+		    d_idx,
+		    d_pass_pos,
+		    sizeof(float) * 3,
+		    static_cast<const diffsimp_Quadric*>(ws->g_Kf_buf.p),
+		    face_count,
+		    n,
+		    pass.mean_area,
+		    static_cast<float*>(ws->face_gv_buf.p));
+		if (!launch_ok())
+			return false;
+
+		if (!memset_bytes(&ws->deg_buf, 0, sizeof(unsigned int) * (vertex_count + 1)))
+			return false;
+
+		DIFFSIMP_LAUNCH_1D(
+		    diffsimp_bwdEmitCornerKeys,
+		    face_count,
+		    d_idx,
+		    face_count,
+		    n,
+		    static_cast<unsigned int*>(ws->deg_buf.p),
+		    static_cast<unsigned long long*>(ws->corner_key_buf.p));
+		if (!launch_ok())
+			return false;
+
+		if (!gpu_exclusive_sum_u32(
+		        &ws->cub_temp,
+		        static_cast<const unsigned int*>(ws->deg_buf.p),
+		        static_cast<unsigned int*>(ws->off_buf.p),
+		        vertex_count + 1))
+			return false;
+
+		const unsigned int slots = face_count * 3u;
+		if (!gpu_sort_keys_u64(
+		        &ws->cub_temp,
+		        static_cast<const unsigned long long*>(ws->corner_key_buf.p),
+		        static_cast<unsigned long long*>(ws->corner_key_sorted_buf.p),
+		        slots))
+			return false;
+
+		DIFFSIMP_LAUNCH_1D(
+		    diffsimp_bwdExtractFaceRefs,
+		    slots,
+		    static_cast<const unsigned long long*>(ws->corner_key_sorted_buf.p),
+		    static_cast<const unsigned int*>(ws->off_buf.p),
+		    n,
+		    static_cast<diffsimp_FaceRef*>(ws->corners_buf.p));
+		if (!launch_ok())
+			return false;
+
+		DIFFSIMP_LAUNCH_1D(
+		    diffsimp_gatherFacePositionGrad,
+		    n,
+		    static_cast<float*>(ws->g_v_buf.p),
+		    static_cast<const float*>(ws->face_gv_buf.p),
+		    static_cast<const diffsimp_FaceRef*>(ws->corners_buf.p),
+		    static_cast<const unsigned int*>(ws->off_buf.p),
+		    n);
 		if (!launch_ok())
 			return false;
 	}
 
-	const size_t face_count = pass.input_indices.size() / 3;
-	if (face_count == 0 || pass.mean_area == 0.f)
-		return true;
-
-	const size_t index_n = face_count * 3;
-	if (!copy_up(buf->indices, pass.input_indices.data(), index_n * sizeof(unsigned int)))
-		return false;
-	if (!copy_up(buf->positions, replay.input_positions.data(), vertex_count * 3 * sizeof(float)))
-		return false;
-	if (!buf->g_Kf->ensure(face_count * sizeof(diffsimp_Quadric)))
-		return false;
-	if (!buf->face_gv->ensure(face_count * 9 * sizeof(float)))
-		return false;
-
-	DIFFSIMP_LAUNCH_1D(
-	    diffsimp_accumulateFaceQuadricGrad,
-	    face_count,
-	    static_cast<const unsigned int*>(buf->indices->p),
-	    static_cast<const diffsimp_Quadric*>(buf->g_Q->p),
-	    (unsigned int)face_count,
-	    n,
-	    static_cast<diffsimp_Quadric*>(buf->g_Kf->p));
-	if (!launch_ok())
-		return false;
-
-	DIFFSIMP_LAUNCH_1D(
-	    diffsimp_faceQuadricVjp,
-	    face_count,
-	    static_cast<const unsigned int*>(buf->indices->p),
-	    static_cast<const float*>(buf->positions->p),
-	    sizeof(float) * 3,
-	    static_cast<const diffsimp_Quadric*>(buf->g_Kf->p),
-	    (unsigned int)face_count,
-	    n,
-	    pass.mean_area,
-	    static_cast<float*>(buf->face_gv->p));
-	if (!launch_ok())
-		return false;
-
-	std::vector<diffsimp_FaceRef> corners;
-	std::vector<unsigned int> offsets;
-	build_face_refs(&corners, &offsets, pass.input_indices, vertex_count);
-	if (!copy_up(buf->offsets, offsets.data(), offsets.size() * sizeof(unsigned int)))
-		return false;
-	if (!copy_up(buf->corners, corners.empty() ? 0 : corners.data(), corners.size() * sizeof(diffsimp_FaceRef)))
-		return false;
-
-	DIFFSIMP_LAUNCH_1D(
-	    diffsimp_gatherFacePositionGrad,
-	    vertex_count,
-	    static_cast<float*>(buf->g_v->p),
-	    static_cast<const float*>(buf->face_gv->p),
-	    static_cast<const diffsimp_FaceRef*>(buf->corners->p),
-	    static_cast<const unsigned int*>(buf->offsets->p),
-	    n);
-	return launch_ok();
+	return copy_down(g_in_tight, &ws->g_v_buf, pos_bytes);
 }
 
 } // namespace
@@ -559,80 +880,83 @@ void diffsimp_backwardCuda(
 		return;
 	}
 
-	const size_t stride_floats = mesh->vertex_positions_stride / sizeof(float);
-	std::vector<float> scratch(n * stride_floats);
-	std::vector<diffsimp_PassReplay> replays;
-	diffsimp_replayCollect(scratch.data(), &replays, history, mesh);
-	if (replays.size() != history->passes.size())
-	{
-		std::fprintf(stderr, "diffsimp CUDA: replay does not match history\n");
-		std::memset(g_positions_in, 0, n * 3 * sizeof(float));
-		return;
-	}
+	BackwardWorkspace& ws = get_backward_workspace();
+	const size_t stride = mesh->vertex_positions_stride;
 
-	const float eta = history->eta;
-	DevMem g_out_buf, g_v_buf, g_Q_buf, job_buf, index_buf, pos_buf, gk_buf, face_gv_buf, corner_buf, offset_buf;
-
-	const auto fail = [&]()
+	// Fast sparse path when clodDiffsimpSimplify populated compact local passes.
+	if (!history->compact_l2g.empty() &&
+	    history->compact_passes.size() == history->passes.size() &&
+	    n == history->vertex_count)
 	{
-		std::memset(g_positions_in, 0, n * 3 * sizeof(float));
-	};
+		const size_t local_n = history->compact_l2g.size();
+		ws.host_pos_tight.resize(local_n * 3);
+		ws.host_g_out_tight.resize(local_n * 3);
+		ws.host_g_in_tight.resize(local_n * 3);
 
-	if (!copy_up(&g_out_buf, g_positions_out, n * 3 * sizeof(float)))
-	{
-		fail();
-		return;
-	}
-	if (!g_v_buf.ensure(n * 3 * sizeof(float)) || !g_Q_buf.ensure(n * sizeof(diffsimp_Quadric)))
-	{
-		fail();
-		return;
-	}
-
-	DIFFSIMP_LAUNCH_1D(
-	    diffsimp_initTerminalGrad,
-	    n,
-	    static_cast<float*>(g_v_buf.p),
-	    static_cast<diffsimp_Quadric*>(g_Q_buf.p),
-	    static_cast<const float*>(g_out_buf.p),
-	    (unsigned int)n);
-	if (!launch_ok())
-	{
-		fail();
-		return;
-	}
-
-	BackwardBuffers buf;
-	buf.g_v = &g_v_buf;
-	buf.g_Q = &g_Q_buf;
-	buf.jobs = &job_buf;
-	buf.indices = &index_buf;
-	buf.positions = &pos_buf;
-	buf.g_Kf = &gk_buf;
-	buf.face_gv = &face_gv_buf;
-	buf.corners = &corner_buf;
-	buf.offsets = &offset_buf;
-
-	const size_t npasses = history->passes.size();
-	for (size_t step = 0; step < npasses; ++step)
-	{
-		if (step > 0)
+		for (size_t lv = 0; lv < local_n; ++lv)
 		{
-			DIFFSIMP_LAUNCH_1D(diffsimp_zeroQuadricGrad, n, static_cast<diffsimp_Quadric*>(g_Q_buf.p), (unsigned int)n);
-			if (!launch_ok())
-			{
-				fail();
-				return;
-			}
+			const unsigned int gv = history->compact_l2g[lv];
+			const float* p = reinterpret_cast<const float*>(
+			    reinterpret_cast<const unsigned char*>(mesh->vertex_positions) + stride * gv);
+			ws.host_pos_tight[lv * 3 + 0] = p[0];
+			ws.host_pos_tight[lv * 3 + 1] = p[1];
+			ws.host_pos_tight[lv * 3 + 2] = p[2];
+
+			ws.host_g_out_tight[lv * 3 + 0] = g_positions_out[gv * 3 + 0];
+			ws.host_g_out_tight[lv * 3 + 1] = g_positions_out[gv * 3 + 1];
+			ws.host_g_out_tight[lv * 3 + 2] = g_positions_out[gv * 3 + 2];
 		}
-		const size_t p = npasses - 1 - step;
-		if (!backward_pass(&buf, history->passes[p], replays[p], n, eta))
+
+		if (!backward_gpu_core(
+		        &ws,
+		        ws.host_g_in_tight.data(),
+		        ws.host_g_out_tight.data(),
+		        ws.host_pos_tight.data(),
+		        local_n,
+		        history->compact_passes,
+		        history->eta))
 		{
-			fail();
+			std::memset(g_positions_in, 0, n * 3 * sizeof(float));
 			return;
 		}
+
+		std::memcpy(g_positions_in, g_positions_out, n * 3 * sizeof(float));
+		for (size_t lv = 0; lv < local_n; ++lv)
+		{
+			const unsigned int gv = history->compact_l2g[lv];
+			g_positions_in[gv * 3 + 0] = ws.host_g_in_tight[lv * 3 + 0];
+			g_positions_in[gv * 3 + 1] = ws.host_g_in_tight[lv * 3 + 1];
+			g_positions_in[gv * 3 + 2] = ws.host_g_in_tight[lv * 3 + 2];
+		}
+		return;
 	}
 
-	if (!copy_down(g_positions_in, &g_v_buf, n * 3 * sizeof(float)))
-		fail();
+	ws.host_pos_tight.resize(n * 3);
+	if (stride == sizeof(float) * 3)
+	{
+		std::memcpy(ws.host_pos_tight.data(), mesh->vertex_positions, n * 3 * sizeof(float));
+	}
+	else
+	{
+		for (size_t v = 0; v < n; ++v)
+		{
+			const float* src = reinterpret_cast<const float*>(
+			    reinterpret_cast<const unsigned char*>(mesh->vertex_positions) + stride * v);
+			ws.host_pos_tight[v * 3 + 0] = src[0];
+			ws.host_pos_tight[v * 3 + 1] = src[1];
+			ws.host_pos_tight[v * 3 + 2] = src[2];
+		}
+	}
+
+	if (!backward_gpu_core(
+	        &ws,
+	        g_positions_in,
+	        g_positions_out,
+	        ws.host_pos_tight.data(),
+	        n,
+	        history->passes,
+	        history->eta))
+	{
+		std::memset(g_positions_in, 0, n * 3 * sizeof(float));
+	}
 }
