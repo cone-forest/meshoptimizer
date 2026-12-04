@@ -37,6 +37,11 @@ Default meshoptimizer builds (`MESHOPT_BUILD_DIFFSIMP=OFF`) are unchanged.
 
 ## Chaining through clustered LOD
 
-`clodChainBackward` (`research/clusterlod_chain.h`) applies `diffsimp_backwardCpu` to each kept group's recorded history, coarse to fine. Levels share the original vertex buffer, so a gradient on a removed vertex lands on that same id. `clodChainBindHistories` zips `group_histories` onto emitted groups: hook call `i` belongs to emitted group `i`, including calls that `clodBuild` later marks terminal (those records store NULL; the caller still owns the history). The final root cluster has no hook call. Do not pack histories down onto the non-terminal subset.
+`research/clusterlod_chain.h` provides the frozen-DAG Approach 1.5 primitives:
 
-A later cut-based optimisation should bake once (frozen DAG and histories), evaluate the loss on one or more runtime cuts, call `clodChainBackward`, and step the original or finest-level unlocked vertices. Parents can then be re-placed with `diffsimp_replayForward` and the recorded collapses, without clustering again. That optimisation is not implemented here. Clustering, partitioning, boundary locks, and the stuck-group decision stay constant.
+- `clodChainBindHistories` zips `group_histories` onto emitted groups: hook call `i` belongs to emitted group `i`, including calls that `clodBuild` later marks terminal (those records store NULL; the caller still owns the history). The final root cluster has no hook call. Do not pack histories down onto the non-terminal subset.
+- `clodChainReplay` replays each kept group's recorded history in emission order via `diffsimp_replayForward`, rebuilding every group's pre-hook snapshot from updated base positions without re-clustering.
+- `clodChainBackward` and `clodChainBackwardSnapshots` apply `diffsimp_backwardCpu` (or `diffsimp_backwardCuda` when a real CUDA device is available) coarse to fine across kept histories, propagating single- or multi-group cut gradients back to the original vertex buffer.
+- `clodChainOptimize` runs the closed-loop optimisation (replay → cut loss → multi-group chain VJP → unlocked/seam-welded base-vertex step → optional parent replay), exercised from the CLI via `clusterlod_eval --refine-chain`.
+
+Clustering, partitioning, boundary locks, and the stuck-group decision stay constant.

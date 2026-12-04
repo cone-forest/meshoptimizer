@@ -4,8 +4,10 @@
 #define CLUSTERLOD_IMPLEMENTATION
 #include "meshoptimizer.h"
 #include "clusterlod.h"
+#include "clusterlod_chain.h"
 #include "clusterlod_diffsimp.h"
 #include "clusterlod_loss.h"
+#include "diffsimp/src/history_internal.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -13,6 +15,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <map>
 #include <utility>
@@ -32,6 +35,7 @@ struct EvalCluster
 
 struct EvalGroup
 {
+	int depth;
 	clodBounds simplified;
 	std::vector<EvalCluster> clusters;
 	int snapshot; // index into snapshots, or -1
@@ -114,6 +118,7 @@ static int recordBake(void* ctx, clodGroup group, const clodCluster* clusters, s
 	int id = int(bake->groups.size());
 
 	EvalGroup rec = {};
+	rec.depth = group.depth;
 	rec.simplified = group.simplified;
 	rec.snapshot = -1;
 
@@ -509,7 +514,7 @@ static CutGeom assembleCutWithSnapshots(const EvalBake& bake, const std::vector<
 	return out;
 }
 
-static EvalBake runBake(const std::vector<float>& positions, const std::vector<unsigned int>& indices, int mode)
+static EvalBake runBake(const std::vector<float>& positions, const std::vector<unsigned int>& indices, int mode, std::vector<diffsimp_History*>* histories = NULL)
 {
 	clodMesh mesh = {};
 	mesh.indices = indices.data();
@@ -520,6 +525,7 @@ static EvalBake runBake(const std::vector<float>& positions, const std::vector<u
 
 	clodConfig config = clodDefaultConfig(128);
 	clodDiffsimpContext diff_ctx = {};
+	diff_ctx.group_histories = histories;
 	if (mode == 1)
 	{
 		diff_ctx.snap_to_survivor = 0;
@@ -1284,9 +1290,517 @@ static int refineMesh(const char* meshName, std::vector<float>& positions, std::
 	return 0;
 }
 
+static CutGeom assembleDepthCut(const EvalBake& bake, const std::vector<float>& original, int depth)
+{
+	CutGeom out;
+	for (size_t g = 0; g < bake.groups.size(); ++g)
+	{
+		const EvalGroup& group = bake.groups[g];
+		if (group.depth != depth)
+			continue;
+		const std::vector<float>& pos = (group.snapshot >= 0) ? bake.snapshots[size_t(group.snapshot)] : original;
+		std::vector<int> local(bake.vertex_count, -1);
+		for (size_t c = 0; c < group.clusters.size(); ++c)
+			appendCluster(pos.data(), bake.vertex_count, group.clusters[c].indices, local, out.positions, out.indices);
+	}
+	return out;
+}
+
+static Metrics evalDepthAgainstRef(const std::vector<float>& original, const std::vector<unsigned int>& indices, const EvalBake& bake, int depth, float* out_hausdorff)
+{
+	Vec3 center;
+	float radius;
+	meshBounds(original, center, radius);
+
+	std::vector<Vec3> dirs;
+	buildIcosahedronDirs(dirs);
+
+	float camDist = 2.5f * radius;
+	CutGeom cut = assembleDepthCut(bake, original, depth);
+
+	double iouSum = 0, depthSum = 0, normalSum = 0;
+	for (int v = 0; v < kViews; ++v)
+	{
+		Vec3 eye = add(center, scale(dirs[v], camDist));
+		Frame ref;
+		rasterizeMesh(original, indices, eye, center, radius, ref);
+
+		Frame cutFrame;
+		if (!cut.indices.empty())
+			rasterizeMesh(cut.positions, cut.indices, eye, center, radius, cutFrame);
+
+		Metrics m = compareFrames(ref, cutFrame);
+		iouSum += m.iou;
+		depthSum += m.depth_mae;
+		normalSum += m.normal_deg;
+	}
+
+	if (out_hausdorff)
+	{
+		if (cut.indices.empty())
+			*out_hausdorff = 0.f;
+		else
+		{
+			std::vector<float> packed = original;
+			std::vector<unsigned int> src = indices;
+			size_t offset = packed.size() / 3;
+			packed.insert(packed.end(), cut.positions.begin(), cut.positions.end());
+			std::vector<unsigned int> dst(cut.indices.size());
+			for (size_t i = 0; i < cut.indices.size(); ++i)
+				dst[i] = cut.indices[i] + unsigned(offset);
+
+			clodMesh mesh = {};
+			mesh.vertex_positions = packed.data();
+			mesh.vertex_count = packed.size() / 3;
+			mesh.vertex_positions_stride = sizeof(float) * 3;
+			*out_hausdorff = clodSimplifyError(&mesh, src.data(), src.size(), dst.data(), dst.size());
+		}
+	}
+
+	Metrics out = {};
+	out.iou = iouSum / double(kViews);
+	out.depth_mae = depthSum / double(kViews);
+	out.normal_deg = normalSum / double(kViews);
+	out.cut_tris = cut.indices.size() / 3;
+	return out;
+}
+
+static float groupHistoryHausdorff(
+    const std::vector<float>& pre_pos,
+    const std::vector<unsigned int>& pre_idx,
+    const std::vector<float>& post_pos,
+    const std::vector<unsigned int>& post_idx,
+    size_t vertex_count)
+{
+	if (pre_idx.empty() || post_idx.empty())
+		return 0.f;
+	std::vector<float> packed;
+	std::vector<unsigned int> src, dst;
+	std::vector<int> local(vertex_count, -1);
+	appendCluster(pre_pos.data(), vertex_count, pre_idx, local, packed, src);
+	local.assign(vertex_count, -1);
+	appendCluster(post_pos.data(), vertex_count, post_idx, local, packed, dst);
+	if (src.empty() || dst.empty())
+		return 0.f;
+
+	clodMesh mesh = {};
+	mesh.vertex_positions = packed.data();
+	mesh.vertex_count = packed.size() / 3;
+	mesh.vertex_positions_stride = sizeof(float) * 3;
+	return clodSimplifyError(&mesh, src.data(), src.size(), dst.data(), dst.size());
+}
+
+// Recompute conservative outgoing group errors and bounding spheres from the
+// replayed snapshots and each kept group's recorded history (matching clodBuild).
+static void updateChainDagErrors(
+    EvalBake& bake,
+    const std::vector<clodGroupRecord>& records,
+    const std::vector<float>& final_positions,
+    float merge_prev,
+    float merge_add)
+{
+	const size_t G = bake.groups.size();
+	for (size_t g = 0; g < G; ++g)
+	{
+		EvalGroup& group = bake.groups[g];
+		if (group.snapshot >= 0)
+		{
+			const std::vector<float>& snap = bake.snapshots[size_t(group.snapshot)];
+			for (size_t ci = 0; ci < group.clusters.size(); ++ci)
+				for (size_t k = 0; k < group.clusters[ci].indices.size(); ++k)
+				{
+					unsigned int vi = group.clusters[ci].indices[k];
+					if (vi < bake.vertex_count)
+						expandGroupSphere(group, &snap[vi * 3]);
+				}
+		}
+
+		if (!(group.simplified.error < 1e20f))
+			continue;
+
+		float children = 0.f;
+		for (size_t ci = 0; ci < group.clusters.size(); ++ci)
+		{
+			int refined = group.clusters[ci].refined;
+			if (refined >= 0 && size_t(refined) < G)
+				children = std::max(children, bake.groups[size_t(refined)].simplified.error);
+		}
+
+		if (records[g].history && group.snapshot >= 0)
+		{
+			const diffsimp_History* h = records[g].history;
+			const std::vector<float>& pre = bake.snapshots[size_t(group.snapshot)];
+			const std::vector<float>& post = (g + 1 < G && bake.groups[g + 1].snapshot >= 0)
+			                                     ? bake.snapshots[size_t(bake.groups[g + 1].snapshot)]
+			                                     : final_positions;
+			float err = groupHistoryHausdorff(pre, h->original_indices, post, h->final_indices, bake.vertex_count);
+			group.simplified.error = std::max(children * merge_prev, err) + err * merge_add;
+		}
+		else if (children * merge_prev > group.simplified.error)
+		{
+			group.simplified.error = children * merge_prev;
+		}
+	}
+}
+
+struct ChainCutEntry
+{
+	int group;
+	unsigned int vertex;
+};
+
+struct ChainCutTarget
+{
+	int depth;
+	std::vector<ChainCutEntry> verts;
+	std::vector<unsigned int> indices;
+};
+
+struct ChainLossContext
+{
+	const std::vector<ChainCutTarget>* targets;
+	const std::vector<float>* ref_positions;
+	const std::vector<unsigned int>* ref_indices;
+	const std::vector<ClodLossRay>* rays;
+	const std::vector<ClodRayHit>* ref_hits;
+	size_t vertex_count;
+};
+
+static float evalChainMultiCutLoss(
+    void* ctx,
+    const float* const* snapshots,
+    size_t group_count,
+    float* const* g_groups)
+{
+	ChainLossContext* lc = (ChainLossContext*)ctx;
+	if (!lc || !lc->targets || lc->targets->empty() || !snapshots)
+		return 0.f;
+
+	const float weight = 1.f / float(lc->targets->size());
+	double total_loss = 0.0;
+
+	for (size_t ti = 0; ti < lc->targets->size(); ++ti)
+	{
+		const ChainCutTarget& target = (*lc->targets)[ti];
+		if (target.indices.empty())
+			continue;
+
+		const size_t nv = target.verts.size();
+		std::vector<float> pos(nv * 3);
+		for (size_t i = 0; i < nv; ++i)
+		{
+			int g = target.verts[i].group;
+			unsigned int v = target.verts[i].vertex;
+			const float* src = (g >= 0 && size_t(g) < group_count && snapshots[g]) ? snapshots[g] : lc->ref_positions->data();
+			pos[3 * i + 0] = src[3 * v + 0];
+			pos[3 * i + 1] = src[3 * v + 1];
+			pos[3 * i + 2] = src[3 * v + 2];
+		}
+
+		std::vector<float> grad;
+		float* grad_ptr = NULL;
+		if (g_groups)
+		{
+			grad.assign(nv * 3, 0.f);
+			grad_ptr = grad.data();
+		}
+
+		float l = clodAppearanceLossRays(
+		    pos.data(), nv, target.indices.data(), target.indices.size(),
+		    lc->ref_positions->data(), lc->ref_indices->data(), lc->ref_indices->size(),
+		    lc->rays->data(), int(lc->rays->size()), grad_ptr, lc->ref_hits->data());
+		total_loss += double(weight) * double(l);
+
+		if (g_groups)
+		{
+			for (size_t i = 0; i < nv; ++i)
+			{
+				int g = target.verts[i].group;
+				unsigned int v = target.verts[i].vertex;
+				if (g < 0 || size_t(g) >= group_count || !g_groups[g] || v >= lc->vertex_count)
+					continue;
+				g_groups[g][3 * v + 0] += weight * grad[3 * i + 0];
+				g_groups[g][3 * v + 1] += weight * grad[3 * i + 1];
+				g_groups[g][3 * v + 2] += weight * grad[3 * i + 2];
+			}
+		}
+	}
+
+	return float(total_loss);
+}
+
+struct ChainStepLogContext
+{
+	std::chrono::steady_clock::time_point t0;
+};
+
+static void logChainStep(void* ctx, int step, float loss, float step_scale, int accepted)
+{
+	ChainStepLogContext* lc = (ChainStepLogContext*)ctx;
+	double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - lc->t0).count();
+	printf("chain_vjp step %d L %.8f scale %.4g accepted %d elapsed %.2fs\n",
+	    step, loss, step_scale, accepted, sec);
+	fflush(stdout);
+}
+
+static int refineChainMesh(
+    const char* meshName,
+    std::vector<float>& positions,
+    std::vector<unsigned int>& indices,
+    int steps,
+    int loss_res,
+    float anchor_weight,
+    float lr_frac,
+    bool lock_border)
+{
+	if (steps < 0)
+		steps = 0;
+	if (loss_res < 8)
+		loss_res = 8;
+
+	Vec3 center;
+	float radius;
+	meshBounds(positions, center, radius);
+	const size_t nv = positions.size() / 3;
+
+	auto t_stock0 = std::chrono::steady_clock::now();
+	EvalBake stock = runBake(positions, indices, 0);
+	double stock_bake_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_stock0).count();
+
+	std::vector<diffsimp_History*> histories;
+	auto t_ds0 = std::chrono::steady_clock::now();
+	EvalBake forward = runBake(positions, indices, 1, &histories);
+	double ds_bake_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_ds0).count();
+
+	const size_t G = forward.groups.size();
+	std::vector<int> depths(G);
+	std::vector<float> errors(G);
+	int max_depth = 0;
+	for (size_t g = 0; g < G; ++g)
+	{
+		depths[g] = forward.groups[g].depth;
+		errors[g] = forward.groups[g].simplified.error;
+		if (depths[g] > max_depth)
+			max_depth = depths[g];
+	}
+
+	std::vector<clodGroupRecord> records(G);
+	clodChainBindHistories(records.data(), depths.data(), errors.data(), G, histories.data(), histories.size(), nv);
+
+	// Optimise coarsened LOD cuts (depths 1..min(3, max_depth)) so gradients flow
+	// through recorded DiffSimp collapse histories into base_positions.
+	std::vector<ChainCutTarget> targets;
+	int max_opt_depth = std::min(3, max_depth);
+	for (int d = 1; d <= max_opt_depth; ++d)
+	{
+		ChainCutTarget target = {};
+		target.depth = d;
+		for (size_t g = 0; g < G; ++g)
+		{
+			if (forward.groups[g].depth != d)
+				continue;
+			std::vector<int> local(nv, -1);
+			for (size_t c = 0; c < forward.groups[g].clusters.size(); ++c)
+			{
+				const std::vector<unsigned int>& idx = forward.groups[g].clusters[c].indices;
+				for (size_t i = 0; i + 2 < idx.size(); i += 3)
+				{
+					unsigned int tri[3];
+					bool ok = true;
+					for (int k = 0; k < 3; ++k)
+					{
+						unsigned int v = idx[i + k];
+						if (v >= nv)
+						{
+							ok = false;
+							break;
+						}
+						if (local[v] < 0)
+						{
+							local[v] = int(target.verts.size());
+							ChainCutEntry e = {int(g), v};
+							target.verts.push_back(e);
+						}
+						tri[k] = unsigned(local[v]);
+					}
+					if (!ok)
+						continue;
+					target.indices.push_back(tri[0]);
+					target.indices.push_back(tri[1]);
+					target.indices.push_back(tri[2]);
+				}
+			}
+		}
+		if (!target.indices.empty())
+			targets.push_back(std::move(target));
+	}
+
+	// Build multi-view rays across the 12 icosahedral cameras.
+	std::vector<Vec3> dirs;
+	buildIcosahedronDirs(dirs);
+	float cam_dist = 2.5f * radius;
+	std::vector<ClodLossRay> rays;
+	for (int v = 0; v < kViews; ++v)
+	{
+		Vec3 eye = add(center, scale(dirs[size_t(v)], cam_dist));
+		ClodLossCamera cam = {};
+		cam.eye[0] = eye.x;
+		cam.eye[1] = eye.y;
+		cam.eye[2] = eye.z;
+		cam.center[0] = center.x;
+		cam.center[1] = center.y;
+		cam.center[2] = center.z;
+		cam.up[0] = 0.f;
+		cam.up[1] = 1.f;
+		cam.up[2] = 0.f;
+		cam.fovy_deg = kFovyDeg;
+		cam.resolution = loss_res;
+		size_t base = rays.size();
+		rays.resize(base + size_t(loss_res * loss_res));
+		int n = clodLossWriteCameraRays(&cam, rays.data() + base, loss_res * loss_res);
+		rays.resize(base + size_t(n));
+	}
+
+	auto t_ref0 = std::chrono::steady_clock::now();
+	std::vector<ClodRayHit> ref_hits(rays.size());
+	if (!rays.empty())
+		clodAppearanceReference(positions.data(), indices.data(), indices.size(), rays.data(), int(rays.size()), ref_hits.data());
+
+	// Position remap welds coincident seam duplicates so they move identically.
+	std::vector<unsigned int> pos_remap(nv);
+	meshopt_generatePositionRemap(pos_remap.data(), positions.data(), nv, sizeof(float) * 3);
+
+	std::vector<unsigned char> vlock(nv, 0);
+	if (lock_border)
+	{
+		std::map<unsigned long long, int> edges;
+		for (size_t i = 0; i + 2 < indices.size(); i += 3)
+		{
+			unsigned int v[3] = {indices[i], indices[i + 1], indices[i + 2]};
+			for (int e = 0; e < 3; ++e)
+			{
+				unsigned int a = pos_remap[v[e]];
+				unsigned int b = pos_remap[v[(e + 1) % 3]];
+				if (a == b)
+					continue;
+				if (a > b)
+					std::swap(a, b);
+				unsigned long long key = (unsigned long long)a << 32 | b;
+				edges[key] += 1;
+			}
+		}
+		for (std::map<unsigned long long, int>::const_iterator it = edges.begin(); it != edges.end(); ++it)
+		{
+			if (it->second != 1)
+				continue;
+			vlock[unsigned(it->first >> 32)] = 1;
+			vlock[unsigned(it->first & 0xffffffffu)] = 1;
+		}
+	}
+
+	diffsimp_Mesh orig_mesh = {};
+	orig_mesh.indices = indices.data();
+	orig_mesh.index_count = indices.size();
+	orig_mesh.vertex_positions = positions.data();
+	orig_mesh.vertex_count = nv;
+	orig_mesh.vertex_positions_stride = sizeof(float) * 3;
+
+	ChainLossContext lctx = {};
+	lctx.targets = &targets;
+	lctx.ref_positions = &positions;
+	lctx.ref_indices = &indices;
+	lctx.rays = &rays;
+	lctx.ref_hits = &ref_hits;
+	lctx.vertex_count = nv;
+
+	ChainStepLogContext slog = {t_ref0};
+	clodChainOptimizeConfig ocfg = clodChainOptimizeDefaultConfig(steps, lr_frac * radius);
+	ocfg.max_vertex_step = 0.02f * radius;
+	ocfg.anchor_weight = anchor_weight;
+	ocfg.max_backtracks = 6;
+	ocfg.replay_parents = 1;
+	ocfg.on_step = logChainStep;
+	ocfg.on_step_context = &slog;
+
+	printf("chain_vjp mesh %s stock_bake %.3fs diffsimp_bake %.3fs steps %d loss_res %d rays %zu target_depths %zu lr %.6g anchor %.4g lock_border %d\n",
+	    meshName, stock_bake_s, ds_bake_s, steps, loss_res, rays.size(), targets.size(),
+	    ocfg.learning_rate, ocfg.anchor_weight, lock_border ? 1 : 0);
+	fflush(stdout);
+
+	std::vector<float> base_pos = positions;
+	std::vector<std::vector<float>> opt_snaps(G, std::vector<float>(nv * 3, 0.f));
+	std::vector<float*> opt_snap_ptrs(G);
+	for (size_t g = 0; g < G; ++g)
+		opt_snap_ptrs[g] = opt_snaps[g].data();
+
+	clodChainOptimizeStats stats = clodChainOptimize(
+	    base_pos.data(),
+	    G ? opt_snap_ptrs.data() : NULL,
+	    records.data(),
+	    G,
+	    &orig_mesh,
+	    lock_border ? vlock.data() : NULL,
+	    pos_remap.data(),
+	    evalChainMultiCutLoss,
+	    &lctx,
+	    &ocfg);
+
+	double refine_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_ref0).count();
+	printf("chain_vjp summary L_before %.8f L_after %.8f accepted %d/%d max_disp %.6f rms_disp %.6f refine_time %.3fs\n",
+	    stats.loss_initial, stats.loss_final, stats.steps_accepted, stats.steps_taken,
+	    stats.max_vertex_displacement, stats.rms_vertex_displacement, refine_s);
+	fflush(stdout);
+
+	// Copy replayed parent snapshots into refined EvalBake and recompute DAG errors.
+	EvalBake refined = forward;
+	std::vector<float> final_pos(nv * 3, 0.f);
+	clodChainReplay(G ? opt_snap_ptrs.data() : NULL, final_pos.data(), base_pos.data(), records.data(), G, nv);
+	for (size_t g = 0; g < G; ++g)
+		if (refined.groups[g].snapshot >= 0)
+			refined.snapshots[size_t(refined.groups[g].snapshot)] = opt_snaps[g];
+
+	clodConfig lod_cfg = clodDefaultConfig(128);
+	updateChainDagErrors(refined, records, final_pos, lod_cfg.simplify_error_merge_previous, lod_cfg.simplify_error_merge_additive);
+
+	printf("\n--- runtime cuts (thr = 1, 2, 4 px) ---\n");
+	const char* methods[] = {"stock", "diffsimp", "chain_vjp"};
+	EvalBake* bakes[] = {&stock, &forward, &refined};
+	int thresholds[] = {1, 2, 4};
+	printf("%-8s %-9s %-4s %-7s %-10s %-11s %s\n", "mesh", "method", "thr", "iou", "depth_mae", "normal_deg", "cut_tris");
+	for (int mi = 0; mi < 3; ++mi)
+	{
+		for (int thr : thresholds)
+		{
+			Metrics metrics = evalBakeAgainstRef(positions, indices, *bakes[mi], pixelThreshold(thr));
+			printf("%-8s %-9s %-4d %-7.4f %-10.5f %-11.4f %zu\n",
+			    meshName, methods[mi], thr, metrics.iou, metrics.depth_mae, metrics.normal_deg, metrics.cut_tris);
+		}
+	}
+
+	printf("\n--- matched LOD depths (apples-to-apples triangle budget) ---\n");
+	printf("%-8s %-9s %-5s %-7s %-10s %-11s %-8s %s\n", "mesh", "method", "depth", "iou", "depth_mae", "normal_deg", "tris", "hausdorff");
+	int max_eval_depth = std::min(4, max_depth);
+	for (int d = 0; d <= max_eval_depth; ++d)
+	{
+		for (int mi = 0; mi < 3; ++mi)
+		{
+			float hd = 0.f;
+			Metrics metrics = evalDepthAgainstRef(positions, indices, *bakes[mi], d, &hd);
+			if (metrics.cut_tris == 0)
+				continue;
+			printf("%-8s %-9s %-5d %-7.4f %-10.5f %-11.4f %-8zu %.5f\n",
+			    meshName, methods[mi], d, metrics.iou, metrics.depth_mae, metrics.normal_deg, metrics.cut_tris, hd);
+		}
+	}
+
+	for (size_t i = 0; i < histories.size(); ++i)
+		diffsimp_historyDestroy(histories[i]);
+	return 0;
+}
+
 static void usage()
 {
-	fprintf(stderr, "usage: clusterlod_eval [--self-test] [--obj path] [--sphere] [--refine] [--steps n]\n");
+	fprintf(stderr, "usage: clusterlod_eval [--self-test] [--obj path] [--sphere] [--refine|--refine-chain] [--steps n] [--loss-res n] [--anchor w] [--lr frac] [--lock-border]\n");
 }
 
 int main(int argc, char** argv)
@@ -1294,7 +1808,13 @@ int main(int argc, char** argv)
 	bool self_test = false;
 	bool run_sphere = false;
 	bool refine = false;
+	bool refine_chain = false;
+	bool lock_border = false;
 	int steps = 50;
+	bool steps_set = false;
+	int loss_res = 32;
+	float anchor_weight = 0.f;
+	float lr_frac = 0.005f;
 	const char* obj_path = NULL;
 
 	for (int i = 1; i < argc; ++i)
@@ -1305,8 +1825,21 @@ int main(int argc, char** argv)
 			run_sphere = true;
 		else if (strcmp(argv[i], "--refine") == 0)
 			refine = true;
+		else if (strcmp(argv[i], "--refine-chain") == 0)
+			refine_chain = true;
+		else if (strcmp(argv[i], "--lock-border") == 0)
+			lock_border = true;
 		else if (strcmp(argv[i], "--steps") == 0 && i + 1 < argc)
+		{
 			steps = atoi(argv[++i]);
+			steps_set = true;
+		}
+		else if (strcmp(argv[i], "--loss-res") == 0 && i + 1 < argc)
+			loss_res = atoi(argv[++i]);
+		else if (strcmp(argv[i], "--anchor") == 0 && i + 1 < argc)
+			anchor_weight = float(atof(argv[++i]));
+		else if (strcmp(argv[i], "--lr") == 0 && i + 1 < argc)
+			lr_frac = float(atof(argv[++i]));
 		else if (strcmp(argv[i], "--obj") == 0 && i + 1 < argc)
 			obj_path = argv[++i];
 		else if (strcmp(argv[i], "--help") == 0)
@@ -1320,6 +1853,9 @@ int main(int argc, char** argv)
 			return 1;
 		}
 	}
+
+	if (refine_chain && !steps_set)
+		steps = 10;
 
 	if (self_test)
 		return runSelfTest() ? 0 : 1;
@@ -1337,7 +1873,12 @@ int main(int argc, char** argv)
 		std::vector<unsigned int> indices;
 		if (!loadObj(obj_path, positions, indices))
 			return 1;
-		status |= refine ? refineMesh("pirate", positions, indices, steps) : evalMesh("pirate", positions, indices);
+		if (refine_chain)
+			status |= refineChainMesh("pirate", positions, indices, steps, loss_res, anchor_weight, lr_frac, lock_border);
+		else if (refine)
+			status |= refineMesh("pirate", positions, indices, steps);
+		else
+			status |= evalMesh("pirate", positions, indices);
 		printf("\n");
 	}
 
@@ -1346,7 +1887,12 @@ int main(int argc, char** argv)
 		std::vector<float> positions;
 		std::vector<unsigned int> indices;
 		buildBumpySphere(positions, indices, 2);
-		status |= refine ? refineMesh("sphere", positions, indices, steps) : evalMesh("sphere", positions, indices);
+		if (refine_chain)
+			status |= refineChainMesh("sphere", positions, indices, steps, loss_res, anchor_weight, lr_frac, lock_border);
+		else if (refine)
+			status |= refineMesh("sphere", positions, indices, steps);
+		else
+			status |= evalMesh("sphere", positions, indices);
 	}
 
 	return status;
