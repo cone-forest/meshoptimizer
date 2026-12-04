@@ -83,7 +83,7 @@ if(MESHOPT_WERROR)
     if(MSVC)
         add_compile_options(/WX)
     else()
-        add_compile_options(-Werror)
+        add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Werror>)
     endif()
 endif()
 
@@ -325,4 +325,12 @@ if(MESHOPT_BUILD_DIFFSIMP)
     set_target_properties(clusterlod_eval PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
     target_include_directories(clusterlod_eval PRIVATE demo src research)
     target_link_libraries(clusterlod_eval PRIVATE clusterlod_diffsimp meshoptimizer)
+
+    set_target_properties(meshoptimizer diffsimp clusterlod_diffsimp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+    add_library(diffsimp_py SHARED
+        research/diffsimp_py.cpp)
+    set_target_properties(diffsimp_py PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(diffsimp_py PRIVATE demo src research research/diffsimp/include)
+    target_link_libraries(diffsimp_py PRIVATE clusterlod_diffsimp meshoptimizer)
 endif()
