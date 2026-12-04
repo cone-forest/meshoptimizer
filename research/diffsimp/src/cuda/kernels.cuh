@@ -445,6 +445,252 @@ __host__ __device__ inline void diffsimp_place_edge(
 	*cost = diffsimp_q_error(&Qe, ve);
 }
 
+__host__ __device__ inline float diffsimp_dot3(const float* a, const float* b)
+{
+	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+__host__ __device__ inline void diffsimp_mul3(const float A[9], const float v[3], float out[3])
+{
+	out[0] = A[0] * v[0] + A[1] * v[1] + A[2] * v[2];
+	out[1] = A[3] * v[0] + A[4] * v[1] + A[5] * v[2];
+	out[2] = A[6] * v[0] + A[7] * v[1] + A[8] * v[2];
+}
+
+__host__ __device__ inline void diffsimp_cross3(const float* a, const float* b, float out[3])
+{
+	out[0] = a[1] * b[2] - a[2] * b[1];
+	out[1] = a[2] * b[0] - a[0] * b[2];
+	out[2] = a[0] * b[1] - a[1] * b[0];
+}
+
+// scale * sym(a b^T). Off-diagonal pairs use the same product sum, so the matrix stays symmetric.
+__host__ __device__ inline void diffsimp_scale_sym(const float a[3], const float b[3], float scale, float out[9])
+{
+	for (int i = 0; i < 3; ++i)
+	{
+		for (int j = 0; j < 3; ++j)
+			out[i * 3 + j] = scale * 0.5f * (a[i] * b[j] + a[j] * b[i]);
+	}
+}
+
+// Add G_e into a packed quadric gradient. G_e's scalar block is 0.
+__host__ __device__ inline void diffsimp_q_add_G(diffsimp_Quadric* g, const float G_A[9], const float G_b[3])
+{
+	g->a00 += G_A[0];
+	g->a01 += G_A[1];
+	g->a02 += G_A[2];
+	g->a11 += G_A[4];
+	g->a12 += G_A[5];
+	g->a22 += G_A[8];
+	g->b0 += G_b[0];
+	g->b1 += G_b[1];
+	g->b2 += G_b[2];
+}
+
+struct diffsimp_DeviceVjp
+{
+	float g_vi[3];
+	float g_vj[3];
+	float G_A[9];
+	float G_b[3];
+};
+
+// Appendix B.3, S8–S13. placement/clamp/k_e are the recorded branch and are not recomputed.
+// A half-locked edge is EdgeSegment with Start or End, so its term is S12 and G_e stays 0.
+__host__ __device__ inline void diffsimp_place_edge_vjp(
+    diffsimp_DeviceVjp* out,
+    const float g_ve[3],
+    const float* vi,
+    const float* vj,
+    const diffsimp_Quadric* Qi,
+    const diffsimp_Quadric* Qj,
+    const float ve[3],
+    unsigned char placement,
+    unsigned char clamp,
+    unsigned char k_e,
+    float eta)
+{
+	out->g_vi[0] = 0.f;
+	out->g_vi[1] = 0.f;
+	out->g_vi[2] = 0.f;
+	out->g_vj[0] = 0.f;
+	out->g_vj[1] = 0.f;
+	out->g_vj[2] = 0.f;
+	for (int i = 0; i < 9; ++i)
+		out->G_A[i] = 0.f;
+	out->G_b[0] = 0.f;
+	out->G_b[1] = 0.f;
+	out->G_b[2] = 0.f;
+
+	diffsimp_Quadric Qe = *Qi;
+	diffsimp_q_add(&Qe, Qj);
+
+	float A[9], b[3], c;
+	diffsimp_q_blocks(&Qe, A, b, &c);
+	(void)c;
+
+	if (placement == diffsimp_Placement_Midpoint)
+	{
+		for (int k = 0; k < 3; ++k)
+		{
+			out->g_vi[k] = 0.5f * g_ve[k];
+			out->g_vj[k] = 0.5f * g_ve[k];
+		}
+		return;
+	}
+
+	if (placement == diffsimp_Placement_EdgeSegment)
+	{
+		if (clamp == diffsimp_SegmentClamp_Start)
+		{
+			for (int k = 0; k < 3; ++k)
+				out->g_vi[k] = g_ve[k];
+			return;
+		}
+		if (clamp == diffsimp_SegmentClamp_End)
+		{
+			for (int k = 0; k < 3; ++k)
+				out->g_vj[k] = g_ve[k];
+			return;
+		}
+		if (clamp != diffsimp_SegmentClamp_Interior)
+			return;
+
+		const float delta[3] = {vj[0] - vi[0], vj[1] - vi[1], vj[2] - vi[2]};
+		float Ad[3];
+		diffsimp_mul3(A, delta, Ad);
+		const float rho = diffsimp_dot3(delta, Ad);
+
+		float Avi[3];
+		diffsimp_mul3(A, vi, Avi);
+		const float Avib[3] = {Avi[0] + b[0], Avi[1] + b[1], Avi[2] + b[2]};
+		const float alpha = -diffsimp_dot3(delta, Avib) / rho;
+
+		float Ave[3];
+		diffsimp_mul3(A, ve, Ave);
+		const float z[3] = {Ave[0] + b[0], Ave[1] + b[1], Ave[2] + b[2]};
+
+		const float beta = -diffsimp_dot3(delta, g_ve) / rho;
+		const float h[3] = {
+		    g_ve[0] + beta * Ad[0],
+		    g_ve[1] + beta * Ad[1],
+		    g_ve[2] + beta * Ad[2]};
+
+		const float one_minus = 1.f - alpha;
+		for (int k = 0; k < 3; ++k)
+		{
+			out->g_vi[k] = one_minus * h[k] - beta * z[k];
+			out->g_vj[k] = alpha * h[k] + beta * z[k];
+			out->G_b[k] = beta * delta[k];
+		}
+		diffsimp_scale_sym(delta, ve, beta, out->G_A);
+		return;
+	}
+
+	if (placement == diffsimp_Placement_RegularizedQem)
+	{
+		const unsigned ke = k_e < 3 ? (unsigned)k_e : 0u;
+		const float lambda = eta * diffsimp_fabsf(A[ke * 3 + ke]);
+
+		float M[9];
+		for (int i = 0; i < 9; ++i)
+			M[i] = A[i];
+		M[0] += lambda;
+		M[4] += lambda;
+		M[8] += lambda;
+
+		float u[3] = {0.f, 0.f, 0.f};
+		float solved[3];
+		if (diffsimp_solve3(M, g_ve, solved))
+		{
+			u[0] = solved[0];
+			u[1] = solved[1];
+			u[2] = solved[2];
+		}
+
+		diffsimp_scale_sym(u, ve, -1.f, out->G_A);
+		const float uve = diffsimp_dot3(u, ve);
+		out->G_A[ke * 3 + ke] -= eta * uve;
+		out->G_b[0] = -u[0];
+		out->G_b[1] = -u[1];
+		out->G_b[2] = -u[2];
+	}
+}
+
+// S15–S17 for one face. Writes nine floats: g_vi, g_vj, g_vk. ā is held fixed.
+// A degenerate face or ā = 0 contributes nothing.
+__host__ __device__ inline void diffsimp_face_quadric_position_vjp(
+    float g_corner[9],
+    const diffsimp_Quadric* gK,
+    const float* vi,
+    const float* vj,
+    const float* vk,
+    float mean_area)
+{
+	for (int t = 0; t < 9; ++t)
+		g_corner[t] = 0.f;
+	if (mean_area == 0.f)
+		return;
+
+	const float ej[3] = {vj[0] - vi[0], vj[1] - vi[1], vj[2] - vi[2]};
+	const float ek[3] = {vk[0] - vi[0], vk[1] - vi[1], vk[2] - vi[2]};
+	float s[3];
+	diffsimp_cross3(ej, ek, s);
+	const float slen = diffsimp_sqrtf(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
+	if (slen == 0.f)
+		return;
+
+	const float inv_slen = 1.f / slen;
+	const float n[3] = {s[0] * inv_slen, s[1] * inv_slen, s[2] * inv_slen};
+	const float d = -(n[0] * vi[0] + n[1] * vi[1] + n[2] * vi[2]);
+	const float w = slen / (2.f * mean_area);
+
+	float A[9], b[3], c;
+	diffsimp_q_blocks(gK, A, b, &c);
+	float GA[9];
+	for (int r = 0; r < 3; ++r)
+	{
+		for (int col = 0; col < 3; ++col)
+			GA[r * 3 + col] = 0.5f * (A[r * 3 + col] + A[col * 3 + r]);
+	}
+
+	const float p[4] = {n[0], n[1], n[2], d};
+	float Gp[4];
+	for (int r = 0; r < 3; ++r)
+		Gp[r] = GA[r * 3 + 0] * p[0] + GA[r * 3 + 1] * p[1] + GA[r * 3 + 2] * p[2] + 0.5f * b[r] * p[3];
+	Gp[3] = 0.5f * (b[0] * p[0] + b[1] * p[1] + b[2] * p[2]) + c * p[3];
+
+	float g_p[4];
+	for (int t = 0; t < 4; ++t)
+		g_p[t] = 2.f * w * Gp[t];
+	const float g_w = p[0] * Gp[0] + p[1] * Gp[1] + p[2] * Gp[2] + p[3] * Gp[3];
+
+	const float g_d = g_p[3];
+	const float g_tilde[3] = {
+	    g_p[0] - g_d * vi[0],
+	    g_p[1] - g_d * vi[1],
+	    g_p[2] - g_d * vi[2]};
+	const float n_dot = diffsimp_dot3(n, g_tilde);
+	const float w_coef = g_w / (2.f * mean_area);
+	float g_s[3];
+	for (int t = 0; t < 3; ++t)
+		g_s[t] = (g_tilde[t] - n[t] * n_dot) * inv_slen + w_coef * n[t];
+
+	float g_vj[3], g_vk[3];
+	diffsimp_cross3(ek, g_s, g_vj);
+	diffsimp_cross3(g_s, ej, g_vk);
+	g_corner[0] = -g_d * n[0] - g_vj[0] - g_vk[0];
+	g_corner[1] = -g_d * n[1] - g_vj[1] - g_vk[1];
+	g_corner[2] = -g_d * n[2] - g_vj[2] - g_vk[2];
+	g_corner[3] = g_vj[0];
+	g_corner[4] = g_vj[1];
+	g_corner[5] = g_vj[2];
+	g_corner[6] = g_vk[0];
+	g_corner[7] = g_vk[1];
+	g_corner[8] = g_vk[2];
+}
+
 __global__ void diffsimp_computeFaceQuadrics(
     const unsigned int* indices,
     const float* positions,

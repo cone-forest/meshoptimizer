@@ -338,3 +338,194 @@ TEST(cuda_forward_matches_cpu_on_index_budget)
 	for (int order = 0; order < orders; ++order)
 		checkMatch(mesh, config, pos, order);
 }
+
+// Fixed-seed linear loss. Values sit in [-1, 1) and do not depend on thread order.
+static void fillSeededGrad(std::vector<float>& g, unsigned seed)
+{
+	unsigned rng = seed;
+	for (size_t i = 0; i < g.size(); ++i)
+	{
+		rng = rng * 1664525u + 1013904223u;
+		g[i] = float(int(rng % 2001u) - 1000) * 0.001f;
+	}
+}
+
+static void checkCudaBackward(
+    const diffsimp_Mesh& mesh,
+    const diffsimp_History* history,
+    const std::vector<float>& g_out,
+    int order,
+    std::vector<float>* gpu_out)
+{
+	beginOrder(order);
+	std::vector<float> g_cpu(g_out.size(), 0.f), g_gpu(g_out.size(), 0.f);
+	diffsimp_backwardCpu(g_cpu.data(), g_out.data(), history, &mesh);
+	diffsimp_backwardCuda(g_gpu.data(), g_out.data(), history, &mesh);
+	const float rel = relL2(g_gpu.data(), g_cpu.data(), (int)g_cpu.size());
+	if (!(rel < 1e-5f))
+	{
+		float max_abs = 0.f;
+		for (size_t i = 0; i < g_cpu.size(); ++i)
+		{
+			const float d = std::fabs(g_gpu[i] - g_cpu[i]);
+			if (d > max_abs)
+				max_abs = d;
+		}
+		std::fprintf(stderr, "cuda backward relL2 %g maxAbs %g\n", rel, max_abs);
+	}
+	CHECK(rel < 1e-5f);
+	if (gpu_out)
+		*gpu_out = std::move(g_gpu);
+}
+
+static void checkBackwardOrders(
+    const diffsimp_Mesh& mesh,
+    const diffsimp_History* history,
+    const std::vector<float>& g_out)
+{
+	std::vector<float> first;
+	const int orders = cudaOrders();
+	for (int order = 0; order < orders; ++order)
+	{
+		std::vector<float> got;
+		checkCudaBackward(mesh, history, g_out, order, &got);
+		if (order == 0)
+		{
+			first = std::move(got);
+			continue;
+		}
+		CHECK(got.size() == first.size());
+		for (size_t i = 0; i < got.size() && i < first.size(); ++i)
+			CHECK(got[i] == first[i]);
+	}
+}
+
+TEST(cuda_backward_matches_cpu_on_cube)
+{
+	if (skipIfNoDevice())
+		return;
+
+	std::vector<float> pos;
+	std::vector<unsigned int> idx;
+	cubeMesh(pos, idx);
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 8;
+	mesh.vertex_positions_stride = 12;
+	diffsimp_Config config = diffsimp_defaultConfig(4);
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size());
+	diffsimp_History* history = diffsimp_historyCreate();
+	diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
+
+	std::vector<float> g_out(8 * 3);
+	for (size_t i = 0; i < g_out.size(); ++i)
+		g_out[i] = float(((int)i % 7) - 3) * 0.1f;
+	checkBackwardOrders(mesh, history, g_out);
+	diffsimp_historyDestroy(history);
+}
+
+TEST(cuda_backward_matches_cpu_on_grid)
+{
+	if (skipIfNoDevice())
+		return;
+
+	std::vector<float> pos;
+	std::vector<unsigned int> idx;
+	gridMesh(30, pos, idx);
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = pos.size() / 3;
+	mesh.vertex_positions_stride = 12;
+
+	diffsimp_Config config = diffsimp_defaultConfig(mesh.vertex_count / 2);
+	config.tau1 = 1.0e-8f;
+
+	std::vector<float> g_out(mesh.vertex_count * 3);
+	fillSeededGrad(g_out, 0xD1FF0012u);
+
+	diffsimp_History* hcpu = diffsimp_historyCreate();
+	std::vector<unsigned int> dest(mesh.index_count);
+	std::vector<float> out(pos.size());
+	diffsimp_simplify(dest.data(), out.data(), hcpu, &mesh, &config);
+	CHECK(diffsimp_historyPassCount(hcpu) >= 2);
+	std::printf("  cpu history\n");
+	checkBackwardOrders(mesh, hcpu, g_out);
+
+	std::printf("  cuda history\n");
+	const int orders = cudaOrders();
+	for (int order = 0; order < orders; ++order)
+	{
+		beginOrder(order);
+		diffsimp_History* hgpu = diffsimp_historyCreate();
+		std::vector<unsigned int> dest_gpu(mesh.index_count);
+		std::vector<float> out_gpu(pos.size());
+		diffsimp_simplifyCuda(dest_gpu.data(), out_gpu.data(), hgpu, &mesh, &config);
+		std::vector<float> g_cpu(g_out.size(), 0.f), g_gpu(g_out.size(), 0.f);
+		diffsimp_backwardCpu(g_cpu.data(), g_out.data(), hgpu, &mesh);
+		diffsimp_backwardCuda(g_gpu.data(), g_out.data(), hgpu, &mesh);
+		const float rel = relL2(g_gpu.data(), g_cpu.data(), (int)g_cpu.size());
+		if (!(rel < 1e-5f))
+			std::fprintf(stderr, "grid cuda-history backward relL2 %g\n", rel);
+		CHECK(rel < 1e-5f);
+		diffsimp_historyDestroy(hgpu);
+	}
+
+	diffsimp_historyDestroy(hcpu);
+}
+
+TEST(cuda_backward_matches_cpu_with_locks)
+{
+	if (skipIfNoDevice())
+		return;
+
+	std::vector<float> pos = {0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 1.f, 1.f, 0.f};
+	std::vector<unsigned int> idx = {0, 1, 2, 2, 1, 3};
+	unsigned char locks[4] = {1, 1, 0, 0};
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = 6;
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 4;
+	mesh.vertex_positions_stride = 12;
+	mesh.vertex_lock = locks;
+	diffsimp_Config config = diffsimp_defaultConfig(2);
+
+	diffsimp_History* history = diffsimp_historyCreate();
+	std::vector<unsigned int> dest(6);
+	std::vector<float> out(12);
+	const size_t n = diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
+	CHECK(n > 0);
+	CHECK(diffsimp_historyCollapseCount(history) > 0);
+
+	std::vector<float> g_out(12);
+	for (size_t i = 0; i < g_out.size(); ++i)
+		g_out[i] = float(((int)i % 5) - 2) * 0.25f;
+	std::printf("  cpu history\n");
+	checkBackwardOrders(mesh, history, g_out);
+
+	std::printf("  cuda history\n");
+	const int orders = cudaOrders();
+	for (int order = 0; order < orders; ++order)
+	{
+		beginOrder(order);
+		diffsimp_History* hgpu = diffsimp_historyCreate();
+		std::vector<unsigned int> dest_gpu(6);
+		std::vector<float> out_gpu(12);
+		diffsimp_simplifyCuda(dest_gpu.data(), out_gpu.data(), hgpu, &mesh, &config);
+		std::vector<float> g_cpu(g_out.size(), 0.f), g_gpu(g_out.size(), 0.f);
+		diffsimp_backwardCpu(g_cpu.data(), g_out.data(), hgpu, &mesh);
+		diffsimp_backwardCuda(g_gpu.data(), g_out.data(), hgpu, &mesh);
+		const float rel = relL2(g_gpu.data(), g_cpu.data(), (int)g_cpu.size());
+		if (!(rel < 1e-5f))
+			std::fprintf(stderr, "lock cuda-history backward relL2 %g\n", rel);
+		CHECK(rel < 1e-5f);
+		diffsimp_historyDestroy(hgpu);
+	}
+
+	diffsimp_historyDestroy(history);
+}
