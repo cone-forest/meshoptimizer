@@ -873,6 +873,186 @@ int main()
 		}
 		printf("chain backward fd ok, removed vertex=%d |g|=%g depths=%d\n", best, best_mag, depths_with_history);
 
+		// Verify clodChainReplay reproduces every emitted bake snapshot.
+		std::vector<std::vector<float>> snaps(records.size(), std::vector<float>(n * 3, 0.f));
+		std::vector<float*> snap_ptrs(records.size());
+		std::vector<const float*> snap_cptrs(records.size());
+		for (size_t i = 0; i < records.size(); ++i)
+		{
+			snap_ptrs[i] = snaps[i].data();
+			snap_cptrs[i] = snaps[i].data();
+		}
+		clodChainReplay(snap_ptrs.data(), NULL, wavy.data(), records.data(), records.size(), n);
+		for (size_t g = 0; g < records.size(); ++g)
+		{
+			const std::vector<float>* pub = groupPositions(chain_bake.cluster_records[g]);
+			if (!pub)
+				continue;
+			for (size_t c = 0; c < chain_bake.cluster_records[g].size(); ++c)
+				for (size_t k = 0; k < chain_bake.cluster_records[g][c].cluster_indices.size(); ++k)
+				{
+					unsigned int v = chain_bake.cluster_records[g][c].cluster_indices[k];
+					assert(same3(snaps[g], *pub, v, 1e-4f));
+				}
+		}
+
+		// Verify clodChainBackwardSnapshots on perturbed base_positions with a
+		// multi-group loss (one intermediate group + the trailing root group).
+		std::vector<float> perturbed = wavy;
+		for (size_t v = 0; v < n; ++v)
+		{
+			perturbed[3 * v + 0] += 0.002f * sinf(float(v));
+			perturbed[3 * v + 1] += 0.002f * cosf(float(v));
+			perturbed[3 * v + 2] += 0.002f * sinf(float(v * 3));
+		}
+		clodChainReplay(snap_ptrs.data(), NULL, perturbed.data(), records.data(), records.size(), n);
+
+		size_t mid_group = 0;
+		for (size_t i = 1; i + 1 < records.size(); ++i)
+		{
+			if (records[i].depth > records[0].depth)
+			{
+				mid_group = i;
+				break;
+			}
+		}
+		assert(mid_group > 0);
+		size_t last_group = records.size() - 1;
+
+		std::vector<std::vector<float>> g_grp(records.size(), std::vector<float>(n * 3, 0.f));
+		std::vector<const float*> g_grp_ptrs(records.size(), NULL);
+		for (size_t v = 0; v < n; ++v)
+		{
+			if (cut[v])
+			{
+				g_grp[last_group][3 * v + 0] = 1.f;
+				g_grp[last_group][3 * v + 1] = -0.5f;
+				g_grp[last_group][3 * v + 2] = 0.25f;
+			}
+		}
+		for (size_t c = 0; c < chain_bake.cluster_records[mid_group].size(); ++c)
+		{
+			const std::vector<unsigned int>& ind = chain_bake.cluster_records[mid_group][c].cluster_indices;
+			for (size_t k = 0; k < ind.size(); ++k)
+			{
+				unsigned int v = ind[k];
+				if (v < n)
+				{
+					g_grp[mid_group][3 * v + 0] = 0.3f;
+					g_grp[mid_group][3 * v + 1] = 0.6f;
+					g_grp[mid_group][3 * v + 2] = -0.2f;
+				}
+			}
+		}
+		g_grp_ptrs[mid_group] = g_grp[mid_group].data();
+		g_grp_ptrs[last_group] = g_grp[last_group].data();
+
+		std::vector<float> g_multi(n * 3, 0.f);
+		clodChainBackwardSnapshots(g_multi.data(), g_grp_ptrs.data(), NULL, snap_cptrs.data(), records.data(), records.size(), &original);
+
+		auto multiReplayLoss = [&](const std::vector<float>& base) {
+			std::vector<std::vector<float>> tmp(records.size(), std::vector<float>(n * 3, 0.f));
+			std::vector<float*> tptrs(records.size());
+			for (size_t i = 0; i < records.size(); ++i)
+				tptrs[i] = tmp[i].data();
+			clodChainReplay(tptrs.data(), NULL, base.data(), records.data(), records.size(), n);
+			double l = 0.0;
+			for (size_t k = 0; k < n * 3; ++k)
+				l += double(g_grp[mid_group][k]) * double(tmp[mid_group][k]) + double(g_grp[last_group][k]) * double(tmp[last_group][k]);
+			return l;
+		};
+
+		for (int k = 0; k < 3; ++k)
+		{
+			std::vector<float> pos_p = perturbed, pos_m = perturbed;
+			pos_p[3 * best + k] += eps;
+			pos_m[3 * best + k] -= eps;
+			double fd = (multiReplayLoss(pos_p) - multiReplayLoss(pos_m)) / (2.0 * double(eps));
+			double err = fabs(double(g_multi[3 * best + k]) - fd);
+			(void)err;
+			assert(err < 5e-3);
+		}
+		printf("chain multi-group snapshot backward fd ok, mid=%zu last=%zu\n", mid_group, last_group);
+
+		// Closed-loop Approach 1.5 test: push coarse-cut vertices toward a
+		// shifted target via clodChainOptimize, keeping vertex 0 locked.
+		struct TargetLossCtx
+		{
+			size_t group;
+			std::vector<unsigned char> active;
+			std::vector<float> target;
+			size_t n;
+		};
+		TargetLossCtx tctx = {};
+		tctx.group = last_group;
+		tctx.active = cut;
+		tctx.n = n;
+		tctx.target = snaps[last_group];
+		for (size_t v = 0; v < n; ++v)
+			if (cut[v])
+				tctx.target[3 * v + 2] += 0.05f;
+
+		auto targetLossFn = [](void* ctx, const float* const* s, size_t gc, float* const* gg) -> float {
+			TargetLossCtx* tc = (TargetLossCtx*)ctx;
+			if (!s || tc->group >= gc || !s[tc->group])
+				return 0.f;
+			const float* p = s[tc->group];
+			float* gp = (gg && gg[tc->group]) ? gg[tc->group] : NULL;
+			double sum = 0.0;
+			size_t count = 0;
+			for (size_t v = 0; v < tc->n; ++v)
+			{
+				if (!tc->active[v])
+					continue;
+				count++;
+				for (int k = 0; k < 3; ++k)
+				{
+					float d = p[3 * v + k] - tc->target[3 * v + k];
+					sum += 0.5 * double(d) * double(d);
+				}
+			}
+			float inv = count ? (1.f / float(count)) : 0.f;
+			if (gp)
+			{
+				for (size_t v = 0; v < tc->n; ++v)
+				{
+					if (!tc->active[v])
+						continue;
+					for (int k = 0; k < 3; ++k)
+						gp[3 * v + k] = (p[3 * v + k] - tc->target[3 * v + k]) * inv;
+				}
+			}
+			return float(sum * double(inv));
+		};
+
+		std::vector<float> opt_base = wavy;
+		std::vector<unsigned char> opt_lock(n, 0);
+		opt_lock[0] = 1;
+		std::vector<std::vector<float>> opt_snaps(records.size(), std::vector<float>(n * 3, 0.f));
+		std::vector<float*> opt_snap_ptrs(records.size());
+		for (size_t i = 0; i < records.size(); ++i)
+			opt_snap_ptrs[i] = opt_snaps[i].data();
+
+		clodChainOptimizeConfig ocfg = clodChainOptimizeDefaultConfig(15, 0.01f);
+		ocfg.max_vertex_step = 0.02f;
+		ocfg.replay_parents = 1;
+		clodChainOptimizeStats ostats = clodChainOptimize(
+		    opt_base.data(), opt_snap_ptrs.data(), records.data(), records.size(),
+		    &original, opt_lock.data(), NULL, targetLossFn, &tctx, &ocfg);
+		assert(ostats.steps_accepted > 0);
+		assert(ostats.loss_final < 0.25f * ostats.loss_initial);
+		assert(same3(opt_base, wavy, 0, 1e-8f));
+
+		std::vector<std::vector<float>> check_snaps(records.size(), std::vector<float>(n * 3, 0.f));
+		std::vector<float*> check_ptrs(records.size());
+		for (size_t i = 0; i < records.size(); ++i)
+			check_ptrs[i] = check_snaps[i].data();
+		clodChainReplay(check_ptrs.data(), NULL, opt_base.data(), records.data(), records.size(), n);
+		for (size_t v = 0; v < n; ++v)
+			assert(same3(opt_snaps[last_group], check_snaps[last_group], (unsigned int)v, 1e-6f));
+		printf("chain optimize closed-loop ok, L %.6g -> %.6g (%d/%d steps)\n",
+		    ostats.loss_initial, ostats.loss_final, ostats.steps_accepted, ostats.steps_taken);
+
 		for (size_t h = 0; h < histories.size(); ++h)
 			diffsimp_historyDestroy(histories[h]);
 		delete chain_ctx.group_histories;
