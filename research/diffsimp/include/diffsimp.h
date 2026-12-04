@@ -40,8 +40,11 @@ struct diffsimp_Mesh
 
 struct diffsimp_Config
 {
+	// Simplification stops once either active budget is satisfied (or no eligible
+	// edges remain). Setting a budget to 0 disables it when the other is non-zero;
+	// target_index_count = 0 means vertex budget only.
 	size_t target_vertex_count;
-	size_t target_index_count; // 0 means “vertex budget only”
+	size_t target_index_count;
 	float tau1;
 	float tau_scale;
 	float kappa;

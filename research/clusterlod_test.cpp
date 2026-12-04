@@ -1053,9 +1053,62 @@ int main()
 		printf("chain optimize closed-loop ok, L %.6g -> %.6g (%d/%d steps)\n",
 		    ostats.loss_initial, ostats.loss_final, ostats.steps_accepted, ostats.steps_taken);
 
+		// Every emitted cluster triangle must be non-degenerate and no DiffSimp group
+		// should thrash through dozens of empty passes on a smooth grid.
+		for (size_t g = 0; g < chain_bake.cluster_records.size(); ++g)
+		{
+			for (size_t c = 0; c < chain_bake.cluster_records[g].size(); ++c)
+			{
+				const std::vector<unsigned int>& ci = chain_bake.cluster_records[g][c].cluster_indices;
+				for (size_t t = 0; t + 2 < ci.size(); t += 3)
+					assert(ci[t] != ci[t + 1] && ci[t + 1] != ci[t + 2] && ci[t + 2] != ci[t]);
+			}
+		}
+		for (size_t h = 0; h < histories.size(); ++h)
+			assert(diffsimp_historyPassCount(histories[h]) <= 5);
+		printf("diffsimp no-degen and no-thrash ok, histories=%zu\n", histories.size());
+
 		for (size_t h = 0; h < histories.size(); ++h)
 			diffsimp_historyDestroy(histories[h]);
 		delete chain_ctx.group_histories;
+	}
+
+	// Custom simplify hook error must still be clamped by simplify_error_edge_limit
+	// AFTER Hausdorff measurement (clodSimplifyErrorMeshes).
+	{
+		ShiftCtx sctx;
+		clodConfig limit_cfg = clodDefaultConfig(16);
+		limit_cfg.simplify_fallback_sloppy = false;
+		limit_cfg.simplify_fallback_permissive = false;
+		limit_cfg.simplify_threshold = 2.f;
+		limit_cfg.simplify_error_edge_limit = 1e-3f;
+		limit_cfg.simplify = shiftRefine;
+		limit_cfg.simplify_context = &sctx;
+		Bake limit_bake = runBake(limit_cfg, mesh);
+
+		// Maximum edge length on the 14x14 unit-spaced grid is sqrt(2);
+		// with edge_limit = 1e-3, any refined group's first-level error must be <= sqrt(2) * 1e-3.
+		const float grid_edge_cap = sqrtf(2.f) * limit_cfg.simplify_error_edge_limit + 1e-5f;
+		(void)grid_edge_cap;
+		int checked_groups = 0;
+		for (size_t g = 0; g < limit_bake.errors.size(); ++g)
+		{
+			if (limit_bake.errors[g] == FLT_MAX || limit_bake.errors[g] <= 0.f)
+				continue;
+			// Depth-0 groups have no child error accumulation so their error is strictly
+			// clamped by applyEdgeLimit; all groups on this mesh start at max_edge <= sqrt(2).
+			bool has_child = false;
+			for (size_t c = 0; c < limit_bake.cluster_records[g].size(); ++c)
+				if (limit_bake.cluster_records[g][c].refined >= 0)
+					has_child = true;
+			if (!has_child)
+			{
+				assert(limit_bake.errors[g] <= grid_edge_cap);
+				checked_groups++;
+			}
+		}
+		assert(checked_groups > 0);
+		printf("custom hook applyEdgeLimit ok, groups=%d\n", checked_groups);
 	}
 
 	return 0;

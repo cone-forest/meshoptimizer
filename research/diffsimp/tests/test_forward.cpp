@@ -393,3 +393,140 @@ TEST(snap_to_survivor_keeps_input_positions)
 	CHECK(recorded_endpoint);
 	diffsimp_historyDestroy(history);
 }
+
+TEST(index_budget_only_does_not_thrash_passes)
+{
+	std::vector<float> pos;
+	std::vector<unsigned int> idx;
+	const int cells = 3;
+	const int n = cells + 1;
+	pos.reserve(size_t(n * n * 3));
+	for (int y = 0; y < n; ++y)
+	{
+		for (int x = 0; x < n; ++x)
+		{
+			pos.push_back(float(x));
+			pos.push_back(float(y));
+			pos.push_back(0.f);
+		}
+	}
+	for (int y = 0; y < cells; ++y)
+	{
+		for (int x = 0; x < cells; ++x)
+		{
+			unsigned int a = (unsigned int)(y * n + x);
+			unsigned int b = a + 1u;
+			unsigned int c = a + (unsigned int)n;
+			unsigned int d = c + 1u;
+			idx.push_back(a);
+			idx.push_back(b);
+			idx.push_back(c);
+			idx.push_back(b);
+			idx.push_back(d);
+			idx.push_back(c);
+		}
+	}
+
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = pos.size() / 3;
+	mesh.vertex_positions_stride = 12;
+
+	diffsimp_Config config = diffsimp_defaultConfig(0);
+	config.target_index_count = 24;
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size());
+	diffsimp_History* history = diffsimp_historyCreate();
+	size_t nout = diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
+
+	CHECK(nout > 0);
+	CHECK(nout <= 24);
+	// Flat grid satisfies the index budget in pass 0; no empty thrashing passes.
+	CHECK(diffsimp_historyPassCount(history) == 1);
+	diffsimp_historyDestroy(history);
+}
+
+TEST(mid_round_index_budget_picks_lowest_cost_edges)
+{
+	// Component A (low vertex IDs 0..7): unit cube where every edge merges two opposite
+	// parallel faces, so every collapse has strictly positive QEM cost.
+	// Component B (high vertex IDs 8..11): flat coplanar quad in z=0 with zero cost.
+	// Total indices = 36 + 6 = 42. With target_index_count = 36, index_cap = (42-36+2)/3 = 2,
+	// so both components have a selected edge surviving trimSelection. Iterating in cost
+	// order must collapse the zero-cost quad diagonal (removing 2 triangles -> 36 indices)
+	// rather than a lower-ID positive-cost cube edge.
+	std::vector<float> pos = {
+	    // Component A: cube (0..7)
+	    -1.f, -1.f, -1.f,  1.f, -1.f, -1.f,  1.f, 1.f, -1.f,  -1.f, 1.f, -1.f,
+	    -1.f, -1.f,  1.f,  1.f, -1.f,  1.f,  1.f, 1.f,  1.f,  -1.f, 1.f,  1.f,
+	    // Component B: flat quad (8..11)
+	    10.f, 0.f, 0.f,   11.f, 0.f, 0.f,   10.f, 1.f, 0.f,   11.f, 1.f, 0.f,
+	};
+
+	std::vector<unsigned int> idx = {
+	    // Cube (12 triangles = 36 indices)
+	    0, 1, 2,  0, 2, 3,  4, 6, 5,  4, 7, 6,
+	    0, 4, 5,  0, 5, 1,  2, 6, 7,  2, 7, 3,
+	    0, 3, 7,  0, 7, 4,  1, 5, 6,  1, 6, 2,
+	    // Flat quad (2 triangles = 6 indices; interior diagonal is (9, 10))
+	    8, 9, 10,  9, 11, 10,
+	};
+
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = pos.size() / 3;
+	mesh.vertex_positions_stride = 12;
+
+	diffsimp_Config config = diffsimp_defaultConfig(0);
+	config.target_index_count = 36;
+	config.tau1 = 1e6f;
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size());
+	diffsimp_History* history = diffsimp_historyCreate();
+	size_t n = diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
+
+	CHECK(n <= 36);
+	CHECK(diffsimp_historyCollapseCount(history) >= 1);
+	const diffsimp_Collapse& first = history->passes[0].rounds[0].collapses[0];
+	CHECK(first.i >= 8 && first.j >= 8);
+	diffsimp_historyDestroy(history);
+}
+
+TEST(short_mesh_fallback_restores_referenced_vertices)
+{
+	// Leading degenerate triangle on vertices 0..1; only real triangle uses vertices 3, 4, 5.
+	std::vector<float> pos = {
+	    9.f, 9.f, 9.f,   // 0
+	    8.f, 8.f, 8.f,   // 1
+	    7.f, 7.f, 7.f,   // 2
+	    1.f, 2.f, 3.f,   // 3
+	    4.f, 5.f, 6.f,   // 4
+	    1.f, 6.f, 3.f,   // 5
+	};
+	std::vector<unsigned int> idx = {0, 0, 1, 3, 4, 5};
+
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 6;
+	mesh.vertex_positions_stride = 12;
+
+	diffsimp_Config config = diffsimp_defaultConfig(1);
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size(), -99.f);
+	size_t n = diffsimp_simplify(dest.data(), out.data(), 0, &mesh, &config);
+
+	CHECK(n == 3);
+	CHECK(dest[0] == 3 && dest[1] == 4 && dest[2] == 5);
+	for (int v = 3; v < 6; ++v)
+	{
+		CHECK_NEAR(out[v * 3 + 0], pos[v * 3 + 0], 1e-6);
+		CHECK_NEAR(out[v * 3 + 1], pos[v * 3 + 1], 1e-6);
+		CHECK_NEAR(out[v * 3 + 2], pos[v * 3 + 2], 1e-6);
+	}
+}

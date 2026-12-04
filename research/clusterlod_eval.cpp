@@ -545,18 +545,27 @@ static EvalBake runBake(const std::vector<float>& positions, const std::vector<u
 
 static void subdivideIcosphere(std::vector<Vec3>& verts, std::vector<unsigned int>& tris, int levels)
 {
-	auto midpoint = [&](unsigned int a, unsigned int b) -> unsigned int {
-		Vec3 va = verts[a];
-		Vec3 vb = verts[b];
-		Vec3 mid = norm(scale(add(va, vb), 0.5f));
-		unsigned int idx = (unsigned int)verts.size();
-		verts.push_back(mid);
-		return idx;
-	};
-
 	for (int level = 0; level < levels; ++level)
 	{
+		std::map<unsigned long long, unsigned int> midpoint_cache;
+		auto midpoint = [&](unsigned int a, unsigned int b) -> unsigned int {
+			unsigned int lo = a < b ? a : b;
+			unsigned int hi = a < b ? b : a;
+			unsigned long long key = (static_cast<unsigned long long>(lo) << 32) | hi;
+			auto it = midpoint_cache.find(key);
+			if (it != midpoint_cache.end())
+				return it->second;
+			Vec3 va = verts[a];
+			Vec3 vb = verts[b];
+			Vec3 mid = norm(scale(add(va, vb), 0.5f));
+			unsigned int idx = (unsigned int)verts.size();
+			verts.push_back(mid);
+			midpoint_cache[key] = idx;
+			return idx;
+		};
+
 		std::vector<unsigned int> next;
+		next.reserve(tris.size() * 4);
 		for (size_t i = 0; i + 2 < tris.size(); i += 3)
 		{
 			unsigned int i0 = tris[i];
@@ -589,10 +598,10 @@ static void buildBumpySphere(std::vector<float>& positions, std::vector<unsigned
 	buildIcosahedronDirs(verts);
 
 	unsigned int icofaces[20][3] = {
-	    {0, 8, 4}, {0, 4, 1}, {0, 1, 9}, {0, 9, 5}, {0, 5, 8},
-	    {8, 5, 10}, {5, 9, 2}, {9, 1, 6}, {1, 4, 7}, {4, 8, 11},
-	    {10, 2, 7}, {2, 6, 11}, {6, 7, 10}, {7, 11, 2}, {10, 7, 6},
-	    {3, 11, 6}, {3, 6, 2}, {3, 2, 10}, {3, 10, 5}, {3, 5, 11},
+	    {0, 2, 8}, {0, 10, 2}, {0, 4, 6}, {0, 8, 4}, {0, 6, 10},
+	    {1, 9, 3}, {1, 3, 11}, {1, 6, 4}, {1, 4, 9}, {1, 11, 6},
+	    {2, 7, 5}, {2, 5, 8}, {2, 10, 7}, {3, 5, 7}, {3, 9, 5},
+	    {3, 7, 11}, {4, 8, 9}, {5, 9, 8}, {6, 11, 10}, {7, 10, 11},
 	};
 	for (int f = 0; f < 20; ++f)
 	{
@@ -846,6 +855,41 @@ static bool runSelfTest()
 	}
 	if (!runLossSelfTest())
 		return false;
+
+	// Verify buildBumpySphere(..., 2) produces a welded watertight manifold (V=162, F=320, 0 boundary edges).
+	{
+		std::vector<float> sp;
+		std::vector<unsigned int> si;
+		buildBumpySphere(sp, si, 2);
+		if (sp.size() != 162 * 3 || si.size() != 320 * 3)
+		{
+			fprintf(stderr, "self-test: expected sphere V=162 F=320 got V=%zu F=%zu\n", sp.size() / 3, si.size() / 3);
+			return false;
+		}
+		std::map<std::pair<unsigned int, unsigned int>, int> edge_counts;
+		for (size_t t = 0; t + 2 < si.size(); t += 3)
+		{
+			unsigned int tri[3] = {si[t], si[t + 1], si[t + 2]};
+			for (int e = 0; e < 3; ++e)
+			{
+				unsigned int a = tri[e];
+				unsigned int b = tri[(e + 1) % 3];
+				if (a > b)
+					std::swap(a, b);
+				edge_counts[std::make_pair(a, b)]++;
+			}
+		}
+		for (const auto& kv : edge_counts)
+		{
+			if (kv.second != 2)
+			{
+				fprintf(stderr, "self-test: non-manifold or boundary edge (%u,%u) count=%d on sphere\n",
+				    kv.first.first, kv.first.second, kv.second);
+				return false;
+			}
+		}
+	}
+
 	return true;
 }
 
@@ -1057,7 +1101,7 @@ static int refineMesh(const char* meshName, std::vector<float>& positions, std::
 		in_cut[size_t(cut[i].first)][size_t(cut[i].second)] = 1;
 
 	// Position-welded locks: boundary and cut/non-cut seams stay fixed, including
-	// index duplicates that share a position (the sphere builder does not weld).
+	// any index duplicates that share a position (e.g. UV/normal seams in OBJ meshes).
 	std::vector<std::vector<unsigned int>> remaps(refined.groups.size());
 	LossCut loss_cut;
 	for (size_t g = 0; g < refined.groups.size(); ++g)

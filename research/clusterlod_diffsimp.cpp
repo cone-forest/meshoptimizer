@@ -43,17 +43,11 @@ size_t clodDiffsimpSimplify(void* simplify_context, unsigned int* destination, c
 		return 0;
 
 	std::vector<unsigned char> seen(vertex_count, 0);
-	size_t unique = 0;
-	size_t n_locked = 0;
 	for (size_t i = 0; i < index_count; ++i)
 	{
 		unsigned int v = indices[i];
-		if (v >= vertex_count || seen[v])
-			continue;
-		seen[v] = 1;
-		unique++;
-		if (vertex_lock && (vertex_lock[v] & 1))
-			n_locked++;
+		if (v < vertex_count)
+			seen[v] = 1;
 	}
 
 	// clusterlod's lock vector covers the whole mesh. DiffSimp treats every locked
@@ -70,13 +64,9 @@ size_t clodDiffsimpSimplify(void* simplify_context, unsigned int* destination, c
 		locks = group_locks.empty() ? NULL : &group_locks[0];
 	}
 
-	// K = max(locked count, unique * index ratio), never below the locked count.
-	size_t proportional = 0;
-	if (index_count > 0)
-		proportional = (unique * target_index_count + index_count / 2) / index_count;
-	size_t target_vertices = proportional > n_locked ? proportional : n_locked;
-
-	diffsimp_Config config = diffsimp_defaultConfig(target_vertices);
+	// clusterlod specifies an index budget only; leave target_vertex_count at 0
+	// so DiffSimp stops as soon as target_index_count is reached.
+	diffsimp_Config config = diffsimp_defaultConfig(0);
 	config.target_index_count = target_index_count;
 	config.snap_to_survivor = ctx ? ctx->snap_to_survivor : 0;
 

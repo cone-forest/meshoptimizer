@@ -19,7 +19,8 @@ static float quadricError(const float A[9], const float b[3], float c, const flo
 	const float Av1 = A[3] * v[0] + A[4] * v[1] + A[5] * v[2];
 	const float Av2 = A[6] * v[0] + A[7] * v[1] + A[8] * v[2];
 	const float vAv = v[0] * Av0 + v[1] * Av1 + v[2] * Av2;
-	return vAv + 2.f * dot3(b, v) + c;
+	const float err = vAv + 2.f * dot3(b, v) + c;
+	return err < 0.f ? 0.f : (err == 0.f ? 0.f : err);
 }
 
 // Symmetric 3x3 eigenvalues (row-major). Returns mu_min and mu_max.

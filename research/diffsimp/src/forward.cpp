@@ -40,12 +40,14 @@ static float quadricErrorAt(const diffsimp_Quadric& Qe, const float v[3])
 	const float Av1 = A[3] * v[0] + A[4] * v[1] + A[5] * v[2];
 	const float Av2 = A[6] * v[0] + A[7] * v[1] + A[8] * v[2];
 	const float vAv = v[0] * Av0 + v[1] * Av1 + v[2] * Av2;
-	return vAv + 2.f * dot3(b, v) + c;
+	const float err = vAv + 2.f * dot3(b, v) + c;
+	return err < 0.f ? 0.f : (err == 0.f ? 0.f : err);
 }
 
 #ifndef NDEBUG
 static void debugAssertLockedPreserved(
     const unsigned char* vertex_lock,
+    const std::vector<unsigned char>& initial_live_locked,
     const float* input_positions,
     const float* output_positions,
     size_t stride_bytes,
@@ -56,36 +58,30 @@ static void debugAssertLockedPreserved(
 		return;
 
 	std::vector<unsigned char> still_live(vertex_count, 0);
-	for (unsigned int idx : live)
+	for (size_t t = 0; t + 2 < live.size(); t += 3)
 	{
-		if (idx < vertex_count)
-			still_live[idx] = 1;
+		const unsigned int a = live[t + 0];
+		const unsigned int b = live[t + 1];
+		const unsigned int c = live[t + 2];
+		assert(a != b && b != c && c != a && "degenerate triangle in live buffer");
+		if (a < vertex_count)
+			still_live[a] = 1;
+		if (b < vertex_count)
+			still_live[b] = 1;
+		if (c < vertex_count)
+			still_live[c] = 1;
 	}
 
-	if (!live.empty())
+	for (size_t v = 0; v < vertex_count; ++v)
 	{
-		for (size_t v = 0; v < vertex_count; ++v)
-		{
-			if (!isLocked(vertex_lock, (unsigned int)v))
-				continue;
+		if (!isLocked(vertex_lock, (unsigned int)v))
+			continue;
+		if (!live.empty() && v < initial_live_locked.size() && initial_live_locked[v])
 			assert(still_live[v] && "locked vertex was removed from the mesh");
-			const float* in = vertexPos(input_positions, stride_bytes, (unsigned int)v);
-			const float* out = vertexPos(output_positions, stride_bytes, (unsigned int)v);
-			for (int k = 0; k < 3; ++k)
-				assert(std::fabs(in[k] - out[k]) <= 1e-5f);
-		}
-	}
-	else
-	{
-		for (size_t v = 0; v < vertex_count; ++v)
-		{
-			if (!isLocked(vertex_lock, (unsigned int)v) || !still_live[v])
-				continue;
-			const float* in = vertexPos(input_positions, stride_bytes, (unsigned int)v);
-			const float* out = vertexPos(output_positions, stride_bytes, (unsigned int)v);
-			for (int k = 0; k < 3; ++k)
-				assert(std::fabs(in[k] - out[k]) <= 1e-5f);
-		}
+		const float* in = vertexPos(input_positions, stride_bytes, (unsigned int)v);
+		const float* out = vertexPos(output_positions, stride_bytes, (unsigned int)v);
+		for (int k = 0; k < 3; ++k)
+			assert(std::fabs(in[k] - out[k]) <= 1e-5f);
 	}
 }
 #endif
@@ -155,80 +151,142 @@ static bool triangleContains(unsigned int a, unsigned int b, unsigned int c, uns
 	return a == v || b == v || c == v;
 }
 
-// Drop degenerate triangles, but keep a face for every locked vertex that is
-// still present in this index buffer. Otherwise the lock disappears from the
-// mesh (debug: "locked vertex was removed").
-static void removeDegenerateTriangles(
-    std::vector<unsigned int>* indices,
-    const unsigned char* vertex_lock,
-    size_t vertex_count)
+static void removeDegenerateTriangles(std::vector<unsigned int>* indices)
 {
-	const size_t ntri = indices->size() / 3;
-	std::vector<unsigned char> keep(ntri, 0);
-	std::vector<unsigned char> covered(vertex_count, 0);
-
-	for (size_t t = 0; t < ntri; ++t)
-	{
-		const unsigned int a = (*indices)[t * 3 + 0];
-		const unsigned int b = (*indices)[t * 3 + 1];
-		const unsigned int c = (*indices)[t * 3 + 2];
-		if (a == b || b == c || c == a)
-			continue;
-		keep[t] = 1;
-		if (a < vertex_count)
-			covered[a] = 1;
-		if (b < vertex_count)
-			covered[b] = 1;
-		if (c < vertex_count)
-			covered[c] = 1;
-	}
-
-	if (vertex_lock)
-	{
-		std::vector<unsigned char> present(vertex_count, 0);
-		for (unsigned int idx : *indices)
-			if (idx < vertex_count)
-				present[idx] = 1;
-
-		for (size_t v = 0; v < vertex_count; ++v)
-		{
-			if (!isLocked(vertex_lock, (unsigned int)v) || !present[v] || covered[v])
-				continue;
-			for (size_t t = 0; t < ntri; ++t)
-			{
-				const unsigned int a = (*indices)[t * 3 + 0];
-				const unsigned int b = (*indices)[t * 3 + 1];
-				const unsigned int c = (*indices)[t * 3 + 2];
-				if (!triangleContains(a, b, c, (unsigned int)v))
-					continue;
-				keep[t] = 1;
-				if (a < vertex_count)
-					covered[a] = 1;
-				if (b < vertex_count)
-					covered[b] = 1;
-				if (c < vertex_count)
-					covered[c] = 1;
-				break;
-			}
-		}
-	}
-
 	std::vector<unsigned int> out;
 	out.reserve(indices->size());
-	for (size_t t = 0; t < ntri; ++t)
+	for (size_t t = 0; t + 2 < indices->size(); t += 3)
 	{
-		if (!keep[t])
+		const unsigned int a = (*indices)[t + 0];
+		const unsigned int b = (*indices)[t + 1];
+		const unsigned int c = (*indices)[t + 2];
+		if (a == b || b == c || c == a)
 			continue;
-		out.push_back((*indices)[t * 3 + 0]);
-		out.push_back((*indices)[t * 3 + 1]);
-		out.push_back((*indices)[t * 3 + 2]);
+		out.push_back(a);
+		out.push_back(b);
+		out.push_back(c);
 	}
 	*indices = std::move(out);
 }
 
-// After a short-mesh replacement, put back a face for every locked vertex that
-// the input mesh still requires. The first input triangle is not enough when
-// the lock lives on a later face.
+static void countVertexFaces(
+    std::vector<size_t>* face_count,
+    const unsigned int* indices,
+    size_t index_count,
+    size_t vertex_count)
+{
+	face_count->assign(vertex_count, 0);
+	for (size_t t = 0; t + 2 < index_count; t += 3)
+	{
+		const unsigned int a = indices[t + 0];
+		const unsigned int b = indices[t + 1];
+		const unsigned int c = indices[t + 2];
+		if (a == b || b == c || c == a)
+			continue;
+		if (a < vertex_count)
+			(*face_count)[a]++;
+		if (b < vertex_count)
+			(*face_count)[b]++;
+		if (c < vertex_count)
+			(*face_count)[c]++;
+	}
+}
+
+static bool collapseWouldOrphanLocked(
+    const std::vector<unsigned int>& live,
+    const std::vector<size_t>& face_count,
+    unsigned int i,
+    unsigned int j,
+    unsigned int survivor,
+    unsigned int removed,
+    const unsigned char* vertex_lock,
+    size_t vertex_count)
+{
+	if (!vertex_lock)
+		return false;
+
+	size_t shared = 0;
+	unsigned int third_verts[8];
+	size_t third_counts[8];
+	size_t third_n = 0;
+	std::vector<std::pair<unsigned int, size_t>> extra_thirds;
+
+	for (size_t t = 0; t + 2 < live.size(); t += 3)
+	{
+		const unsigned int a = live[t + 0];
+		const unsigned int b = live[t + 1];
+		const unsigned int c = live[t + 2];
+		if (a == b || b == c || c == a)
+			continue;
+		const bool has_i = (a == i || b == i || c == i);
+		const bool has_j = (a == j || b == j || c == j);
+		if (!has_i || !has_j)
+			continue;
+
+		shared++;
+		const unsigned int k = (a != i && a != j) ? a : ((b != i && b != j) ? b : c);
+		if (k < vertex_count && isLocked(vertex_lock, k))
+		{
+			bool found = false;
+			for (size_t m = 0; m < third_n; ++m)
+			{
+				if (third_verts[m] == k)
+				{
+					third_counts[m]++;
+					found = true;
+					break;
+				}
+			}
+			if (!found)
+			{
+				if (third_n < 8)
+				{
+					third_verts[third_n] = k;
+					third_counts[third_n] = 1;
+					third_n++;
+				}
+				else
+				{
+					bool found_extra = false;
+					for (auto& kv : extra_thirds)
+					{
+						if (kv.first == k)
+						{
+							kv.second++;
+							found_extra = true;
+							break;
+						}
+					}
+					if (!found_extra)
+						extra_thirds.push_back({k, 1});
+				}
+			}
+		}
+	}
+
+	if (survivor < vertex_count && isLocked(vertex_lock, survivor))
+	{
+		const size_t total = (survivor < face_count.size() ? face_count[survivor] : 0) +
+		                     (removed < face_count.size() ? face_count[removed] : 0);
+		if (total <= 2 * shared)
+			return true;
+	}
+
+	for (size_t m = 0; m < third_n; ++m)
+	{
+		if (third_counts[m] >= face_count[third_verts[m]])
+			return true;
+	}
+	for (const auto& kv : extra_thirds)
+	{
+		if (kv.second >= face_count[kv.first])
+			return true;
+	}
+	return false;
+}
+
+// After a short-mesh replacement, put back a non-degenerate face for every locked
+// vertex that had a non-degenerate face in the input mesh.
 static void retainLockedFaces(
     std::vector<unsigned int>* live,
     const unsigned int* indices,
@@ -240,9 +298,20 @@ static void retainLockedFaces(
 		return;
 
 	std::vector<unsigned char> present(vertex_count, 0);
-	for (size_t i = 0; i < index_count; ++i)
-		if (indices[i] < vertex_count)
-			present[indices[i]] = 1;
+	for (size_t t = 0; t + 2 < index_count; t += 3)
+	{
+		const unsigned int a = indices[t];
+		const unsigned int b = indices[t + 1];
+		const unsigned int c = indices[t + 2];
+		if (a == b || b == c || c == a)
+			continue;
+		if (a < vertex_count)
+			present[a] = 1;
+		if (b < vertex_count)
+			present[b] = 1;
+		if (c < vertex_count)
+			present[c] = 1;
+	}
 
 	std::vector<unsigned char> covered(vertex_count, 0);
 	for (unsigned int idx : *live)
@@ -258,6 +327,8 @@ static void retainLockedFaces(
 			const unsigned int a = indices[t];
 			const unsigned int b = indices[t + 1];
 			const unsigned int c = indices[t + 2];
+			if (a == b || b == c || c == a)
+				continue;
 			if (!triangleContains(a, b, c, (unsigned int)v))
 				continue;
 			live->push_back(a);
@@ -288,11 +359,13 @@ static bool budgetsSatisfied(
     size_t index_count,
     const diffsimp_Config* config)
 {
-	if (live_vertices > config->target_vertex_count)
-		return false;
-	if (config->target_index_count > 0 && index_count > config->target_index_count)
-		return false;
-	return true;
+	if (live_vertices == 0 || index_count == 0)
+		return true;
+	if (config->target_index_count == 0)
+		return live_vertices <= config->target_vertex_count;
+	if (config->target_vertex_count == 0)
+		return index_count <= config->target_index_count;
+	return live_vertices <= config->target_vertex_count || index_count <= config->target_index_count;
 }
 
 static size_t copyIndicesToDestination(unsigned int* destination, const std::vector<unsigned int>& live)
@@ -319,24 +392,28 @@ void diffsimp_buildEdges(
 	if (index_count < 3)
 		return;
 
-	std::map<std::pair<unsigned int, unsigned int>, bool> unique;
+	std::map<std::pair<unsigned int, unsigned int>, size_t> edge_index;
+	unsigned int max_vertex = 0;
 
 	for (size_t t = 0; t + 2 < index_count; t += 3)
 	{
 		const unsigned int v[3] = {indices[t], indices[t + 1], indices[t + 2]};
+		if (v[0] == v[1] || v[1] == v[2] || v[2] == v[0])
+			continue;
 		for (int e = 0; e < 3; ++e)
 		{
+			if (v[e] > max_vertex)
+				max_vertex = v[e];
 			const unsigned int a = v[e];
 			const unsigned int b = v[(e + 1) % 3];
-			if (a == b)
-				continue;
-			unique[undirectedKey(a, b)] = true;
+			edge_index[undirectedKey(a, b)] = 0;
 		}
 	}
 
-	edges->reserve(unique.size());
-	for (const auto& entry : unique)
+	edges->reserve(edge_index.size());
+	for (auto& entry : edge_index)
 	{
+		entry.second = edges->size();
 		const unsigned int i = entry.first.first;
 		const unsigned int j = entry.first.second;
 
@@ -371,6 +448,71 @@ void diffsimp_buildEdges(
 		}
 
 		edges->push_back(edge);
+	}
+
+	if (vertex_lock && !edges->empty())
+	{
+		const size_t vc = static_cast<size_t>(max_vertex) + 1;
+		std::vector<size_t> face_count;
+		countVertexFaces(&face_count, indices, index_count, vc);
+
+		std::vector<size_t> shared_count(edges->size(), 0);
+		std::vector<std::vector<unsigned int>> locked_thirds(edges->size());
+
+		for (size_t t = 0; t + 2 < index_count; t += 3)
+		{
+			const unsigned int v[3] = {indices[t], indices[t + 1], indices[t + 2]};
+			if (v[0] == v[1] || v[1] == v[2] || v[2] == v[0])
+				continue;
+			for (int e = 0; e < 3; ++e)
+			{
+				const unsigned int a = v[e];
+				const unsigned int b = v[(e + 1) % 3];
+				const unsigned int opp = v[(e + 2) % 3];
+				const auto it = edge_index.find(undirectedKey(a, b));
+				if (it == edge_index.end())
+					continue;
+				const size_t idx = it->second;
+				shared_count[idx]++;
+				if (isLocked(vertex_lock, opp))
+					locked_thirds[idx].push_back(opp);
+			}
+		}
+
+		for (size_t e = 0; e < edges->size(); ++e)
+		{
+			diffsimp_Edge& edge = (*edges)[e];
+			if (!edge.eligible)
+				continue;
+			const bool lock_i = isLocked(vertex_lock, edge.i);
+			const bool lock_j = isLocked(vertex_lock, edge.j);
+			if (lock_i != lock_j)
+			{
+				const unsigned int surv = lock_i ? edge.i : edge.j;
+				const unsigned int rem = lock_i ? edge.j : edge.i;
+				if (face_count[surv] + face_count[rem] <= 2 * shared_count[e])
+				{
+					edge.eligible = false;
+					continue;
+				}
+			}
+			std::vector<unsigned int>& thirds = locked_thirds[e];
+			if (thirds.empty())
+				continue;
+			std::sort(thirds.begin(), thirds.end());
+			for (size_t m = 0; m < thirds.size();)
+			{
+				size_t end = m + 1;
+				while (end < thirds.size() && thirds[end] == thirds[m])
+					end++;
+				if (end - m >= face_count[thirds[m]])
+				{
+					edge.eligible = false;
+					break;
+				}
+				m = end;
+			}
+		}
 	}
 }
 
@@ -507,7 +649,19 @@ size_t diffsimp_simplify(
 	copyVertexPositions(positions_out, stride, mesh->vertex_positions, stride, mesh->vertex_count);
 
 	std::vector<unsigned int> live(mesh->indices, mesh->indices + mesh->index_count);
-	removeDegenerateTriangles(&live, mesh->vertex_lock, mesh->vertex_count);
+	removeDegenerateTriangles(&live);
+
+#ifndef NDEBUG
+	std::vector<unsigned char> initial_live_locked(mesh->vertex_count, 0);
+	if (mesh->vertex_lock)
+	{
+		for (unsigned int idx : live)
+		{
+			if (idx < mesh->vertex_count && isLocked(mesh->vertex_lock, idx))
+				initial_live_locked[idx] = 1;
+		}
+	}
+#endif
 
 	if (history)
 	{
@@ -519,7 +673,8 @@ size_t diffsimp_simplify(
 		    mesh->vertex_positions,
 		    mesh->vertex_count,
 		    stride,
-		    mesh->vertex_lock);
+		    mesh->vertex_lock,
+		    config->eta);
 	}
 
 	const size_t K = config->target_vertex_count;
@@ -593,34 +748,53 @@ size_t diffsimp_simplify(
 			if (nsel == 0)
 				break;
 
-			const size_t vertex_budget_keep = live_vertices > K ? live_vertices - K : 0;
-			size_t max_keep = vertex_budget_keep;
+			size_t max_keep = nsel;
+			if (config->target_vertex_count > 0 || config->target_index_count == 0)
+			{
+				const size_t vertex_cap = live_vertices > K ? live_vertices - K : 0;
+				max_keep = std::min(max_keep, vertex_cap);
+			}
 			if (config->target_index_count > 0 && live.size() > config->target_index_count)
 			{
-				// Each collapse removes at most one triangle; rounds stop once indices <= target_index_count.
-				const size_t index_cap =
-				    std::max(size_t(1), (live.size() - config->target_index_count + 2) / 3);
-				max_keep = (vertex_budget_keep == 0) ? index_cap
-				                                       : std::min(vertex_budget_keep, index_cap);
+				// Upper bound: each collapse removes at least 1 triangle (interior collapses
+				// remove 2), so we apply picked edges in cost order and stop once satisfied.
+				const size_t index_cap = (live.size() - config->target_index_count + 2) / 3;
+				max_keep = std::min(max_keep, index_cap);
 			}
-			if (max_keep == 0 && live_vertices > K)
-				max_keep = 1;
+
+			if (max_keep == 0)
+				break;
 
 			diffsimp_trimSelection(&selected, edges, max_keep);
 
-			nsel = 0;
-			for (unsigned char s : selected)
-				nsel += s ? 1 : 0;
-			if (nsel == 0)
-				break;
-
-			diffsimp_Round* round = history ? diffsimp_historyBeginRound(history) : nullptr;
-
+			std::vector<size_t> picked;
+			picked.reserve(max_keep);
 			for (size_t e = 0; e < edges.size(); ++e)
 			{
-				if (!selected[e])
-					continue;
+				if (selected[e])
+					picked.push_back(e);
+			}
+			if (picked.empty())
+				break;
 
+			std::sort(picked.begin(), picked.end(), [&](size_t a, size_t b) {
+				const float ca = edges[a].place.cost;
+				const float cb = edges[b].place.cost;
+				if (ca != cb)
+					return ca < cb;
+				return lexEdgeLess(edges[a].i, edges[a].j, edges[b].i, edges[b].j);
+			});
+
+			std::vector<size_t> face_count;
+			if (mesh->vertex_lock)
+				countVertexFaces(&face_count, live.data(), live.size(), mesh->vertex_count);
+
+			diffsimp_Round* round = nullptr;
+			size_t round_collapses = 0;
+
+			for (size_t p = 0; p < picked.size(); ++p)
+			{
+				const size_t e = picked[p];
 				const diffsimp_Edge& edge = edges[e];
 				const unsigned int i = edge.i;
 				const unsigned int j = edge.j;
@@ -639,6 +813,13 @@ size_t diffsimp_simplify(
 					survivor = j;
 					removed = i;
 				}
+
+				if (mesh->vertex_lock &&
+				    collapseWouldOrphanLocked(live, face_count, i, j, survivor, removed, mesh->vertex_lock, mesh->vertex_count))
+					continue;
+
+				if (history && round == nullptr)
+					round = diffsimp_historyBeginRound(history);
 
 				const float* pre_collapse = vertexPos(positions_out, stride, survivor);
 				const float pre[3] = {pre_collapse[0], pre_collapse[1], pre_collapse[2]};
@@ -662,7 +843,9 @@ size_t diffsimp_simplify(
 					std::memcpy(surv_pos, edge.place.ve, sizeof(float) * 3);
 
 				replaceVertexInIndices(&live, removed, survivor);
-				removeDegenerateTriangles(&live, mesh->vertex_lock, mesh->vertex_count);
+				removeDegenerateTriangles(&live);
+				if (mesh->vertex_lock)
+					countVertexFaces(&face_count, live.data(), live.size(), mesh->vertex_count);
 
 				diffsimp_Quadric Qe = vertex_quadrics[i];
 				diffsimp_quadricAdd(&Qe, &vertex_quadrics[j]);
@@ -682,12 +865,14 @@ size_t diffsimp_simplify(
 					round->collapses.push_back(col);
 				}
 
+				round_collapses++;
 				pass_collapses++;
 				live_vertices = countLiveVertices(live.data(), live.size(), mesh->vertex_count);
 
 #ifndef NDEBUG
 				debugAssertLockedPreserved(
 				    mesh->vertex_lock,
+				    initial_live_locked,
 				    mesh->vertex_positions,
 				    positions_out,
 				    stride,
@@ -697,13 +882,12 @@ size_t diffsimp_simplify(
 
 				if (budgetsSatisfied(live_vertices, live.size(), config))
 					break;
-				if (config->target_index_count > 0 && live.size() <= config->target_index_count)
-					break;
 			}
 
-			if (budgetsSatisfied(live_vertices, live.size(), config))
+			if (round_collapses == 0)
 				break;
-			if (config->target_index_count > 0 && live.size() <= config->target_index_count)
+
+			if (budgetsSatisfied(live_vertices, live.size(), config))
 				break;
 		}
 
@@ -734,7 +918,7 @@ size_t diffsimp_simplify(
 					break;
 				}
 			}
-			if (!any_eligible)
+			if (!any_eligible || !std::isfinite(tau))
 				break;
 		}
 
@@ -743,25 +927,40 @@ size_t diffsimp_simplify(
 
 	if (live.size() < 3)
 	{
-		// Degenerate guard: keep one input triangle, then any locked vertex that
-		// triangle does not represent. Replacing the whole buffer with only the
-		// first face drops locks that live on a later face.
-		if (mesh->index_count >= 3)
-			live.assign(mesh->indices, mesh->indices + 3);
-		else
-			live.clear();
-		for (size_t v = 0; v < 3 && v < mesh->vertex_count; ++v)
+		// Degenerate guard: keep the first non-degenerate input triangle plus any
+		// locked vertex not covered by it, restoring positions for the referenced vertices.
+		live.clear();
+		for (size_t t = 0; t + 2 < mesh->index_count; t += 3)
 		{
-			const float* in = vertexPos(mesh->vertex_positions, stride, (unsigned int)v);
-			float* out = vertexPosMut(positions_out, stride, (unsigned int)v);
+			const unsigned int a = mesh->indices[t];
+			const unsigned int b = mesh->indices[t + 1];
+			const unsigned int c = mesh->indices[t + 2];
+			if (a == b || b == c || c == a)
+				continue;
+			live.push_back(a);
+			live.push_back(b);
+			live.push_back(c);
+			break;
+		}
+		retainLockedFaces(&live, mesh->indices, mesh->index_count, mesh->vertex_lock, mesh->vertex_count);
+		for (unsigned int v : live)
+		{
+			if (v >= mesh->vertex_count)
+				continue;
+			const float* in = vertexPos(mesh->vertex_positions, stride, v);
+			float* out = vertexPosMut(positions_out, stride, v);
 			std::memcpy(out, in, sizeof(float) * 3);
 		}
 	}
-	retainLockedFaces(&live, mesh->indices, mesh->index_count, mesh->vertex_lock, mesh->vertex_count);
+	else
+	{
+		retainLockedFaces(&live, mesh->indices, mesh->index_count, mesh->vertex_lock, mesh->vertex_count);
+	}
 
 #ifndef NDEBUG
 	debugAssertLockedPreserved(
 	    mesh->vertex_lock,
+	    initial_live_locked,
 	    mesh->vertex_positions,
 	    positions_out,
 	    stride,
@@ -797,9 +996,9 @@ void diffsimp_replayCollect(
 		pos[3 * v + 2] = in[2];
 	}
 
-	// Branch decisions stay on the recorded history. η is the paper constant; simplify
-	// tests and the default config use the same value. ā is the stored pass mean area.
+	// Branch decisions stay on the recorded history. Use the recorded eta and pass mean area.
 	diffsimp_Config config = diffsimp_defaultConfig(0);
+	config.eta = history->eta;
 	std::vector<diffsimp_Quadric> quadrics(n);
 
 	for (const diffsimp_Pass& pass : history->passes)

@@ -393,3 +393,99 @@ TEST(backward_14x14_replay_fd_matches_within_budget)
 
 	diffsimp_historyDestroy(history);
 }
+
+TEST(backward_respects_custom_eta_and_history_roundtrip)
+{
+	// Non-planar tetrahedron with large custom eta so regularized QEM placement
+	// and VJP depend strongly on eta.
+	std::vector<float> pos = {
+	    0.f, 0.f, 0.f,
+	    1.f, 0.f, 0.f,
+	    0.2f, 1.f, 0.1f,
+	    0.3f, 0.3f, 1.f,
+	};
+	std::vector<unsigned int> idx = {
+	    0, 1, 2,
+	    0, 1, 3,
+	    1, 2, 3,
+	    2, 0, 3,
+	};
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 4;
+	mesh.vertex_positions_stride = 12;
+
+	diffsimp_Config config = diffsimp_defaultConfig(3);
+	config.eta = 0.25f;
+
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size());
+	diffsimp_History* history = diffsimp_historyCreate();
+	size_t n = diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
+	CHECK(n >= 3);
+	CHECK(diffsimp_historyCollapseCount(history) >= 1);
+	CHECK_NEAR(history->eta, 0.25f, 1e-8);
+
+	// Verify replay matches forward with custom eta.
+	std::vector<float> replay_out(pos.size());
+	diffsimp_replayForward(replay_out.data(), NULL, NULL, history, &mesh);
+	for (size_t i = 0; i < pos.size(); ++i)
+		CHECK_NEAR(replay_out[i], out[i], 1e-5);
+
+	// Verify backward matches finite differences with custom eta.
+	std::vector<float> g_out;
+	randomLinearLoss(g_out, 4, /*seed=*/42);
+	std::vector<float> g_in(pos.size(), 0.f);
+	diffsimp_backwardCpu(g_in.data(), g_out.data(), history, &mesh);
+
+	const double eps = 1e-4;
+	std::vector<double> fd(pos.size(), 0.0);
+	for (size_t k = 0; k < pos.size(); ++k)
+	{
+		std::vector<float> pos_p = pos, pos_m = pos;
+		pos_p[k] = float(double(pos[k]) + eps);
+		pos_m[k] = float(double(pos[k]) - eps);
+		std::vector<float> out_p(pos.size()), out_m(pos.size());
+		diffsimp_Mesh mp = mesh, mm = mesh;
+		mp.vertex_positions = pos_p.data();
+		mm.vertex_positions = pos_m.data();
+		diffsimp_replayForward(out_p.data(), NULL, NULL, history, &mp);
+		diffsimp_replayForward(out_m.data(), NULL, NULL, history, &mm);
+		double lp = 0.0, lm = 0.0;
+		for (size_t i = 0; i < pos.size(); ++i)
+		{
+			lp += double(g_out[i]) * double(out_p[i]);
+			lm += double(g_out[i]) * double(out_m[i]);
+		}
+		fd[k] = (lp - lm) / (2.0 * eps);
+	}
+
+	double num = 0.0, den = 0.0;
+	for (size_t i = 0; i < pos.size(); ++i)
+	{
+		double d = double(g_in[i]) - fd[i];
+		num += d * d;
+		den += fd[i] * fd[i];
+	}
+	CHECK(den > 0.0);
+	CHECK(std::sqrt(num / den) < 1e-3);
+
+	// Save/load roundtrip preserves custom eta and yields identical backward gradient.
+	const char* path = "/tmp/diffsimp_test_custom_eta.dshist";
+	CHECK(diffsimp_historySave(history, path) == 0);
+	diffsimp_History* loaded = diffsimp_historyLoad(path);
+	CHECK(loaded != NULL);
+	if (loaded)
+	{
+		CHECK_NEAR(loaded->eta, 0.25f, 1e-8);
+		std::vector<float> g_loaded(pos.size(), 0.f);
+		diffsimp_backwardCpu(g_loaded.data(), g_out.data(), loaded, &mesh);
+		for (size_t i = 0; i < pos.size(); ++i)
+			CHECK_NEAR(g_loaded[i], g_in[i], 1e-6);
+		diffsimp_historyDestroy(loaded);
+	}
+	std::remove(path);
+	diffsimp_historyDestroy(history);
+}

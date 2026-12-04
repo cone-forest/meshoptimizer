@@ -19,7 +19,7 @@ except ImportError as exc:
     sys.exit(1)
 
 HISTORY_MAGIC = b"DSHIST01"
-HISTORY_VERSION = 1
+HISTORY_VERSION = 2
 ETA = 1e-6
 
 PLACEMENT_REGULARIZED = 0
@@ -63,6 +63,7 @@ class HistoryDump:
     indices0: np.ndarray
     locks: np.ndarray
     passes: list[Pass]
+    eta: float = ETA
 
 
 def _read_exact(f, nbytes: int) -> bytes:
@@ -78,9 +79,13 @@ def load_history(path: Path) -> HistoryDump:
         if magic != HISTORY_MAGIC:
             raise ValueError(f"bad history magic {magic!r}")
         (version,) = struct.unpack("<I", _read_exact(f, 4))
-        if version != HISTORY_VERSION:
+        if version not in (1, HISTORY_VERSION):
             raise ValueError(f"unsupported history version {version}")
         vertex_count, index_count0, pass_count = struct.unpack("<III", _read_exact(f, 12))
+        if version >= 2:
+            (eta,) = struct.unpack("<f", _read_exact(f, 4))
+        else:
+            eta = ETA
         positions0 = np.frombuffer(_read_exact(f, vertex_count * 3 * 4), dtype="<f4").reshape(
             vertex_count, 3
         )
@@ -130,6 +135,7 @@ def load_history(path: Path) -> HistoryDump:
         indices0=indices0,
         locks=locks,
         passes=passes,
+        eta=float(eta),
     )
 
 
@@ -215,13 +221,14 @@ def place_edge_apply(
     placement: int,
     clamp: int,
     k_e: int,
+    eta: float = ETA,
 ) -> torch.Tensor:
     Qe = quadric_add(Qi, Qj)
     A, b, _c = quadric_blocks(Qe)
 
     if placement == PLACEMENT_REGULARIZED:
         ke = min(int(k_e), 2)
-        lam = ETA * torch.abs(A[ke, ke])
+        lam = eta * torch.abs(A[ke, ke])
         M = A.clone()
         M[0, 0] = M[0, 0] + lam
         M[1, 1] = M[1, 1] + lam
@@ -266,6 +273,7 @@ def replay_autograd(history: HistoryDump, dtype: torch.dtype) -> tuple[torch.Ten
                     col.placement,
                     col.clamp,
                     col.k_e,
+                    history.eta,
                 )
                 updates.append((col.survivor, ve, col))
 

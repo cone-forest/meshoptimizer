@@ -29,7 +29,7 @@ namespace
 {
 
 static const char kHistoryMagic[8] = {'D', 'S', 'H', 'I', 'S', 'T', '0', '1'};
-static const uint32_t kHistoryVersion = 1;
+static const uint32_t kHistoryVersion = 2;
 
 static bool writeU32(FILE* f, uint32_t v)
 {
@@ -140,7 +140,8 @@ void diffsimp_historyRecordInput(
     const float* positions,
     size_t vertex_count,
     size_t stride_bytes,
-    const unsigned char* vertex_lock)
+    const unsigned char* vertex_lock,
+    float eta)
 {
 	if (history == nullptr)
 		return;
@@ -149,6 +150,7 @@ void diffsimp_historyRecordInput(
 	copyTightPositions(&history->original_positions, positions, vertex_count, stride_bytes);
 	history->vertex_count = vertex_count;
 	history->stride_bytes = stride_bytes;
+	history->eta = eta;
 	history->vertex_lock.clear();
 	if (vertex_lock)
 	{
@@ -211,9 +213,11 @@ int diffsimp_historySave(const diffsimp_History* history, const char* path)
 	const uint32_t vertex_count = static_cast<uint32_t>(history->vertex_count);
 	const uint32_t index_count0 = static_cast<uint32_t>(history->original_indices.size());
 	const uint32_t pass_count = static_cast<uint32_t>(history->passes.size());
+	const float eta = history->eta;
 
 	bool ok = std::fwrite(kHistoryMagic, 1, 8, f) == 8 && writeU32(f, kHistoryVersion) &&
 	          writeU32(f, vertex_count) && writeU32(f, index_count0) && writeU32(f, pass_count) &&
+	          std::fwrite(&eta, sizeof(eta), 1, f) == 1 &&
 	          writeF32Array(f, history->original_positions.data(), history->original_positions.size()) &&
 	          writeU32Array(f, history->original_indices);
 
@@ -272,8 +276,8 @@ diffsimp_History* diffsimp_historyLoad(const char* path)
 	uint32_t pass_count = 0;
 
 	bool ok = std::fread(magic, 1, 8, f) == 8 && std::memcmp(magic, kHistoryMagic, 8) == 0 &&
-	          readU32(f, &version) && version == kHistoryVersion && readU32(f, &vertex_count) &&
-	          readU32(f, &index_count0) && readU32(f, &pass_count);
+	          readU32(f, &version) && (version == 1 || version == kHistoryVersion) &&
+	          readU32(f, &vertex_count) && readU32(f, &index_count0) && readU32(f, &pass_count);
 
 	diffsimp_History* history = ok ? new diffsimp_History() : nullptr;
 	if (!history)
@@ -281,6 +285,11 @@ diffsimp_History* diffsimp_historyLoad(const char* path)
 		std::fclose(f);
 		return nullptr;
 	}
+
+	if (version >= 2)
+		ok = ok && std::fread(&history->eta, sizeof(history->eta), 1, f) == 1;
+	else
+		history->eta = kDiffsimpEta;
 
 	ok = ok && readF32Array(f, history->original_positions, vertex_count * 3) &&
 	     readU32Array(f, history->original_indices, index_count0);

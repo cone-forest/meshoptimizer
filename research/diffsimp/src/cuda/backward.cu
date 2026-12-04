@@ -570,7 +570,7 @@ void diffsimp_backwardCuda(
 		return;
 	}
 
-	const float eta = diffsimp_defaultConfig(0).eta;
+	const float eta = history->eta;
 	DevMem g_out_buf, g_v_buf, g_Q_buf, job_buf, index_buf, pos_buf, gk_buf, face_gv_buf, corner_buf, offset_buf;
 
 	const auto fail = [&]()

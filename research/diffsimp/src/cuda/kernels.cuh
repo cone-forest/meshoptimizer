@@ -132,7 +132,8 @@ __host__ __device__ inline float diffsimp_q_error(const diffsimp_Quadric* q, con
 	const float Av1 = A[3] * v[0] + A[4] * v[1] + A[5] * v[2];
 	const float Av2 = A[6] * v[0] + A[7] * v[1] + A[8] * v[2];
 	const float vAv = v[0] * Av0 + v[1] * Av1 + v[2] * Av2;
-	return vAv + 2.f * (b[0] * v[0] + b[1] * v[1] + b[2] * v[2]) + c;
+	const float err = vAv + 2.f * (b[0] * v[0] + b[1] * v[1] + b[2] * v[2]) + c;
+	return err < 0.f ? 0.f : (err == 0.f ? 0.f : err);
 }
 
 struct diffsimp_FaceGeom

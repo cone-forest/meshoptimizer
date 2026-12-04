@@ -99,6 +99,32 @@ TEST(cost_is_quadric_error_at_ve)
 	CHECK_NEAR(r.cost, 8.f, 1e-5);
 }
 
+TEST(quadric_cost_non_negative_far_from_origin)
+{
+	// Coplanar triangles translated far from the origin trigger float32 cancellation
+	// in v^T A v + 2 b^T v + c; cost must still be non-negative.
+	const float off = 1000.f;
+	std::vector<float> pos = {
+	    off + 0.f, off + 0.f, off + 0.f,
+	    off + 1.f, off + 0.f, off + 0.f,
+	    off + 0.f, off + 1.f, off + 0.f,
+	    off + 1.f, off + 1.f, off + 0.f,
+	};
+	std::vector<unsigned int> idx = {0, 1, 2, 1, 3, 2};
+	diffsimp_Quadric qs[4];
+	diffsimp_computeQuadrics(qs, idx.data(), idx.size(), pos.data(), 4, 12);
+	diffsimp_Config config = cfg();
+	for (int i = 0; i < 4; ++i)
+	{
+		for (int j = i + 1; j < 4; ++j)
+		{
+			diffsimp_PlacementResult r = diffsimp_placeEdge(&pos[i * 3], &pos[j * 3], &qs[i], &qs[j], &config);
+			CHECK(std::isfinite(r.cost));
+			CHECK(r.cost >= 0.f);
+		}
+	}
+}
+
 TEST(midpoint_vjp_splits_gradient)
 {
 	diffsimp_Quadric Q = {};

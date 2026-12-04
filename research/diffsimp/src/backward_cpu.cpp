@@ -290,6 +290,7 @@ void diffsimp_backwardCpu(
 	std::memcpy(g_v.data(), g_positions_out, n * 3 * sizeof(float));
 
 	diffsimp_Config config = diffsimp_defaultConfig(0);
+	config.eta = history->eta;
 	const size_t npasses = history->passes.size();
 	for (size_t step = 0; step < npasses; ++step)
 	{

@@ -531,7 +531,6 @@ static void simplify(std::vector<unsigned int>& lod, const clodConfig& config, c
 		if (lod.empty() && !indices.empty())
 			lod.assign(indices.begin(), indices.begin() + 3);
 
-		applyEdgeLimit(error, config, mesh, indices);
 		return;
 	}
 
@@ -1025,6 +1024,7 @@ void clodBuild(clodConfig config, clodMesh mesh, void* output_context, clodOutpu
 				clodMesh before_mesh = build_mesh;
 				before_mesh.vertex_positions = positions_before.data();
 				error = std::max(error, clodSimplifyErrorMeshes(&before_mesh, merged.data(), merged.size(), &build_mesh, simplified.data(), simplified.size()));
+				applyEdgeLimit(&error, config, before_mesh, merged);
 			}
 			// Parent clusters still use the pre-simplify indices, so publish the
 			// positions from before this hook. Children are clusterized below

@@ -27,6 +27,7 @@ struct diffsimp_History
 	std::vector<float> original_positions;
 	size_t vertex_count = 0;
 	size_t stride_bytes = 0;
+	float eta = kDiffsimpEta;
 	std::vector<unsigned char> vertex_lock;
 	std::vector<unsigned int> final_indices;
 	std::vector<diffsimp_Pass> passes;
@@ -39,7 +40,8 @@ void diffsimp_historyRecordInput(
     const float* positions,
     size_t vertex_count,
     size_t stride_bytes,
-    const unsigned char* vertex_lock);
+    const unsigned char* vertex_lock,
+    float eta);
 
 void diffsimp_historyBeginPass(
     diffsimp_History* history,

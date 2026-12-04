@@ -67,6 +67,7 @@ static void checkHistory(const diffsimp_History* cpu, const diffsimp_History* gp
 	CHECK(diffsimp_historyPassCount(cpu) == diffsimp_historyPassCount(gpu));
 	CHECK(diffsimp_historyCollapseCount(cpu) == diffsimp_historyCollapseCount(gpu));
 	CHECK(cpu->vertex_count == gpu->vertex_count);
+	CHECK(cpu->eta == gpu->eta);
 	CHECK(cpu->final_indices == gpu->final_indices);
 	CHECK(cpu->passes.size() == gpu->passes.size());
 	const size_t passes = cpu->passes.size() < gpu->passes.size() ? cpu->passes.size() : gpu->passes.size();
@@ -527,5 +528,114 @@ TEST(cuda_backward_matches_cpu_with_locks)
 		diffsimp_historyDestroy(hgpu);
 	}
 
+	diffsimp_historyDestroy(history);
+}
+
+TEST(cuda_matches_cpu_on_locked_pinch_and_cost_order)
+{
+	if (skipIfNoDevice())
+		return;
+
+	// Simultaneous-round locked apex pinch
+	{
+		std::vector<float> pos = {
+		    0.f, 0.f, 0.f,
+		    1.f, 0.f, 0.f,
+		    0.f, 1.f, 0.f,
+		    -1.f, 0.f, 0.f,
+		    0.f, -1.f, 0.f,
+		};
+		std::vector<unsigned int> idx = {0, 1, 2, 0, 3, 4};
+		unsigned char locks[5] = {1, 0, 0, 0, 0};
+		diffsimp_Mesh mesh = {};
+		mesh.indices = idx.data();
+		mesh.index_count = idx.size();
+		mesh.vertex_positions = pos.data();
+		mesh.vertex_count = 5;
+		mesh.vertex_positions_stride = 12;
+		mesh.vertex_lock = locks;
+		diffsimp_Config config = diffsimp_defaultConfig(1);
+		for (int order = 0; order < cudaOrders(); ++order)
+			checkMatch(mesh, config, pos, order);
+	}
+
+	// Mid-round cost-ordered index budget stop (cube 0..7 + flat quad 8..11)
+	{
+		std::vector<float> pos = {
+		    -1.f, -1.f, -1.f,  1.f, -1.f, -1.f,  1.f, 1.f, -1.f,  -1.f, 1.f, -1.f,
+		    -1.f, -1.f,  1.f,  1.f, -1.f,  1.f,  1.f, 1.f,  1.f,  -1.f, 1.f,  1.f,
+		    10.f, 0.f, 0.f,   11.f, 0.f, 0.f,   10.f, 1.f, 0.f,   11.f, 1.f, 0.f,
+		};
+		std::vector<unsigned int> idx = {
+		    0, 1, 2,  0, 2, 3,  4, 6, 5,  4, 7, 6,
+		    0, 4, 5,  0, 5, 1,  2, 6, 7,  2, 7, 3,
+		    0, 3, 7,  0, 7, 4,  1, 5, 6,  1, 6, 2,
+		    8, 9, 10,  9, 11, 10,
+		};
+		diffsimp_Mesh mesh = {};
+		mesh.indices = idx.data();
+		mesh.index_count = idx.size();
+		mesh.vertex_positions = pos.data();
+		mesh.vertex_count = 12;
+		mesh.vertex_positions_stride = 12;
+		diffsimp_Config config = diffsimp_defaultConfig(0);
+		config.target_index_count = 36;
+		config.tau1 = 1e6f;
+		for (int order = 0; order < cudaOrders(); ++order)
+			checkMatch(mesh, config, pos, order);
+	}
+
+	// Short-mesh fallback with non-zero vertex indices
+	{
+		std::vector<float> pos = {
+		    9.f, 9.f, 9.f, 8.f, 8.f, 8.f, 7.f, 7.f, 7.f,
+		    1.f, 2.f, 3.f, 4.f, 5.f, 6.f, 1.f, 6.f, 3.f,
+		};
+		std::vector<unsigned int> idx = {0, 0, 1, 3, 4, 5};
+		diffsimp_Mesh mesh = {};
+		mesh.indices = idx.data();
+		mesh.index_count = idx.size();
+		mesh.vertex_positions = pos.data();
+		mesh.vertex_count = 6;
+		mesh.vertex_positions_stride = 12;
+		diffsimp_Config config = diffsimp_defaultConfig(1);
+		for (int order = 0; order < cudaOrders(); ++order)
+			checkMatch(mesh, config, pos, order);
+	}
+}
+
+TEST(cuda_backward_respects_custom_eta)
+{
+	if (skipIfNoDevice())
+		return;
+
+	std::vector<float> pos = {
+	    0.f, 0.f, 0.f,
+	    1.f, 0.f, 0.f,
+	    0.2f, 1.f, 0.1f,
+	    0.3f, 0.3f, 1.f,
+	};
+	std::vector<unsigned int> idx = {0, 1, 2, 0, 1, 3, 1, 2, 3, 2, 0, 3};
+	diffsimp_Mesh mesh = {};
+	mesh.indices = idx.data();
+	mesh.index_count = idx.size();
+	mesh.vertex_positions = pos.data();
+	mesh.vertex_count = 4;
+	mesh.vertex_positions_stride = 12;
+	diffsimp_Config config = diffsimp_defaultConfig(3);
+	config.eta = 0.25f;
+
+	for (int order = 0; order < cudaOrders(); ++order)
+		checkMatch(mesh, config, pos, order);
+
+	diffsimp_History* history = diffsimp_historyCreate();
+	std::vector<unsigned int> dest(idx.size());
+	std::vector<float> out(pos.size());
+	diffsimp_simplify(dest.data(), out.data(), history, &mesh, &config);
+
+	std::vector<float> g_out(pos.size());
+	for (size_t i = 0; i < g_out.size(); ++i)
+		g_out[i] = float(((int)i % 5) - 2) * 0.2f;
+	checkBackwardOrders(mesh, history, g_out);
 	diffsimp_historyDestroy(history);
 }
