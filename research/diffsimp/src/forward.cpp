@@ -150,22 +150,128 @@ static size_t countLiveVertices(const unsigned int* indices, size_t index_count,
 	return n;
 }
 
-static void removeDegenerateTriangles(std::vector<unsigned int>* indices)
+static bool triangleContains(unsigned int a, unsigned int b, unsigned int c, unsigned int v)
 {
-	std::vector<unsigned int> out;
-	out.reserve(indices->size());
-	for (size_t t = 0; t + 2 < indices->size(); t += 3)
+	return a == v || b == v || c == v;
+}
+
+// Drop degenerate triangles, but keep a face for every locked vertex that is
+// still present in this index buffer. Otherwise the lock disappears from the
+// mesh (debug: "locked vertex was removed").
+static void removeDegenerateTriangles(
+    std::vector<unsigned int>* indices,
+    const unsigned char* vertex_lock,
+    size_t vertex_count)
+{
+	const size_t ntri = indices->size() / 3;
+	std::vector<unsigned char> keep(ntri, 0);
+	std::vector<unsigned char> covered(vertex_count, 0);
+
+	for (size_t t = 0; t < ntri; ++t)
 	{
-		const unsigned int a = (*indices)[t];
-		const unsigned int b = (*indices)[t + 1];
-		const unsigned int c = (*indices)[t + 2];
+		const unsigned int a = (*indices)[t * 3 + 0];
+		const unsigned int b = (*indices)[t * 3 + 1];
+		const unsigned int c = (*indices)[t * 3 + 2];
 		if (a == b || b == c || c == a)
 			continue;
-		out.push_back(a);
-		out.push_back(b);
-		out.push_back(c);
+		keep[t] = 1;
+		if (a < vertex_count)
+			covered[a] = 1;
+		if (b < vertex_count)
+			covered[b] = 1;
+		if (c < vertex_count)
+			covered[c] = 1;
+	}
+
+	if (vertex_lock)
+	{
+		std::vector<unsigned char> present(vertex_count, 0);
+		for (unsigned int idx : *indices)
+			if (idx < vertex_count)
+				present[idx] = 1;
+
+		for (size_t v = 0; v < vertex_count; ++v)
+		{
+			if (!isLocked(vertex_lock, (unsigned int)v) || !present[v] || covered[v])
+				continue;
+			for (size_t t = 0; t < ntri; ++t)
+			{
+				const unsigned int a = (*indices)[t * 3 + 0];
+				const unsigned int b = (*indices)[t * 3 + 1];
+				const unsigned int c = (*indices)[t * 3 + 2];
+				if (!triangleContains(a, b, c, (unsigned int)v))
+					continue;
+				keep[t] = 1;
+				if (a < vertex_count)
+					covered[a] = 1;
+				if (b < vertex_count)
+					covered[b] = 1;
+				if (c < vertex_count)
+					covered[c] = 1;
+				break;
+			}
+		}
+	}
+
+	std::vector<unsigned int> out;
+	out.reserve(indices->size());
+	for (size_t t = 0; t < ntri; ++t)
+	{
+		if (!keep[t])
+			continue;
+		out.push_back((*indices)[t * 3 + 0]);
+		out.push_back((*indices)[t * 3 + 1]);
+		out.push_back((*indices)[t * 3 + 2]);
 	}
 	*indices = std::move(out);
+}
+
+// After a short-mesh replacement, put back a face for every locked vertex that
+// the input mesh still requires. The first input triangle is not enough when
+// the lock lives on a later face.
+static void retainLockedFaces(
+    std::vector<unsigned int>* live,
+    const unsigned int* indices,
+    size_t index_count,
+    const unsigned char* vertex_lock,
+    size_t vertex_count)
+{
+	if (!vertex_lock || vertex_count == 0 || index_count < 3)
+		return;
+
+	std::vector<unsigned char> present(vertex_count, 0);
+	for (size_t i = 0; i < index_count; ++i)
+		if (indices[i] < vertex_count)
+			present[indices[i]] = 1;
+
+	std::vector<unsigned char> covered(vertex_count, 0);
+	for (unsigned int idx : *live)
+		if (idx < vertex_count)
+			covered[idx] = 1;
+
+	for (size_t v = 0; v < vertex_count; ++v)
+	{
+		if (!isLocked(vertex_lock, (unsigned int)v) || !present[v] || covered[v])
+			continue;
+		for (size_t t = 0; t + 2 < index_count; t += 3)
+		{
+			const unsigned int a = indices[t];
+			const unsigned int b = indices[t + 1];
+			const unsigned int c = indices[t + 2];
+			if (!triangleContains(a, b, c, (unsigned int)v))
+				continue;
+			live->push_back(a);
+			live->push_back(b);
+			live->push_back(c);
+			if (a < vertex_count)
+				covered[a] = 1;
+			if (b < vertex_count)
+				covered[b] = 1;
+			if (c < vertex_count)
+				covered[c] = 1;
+			break;
+		}
+	}
 }
 
 static void replaceVertexInIndices(std::vector<unsigned int>* indices, unsigned int removed, unsigned int survivor)
@@ -401,7 +507,7 @@ size_t diffsimp_simplify(
 	copyVertexPositions(positions_out, stride, mesh->vertex_positions, stride, mesh->vertex_count);
 
 	std::vector<unsigned int> live(mesh->indices, mesh->indices + mesh->index_count);
-	removeDegenerateTriangles(&live);
+	removeDegenerateTriangles(&live, mesh->vertex_lock, mesh->vertex_count);
 
 	if (history)
 	{
@@ -421,6 +527,7 @@ size_t diffsimp_simplify(
 
 	if (budgetsSatisfied(live_vertices, live.size(), config))
 	{
+		retainLockedFaces(&live, mesh->indices, mesh->index_count, mesh->vertex_lock, mesh->vertex_count);
 		const size_t n = copyIndicesToDestination(destination, live);
 		if (history)
 			diffsimp_historyRecordFinal(history, live.data(), live.size());
@@ -555,7 +662,7 @@ size_t diffsimp_simplify(
 					std::memcpy(surv_pos, edge.place.ve, sizeof(float) * 3);
 
 				replaceVertexInIndices(&live, removed, survivor);
-				removeDegenerateTriangles(&live);
+				removeDegenerateTriangles(&live, mesh->vertex_lock, mesh->vertex_count);
 
 				diffsimp_Quadric Qe = vertex_quadrics[i];
 				diffsimp_quadricAdd(&Qe, &vertex_quadrics[j]);
@@ -636,8 +743,13 @@ size_t diffsimp_simplify(
 
 	if (live.size() < 3)
 	{
-		// Degenerate guard: keep one input triangle.
-		live.assign(mesh->indices, mesh->indices + 3);
+		// Degenerate guard: keep one input triangle, then any locked vertex that
+		// triangle does not represent. Replacing the whole buffer with only the
+		// first face drops locks that live on a later face.
+		if (mesh->index_count >= 3)
+			live.assign(mesh->indices, mesh->indices + 3);
+		else
+			live.clear();
 		for (size_t v = 0; v < 3 && v < mesh->vertex_count; ++v)
 		{
 			const float* in = vertexPos(mesh->vertex_positions, stride, (unsigned int)v);
@@ -645,6 +757,7 @@ size_t diffsimp_simplify(
 			std::memcpy(out, in, sizeof(float) * 3);
 		}
 	}
+	retainLockedFaces(&live, mesh->indices, mesh->index_count, mesh->vertex_lock, mesh->vertex_count);
 
 #ifndef NDEBUG
 	debugAssertLockedPreserved(
