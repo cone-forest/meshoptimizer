@@ -4,6 +4,7 @@
 #include "clusterlod_diffsimp.h"
 #include "clusterlod_chain.h"
 #include "diffsimp/src/forward.h"
+#include "diffsimp/src/history_internal.h"
 
 #include <assert.h>
 #include <float.h>
@@ -314,6 +315,90 @@ static void checkLockedSeams(const Bake& bake, const std::vector<float>& origina
 	}
 }
 
+struct ShiftCtx
+{
+	int calls;
+	std::vector<std::vector<float>> before;
+	std::vector<std::vector<float>> after;
+};
+
+static void snapshotPositions(std::vector<float>& dst, const float* vertex_positions, size_t vertex_count, size_t stride_floats)
+{
+	dst.resize(vertex_count * 3);
+	for (size_t v = 0; v < vertex_count; ++v)
+	{
+		dst[v * 3 + 0] = vertex_positions[v * stride_floats + 0];
+		dst[v * 3 + 1] = vertex_positions[v * stride_floats + 1];
+		dst[v * 3 + 2] = vertex_positions[v * stride_floats + 2];
+	}
+}
+
+// Moves every unlocked vertex and returns the input unchanged, so every group
+// is stuck. Abandoned placement must not leak into the next group's input.
+static size_t shiftStuck(void* simplify_context, unsigned int* destination, const unsigned int* indices, size_t index_count, float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, const unsigned char* vertex_lock, size_t target_index_count, float* result_error)
+{
+	(void)target_index_count;
+	ShiftCtx* ctx = (ShiftCtx*)simplify_context;
+	size_t stride = vertex_positions_stride / sizeof(float);
+	std::vector<float> snap;
+	snapshotPositions(snap, vertex_positions, vertex_count, stride);
+	ctx->before.push_back(snap);
+	std::vector<unsigned char> seen(vertex_count, 0);
+	for (size_t i = 0; i < index_count; ++i)
+	{
+		unsigned int v = indices[i];
+		if (v >= vertex_count || seen[v])
+			continue;
+		seen[v] = 1;
+		if (vertex_lock && (vertex_lock[v] & 1))
+			continue;
+		vertex_positions[v * stride + 2] += 3.f;
+	}
+	snapshotPositions(snap, vertex_positions, vertex_count, stride);
+	ctx->after.push_back(snap);
+	ctx->calls++;
+	memcpy(destination, indices, index_count * sizeof(unsigned int));
+	*result_error = 0.f;
+	return index_count;
+}
+
+// Successful refine: drop one triangle and lift unlocked vertices by 1.
+// Parent groups must publish the pre-hook snapshot, not this call's result.
+static size_t shiftRefine(void* simplify_context, unsigned int* destination, const unsigned int* indices, size_t index_count, float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, const unsigned char* vertex_lock, size_t target_index_count, float* result_error)
+{
+	(void)target_index_count;
+	ShiftCtx* ctx = (ShiftCtx*)simplify_context;
+	size_t stride = vertex_positions_stride / sizeof(float);
+	std::vector<float> snap;
+	snapshotPositions(snap, vertex_positions, vertex_count, stride);
+	ctx->before.push_back(snap);
+	std::vector<unsigned char> seen(vertex_count, 0);
+	for (size_t i = 0; i < index_count; ++i)
+	{
+		unsigned int v = indices[i];
+		if (v >= vertex_count || seen[v])
+			continue;
+		seen[v] = 1;
+		if (vertex_lock && (vertex_lock[v] & 1))
+			continue;
+		vertex_positions[v * stride + 2] += 1.f;
+	}
+	snapshotPositions(snap, vertex_positions, vertex_count, stride);
+	ctx->after.push_back(snap);
+	ctx->calls++;
+	memcpy(destination, indices, index_count * sizeof(unsigned int));
+	*result_error = 0.f;
+	return index_count > 3 ? index_count - 3 : index_count;
+}
+
+static bool same3(const std::vector<float>& a, const std::vector<float>& b, size_t v, float eps)
+{
+	for (int k = 0; k < 3; ++k)
+		if (fabsf(a[v * 3 + k] - b[v * 3 + k]) > eps)
+			return false;
+	return true;
+}
+
 static std::vector<float> ripple(const std::vector<float>& pos)
 {
 	std::vector<float> wavy = pos;
@@ -419,6 +504,99 @@ int main()
 	assert(identity_indices == mesh.index_count);
 	printf("sloppy not used on the hook path, calls=%d\n", ictx.calls);
 
+	// Stuck groups restore the pre-hook buffer. A later group must not see the
+	// abandoned placement, and every emitted group publishes that pre-hook snapshot.
+	{
+		ShiftCtx sctx;
+		clodConfig stuck_cfg = clodDefaultConfig(16);
+		// One cluster per group so a later group in the same pass can observe a leak.
+		stuck_cfg.partition_size = 1;
+		stuck_cfg.simplify = shiftStuck;
+		stuck_cfg.simplify_context = &sctx;
+		Bake stuck_bake = runBake(stuck_cfg, mesh);
+		assert(sctx.calls > 1);
+		assert(sctx.before.size() == size_t(sctx.calls));
+		for (int c = 0; c < sctx.calls; ++c)
+		{
+			assert(sctx.before[size_t(c)].size() == pos.size());
+			for (size_t v = 0; v < mesh.vertex_count; ++v)
+				assert(same3(sctx.before[size_t(c)], pos, v, 0.f));
+		}
+		for (size_t g = 0; g < stuck_bake.cluster_records.size(); ++g)
+		{
+			const std::vector<float>* pub = groupPositions(stuck_bake.cluster_records[g]);
+			assert(pub);
+			for (size_t c = 0; c < stuck_bake.cluster_records[g].size(); ++c)
+				for (size_t i = 0; i < stuck_bake.cluster_records[g][c].cluster_indices.size(); ++i)
+				{
+					unsigned int v = stuck_bake.cluster_records[g][c].cluster_indices[i];
+					assert(same3(*pub, pos, v, 0.f));
+				}
+		}
+		printf("stuck position rollback ok, calls=%d\n", sctx.calls);
+	}
+
+	// Successful refine publishes the parent at pre-hook positions. The next
+	// level's buffer for a moved survivor is this hook's post-collapse result.
+	{
+		ShiftCtx sctx;
+		clodConfig shift_cfg = clodDefaultConfig(16);
+		shift_cfg.simplify_fallback_sloppy = false;
+		shift_cfg.simplify_fallback_permissive = false;
+		shift_cfg.simplify_threshold = 2.f;
+		shift_cfg.simplify = shiftRefine;
+		shift_cfg.simplify_context = &sctx;
+		Bake shift_bake = runBake(shift_cfg, mesh);
+		assert(sctx.calls > 0);
+		int moved_parents = 0;
+		int child_matches_post = 0;
+		for (size_t g = 0; g < shift_bake.cluster_records.size(); ++g)
+		{
+			if (g >= sctx.before.size())
+				continue;
+			if (shift_bake.errors[g] == FLT_MAX)
+				continue;
+			const std::vector<float>* pub = groupPositions(shift_bake.cluster_records[g]);
+			assert(pub);
+			for (size_t c = 0; c < shift_bake.cluster_records[g].size(); ++c)
+			{
+				for (size_t i = 0; i < shift_bake.cluster_records[g][c].cluster_indices.size(); ++i)
+				{
+					unsigned int v = shift_bake.cluster_records[g][c].cluster_indices[i];
+					if (same3(sctx.before[g], sctx.after[g], v, 0.f))
+						continue;
+					assert(same3(*pub, sctx.before[g], v, 0.f));
+					assert(!same3(*pub, sctx.after[g], v, 1e-4f));
+					moved_parents++;
+
+					for (size_t cg = 0; cg < shift_bake.cluster_records.size(); ++cg)
+					{
+						bool is_child = false;
+						bool uses = false;
+						for (size_t cc = 0; cc < shift_bake.cluster_records[cg].size(); ++cc)
+						{
+							if (shift_bake.cluster_records[cg][cc].refined == int(g))
+								is_child = true;
+							for (size_t k = 0; k < shift_bake.cluster_records[cg][cc].cluster_indices.size(); ++k)
+								if (shift_bake.cluster_records[cg][cc].cluster_indices[k] == v)
+									uses = true;
+						}
+						if (!is_child || !uses)
+							continue;
+						const std::vector<float>* cpos = groupPositions(shift_bake.cluster_records[cg]);
+						assert(cpos);
+						assert(same3(*cpos, sctx.after[g], v, 1e-4f));
+						child_matches_post++;
+						break;
+					}
+				}
+			}
+		}
+		assert(moved_parents > 0);
+		assert(child_matches_post > 0);
+		printf("parent pre-hook positions ok, moved=%d child_post=%d\n", moved_parents, child_matches_post);
+	}
+
 	std::vector<float> wavy = ripple(pos);
 	clodMesh wavy_mesh = makeMesh(idx, wavy);
 
@@ -452,6 +630,82 @@ int main()
 	for (size_t g = 0; g < free_bake.errors.size(); ++g)
 		assert(free_bake.errors[g] == FLT_MAX || (free_bake.errors[g] >= 0.f && free_bake.errors[g] < FLT_MAX));
 	printf("diffsimp free dag ok, groups=%d\n", free_bake.next_id);
+
+	// DiffSimp parents publish positions from before that group's hook. A moved
+	// survivor's published position matches the history input, not the placement
+	// this simplify writes for the next level.
+	{
+		clodDiffsimpContext pos_ctx = {};
+		pos_ctx.snap_to_survivor = 0;
+		pos_ctx.group_histories = new std::vector<diffsimp_History*>();
+		clodConfig pos_cfg = clodDefaultConfig(16);
+		clodUseDiffsimp(&pos_cfg, &pos_ctx);
+		Bake pos_bake = runBake(pos_cfg, wavy_mesh);
+		std::vector<diffsimp_History*>& histories = *pos_ctx.group_histories;
+		int moved = 0;
+		int child_post = 0;
+		for (size_t g = 0; g < pos_bake.cluster_records.size(); ++g)
+		{
+			if (g >= histories.size() || histories[g] == NULL)
+				continue;
+			if (pos_bake.errors[g] == FLT_MAX)
+				continue;
+			const diffsimp_History* h = histories[g];
+			const std::vector<float>* pub = groupPositions(pos_bake.cluster_records[g]);
+			assert(pub);
+			assert(h->original_positions.size() == pos_bake.mesh_vertex_count * 3);
+
+			std::vector<float> post(h->original_positions.size());
+			diffsimp_Mesh replay_mesh = {};
+			replay_mesh.indices = h->original_indices.data();
+			replay_mesh.index_count = h->original_indices.size();
+			replay_mesh.vertex_positions = h->original_positions.data();
+			replay_mesh.vertex_count = h->vertex_count;
+			replay_mesh.vertex_positions_stride = sizeof(float) * 3;
+			if (h->vertex_lock.size() == h->vertex_count)
+				replay_mesh.vertex_lock = h->vertex_lock.data();
+			diffsimp_replayForward(post.data(), NULL, NULL, h, &replay_mesh);
+
+			for (size_t c = 0; c < pos_bake.cluster_records[g].size(); ++c)
+			{
+				for (size_t i = 0; i < pos_bake.cluster_records[g][c].cluster_indices.size(); ++i)
+				{
+					unsigned int v = pos_bake.cluster_records[g][c].cluster_indices[i];
+					assert(v < pos_bake.mesh_vertex_count);
+					assert(same3(*pub, h->original_positions, v, 1e-5f));
+					if (same3(h->original_positions, post, v, 1e-5f))
+						continue;
+					assert(!same3(*pub, post, v, 1e-4f));
+					moved++;
+					for (size_t cg = 0; cg < pos_bake.cluster_records.size(); ++cg)
+					{
+						bool is_child = false;
+						bool uses = false;
+						for (size_t cc = 0; cc < pos_bake.cluster_records[cg].size(); ++cc)
+						{
+							if (pos_bake.cluster_records[cg][cc].refined == int(g))
+								is_child = true;
+							for (size_t k = 0; k < pos_bake.cluster_records[cg][cc].cluster_indices.size(); ++k)
+								if (pos_bake.cluster_records[cg][cc].cluster_indices[k] == v)
+									uses = true;
+						}
+						if (!is_child || !uses)
+							continue;
+						const std::vector<float>* cpos = groupPositions(pos_bake.cluster_records[cg]);
+						assert(cpos);
+						assert(same3(*cpos, post, v, 1e-3f));
+						child_post++;
+						break;
+					}
+				}
+			}
+		}
+		assert(moved > 0);
+		for (size_t h = 0; h < histories.size(); ++h)
+			diffsimp_historyDestroy(histories[h]);
+		delete pos_ctx.group_histories;
+		printf("diffsimp parent pre-hook positions ok, moved=%d child_post=%d\n", moved, child_post);
+	}
 
 	// Chained VJP: gradients of a coarse cut reach a vertex removed by the
 	// first DiffSimp. group_histories is hook-call order, including any

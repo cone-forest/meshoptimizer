@@ -1026,10 +1026,28 @@ void clodBuild(clodConfig config, clodMesh mesh, void* output_context, clodOutpu
 				before_mesh.vertex_positions = positions_before.data();
 				error = std::max(error, clodSimplifyErrorMeshes(&before_mesh, merged.data(), merged.size(), &build_mesh, simplified.data(), simplified.size()));
 			}
+			// Parent clusters still use the pre-simplify indices, so publish the
+			// positions from before this hook. Children are clusterized below
+			// from the post-hook buffer, which is what the simplified indices need.
+			const float* emit_positions = out_positions;
+			size_t emit_stride = out_stride;
+			if (config.simplify && !positions_before.empty())
+			{
+				emit_positions = positions_before.data();
+				emit_stride = out_stride;
+			}
+
 			if (simplified.size() > merged.size() * config.simplify_threshold)
 			{
 				bounds.error = FLT_MAX; // terminal group, won't simplify further
-				outputGroup(config, build_mesh, group, group_size, cluster_indices, bounds, depth, out_positions, out_stride, output_context, output_callback);
+				outputGroup(config, build_mesh, group, group_size, cluster_indices, bounds, depth, emit_positions, emit_stride, output_context, output_callback);
+				// Abandoned placement must not leak into later groups.
+				if (config.simplify && !positions_before.empty())
+				{
+					work_positions = positions_before;
+					build_mesh.vertex_positions = work_positions.data();
+					out_positions = work_positions.data();
+				}
 				continue; // simplification is stuck; abandon the merge
 			}
 
@@ -1037,7 +1055,7 @@ void clodBuild(clodConfig config, clodMesh mesh, void* output_context, clodOutpu
 			bounds.error = std::max(bounds.error * config.simplify_error_merge_previous, error) + error * config.simplify_error_merge_additive;
 
 			// output the new group with all clusters; the resulting id will be recorded in new clusters as clodCluster::refined
-			int refined = outputGroup(config, build_mesh, group, group_size, cluster_indices, bounds, depth, out_positions, out_stride, output_context, output_callback);
+			int refined = outputGroup(config, build_mesh, group, group_size, cluster_indices, bounds, depth, emit_positions, emit_stride, output_context, output_callback);
 
 			// now that we've output the group with the original clusters, we need to dilate simplified clusters if requested
 			if (config.simplify_dilate_borders)
