@@ -294,14 +294,20 @@ static bool seamsUnmoved(const BakeOut& bake, const std::vector<float>& original
 		if (bake.groups[g].depth > max_depth)
 			max_depth = bake.groups[g].depth;
 
-	std::vector<const std::vector<float>*> level_end(size_t(max_depth) + 1, NULL);
+	// Groups publish their pre-hook snapshots, so the last group of depth-1
+	// does not yet include its own interior vertex moves; the first group of
+	// depth starts from the true post-(depth-1) positions.
+	std::vector<const std::vector<float>*> level_start(size_t(max_depth) + 1, NULL);
 	for (size_t g = 0; g < bake.groups.size(); ++g)
-		if (bake.groups[g].snapshot >= 0)
-			level_end[size_t(bake.groups[g].depth)] = &bake.snapshots[size_t(bake.groups[g].snapshot)];
+	{
+		int d = bake.groups[g].depth;
+		if (bake.groups[g].snapshot >= 0 && !level_start[size_t(d)])
+			level_start[size_t(d)] = &bake.snapshots[size_t(bake.groups[g].snapshot)];
+	}
 
 	for (int depth = 0; depth <= max_depth; ++depth)
 	{
-		const std::vector<float>* incoming = (depth == 0) ? &original : level_end[size_t(depth - 1)];
+		const std::vector<float>* incoming = (depth == 0) ? &original : level_start[size_t(depth)];
 		if (!incoming)
 		{
 			fprintf(stderr, "missing positions for depth %d\n", depth);

@@ -262,17 +262,20 @@ static void checkLockedSeams(const Bake& bake, const std::vector<float>& origina
 		if (bake.depths[g] > max_depth)
 			max_depth = bake.depths[g];
 
-	std::vector<const std::vector<float>*> level_end(size_t(max_depth) + 1, NULL);
+	// Use the first group of each depth (pre-hook snapshot of depth entry)
+	// rather than the last group of depth-1, which predates its own moves.
+	std::vector<const std::vector<float>*> level_start(size_t(max_depth) + 1, NULL);
 	for (size_t g = 0; g < bake.depths.size(); ++g)
 	{
 		const std::vector<float>* pos = groupPositions(bake.cluster_records[g]);
-		if (pos)
-			level_end[size_t(bake.depths[g])] = pos;
+		int d = bake.depths[g];
+		if (pos && !level_start[size_t(d)])
+			level_start[size_t(d)] = pos;
 	}
 
 	for (int d = 0; d <= max_depth; ++d)
 	{
-		const std::vector<float>* incoming = (d == 0) ? &original : (d > 0 ? level_end[size_t(d - 1)] : NULL);
+		const std::vector<float>* incoming = (d == 0) ? &original : level_start[size_t(d)];
 		assert(incoming);
 
 		std::map<unsigned int, int> groups_using;
@@ -630,6 +633,39 @@ int main()
 	for (size_t g = 0; g < free_bake.errors.size(); ++g)
 		assert(free_bake.errors[g] == FLT_MAX || (free_bake.errors[g] >= 0.f && free_bake.errors[g] < FLT_MAX));
 	printf("diffsimp free dag ok, groups=%d\n", free_bake.next_id);
+
+	// Multi-depth bake where the last group of depth 0 moves interior vertices
+	// that become locked seams at depth 1 (regression for level_end vs level_start).
+	{
+		std::vector<float> big_pos;
+		std::vector<unsigned int> big_idx;
+		const int BN = 16;
+		for (int y = 0; y <= BN; ++y)
+			for (int x = 0; x <= BN; ++x)
+			{
+				big_pos.push_back(float(x));
+				big_pos.push_back(float(y));
+				big_pos.push_back(0.07f * float(((y * (BN + 1) + x) * 3) % 5));
+			}
+		for (int y = 0; y < BN; ++y)
+			for (int x = 0; x < BN; ++x)
+			{
+				unsigned int a = unsigned(y * (BN + 1) + x);
+				unsigned int b = a + 1;
+				unsigned int c = a + unsigned(BN + 1);
+				unsigned int d = c + 1;
+				big_idx.push_back(a); big_idx.push_back(b); big_idx.push_back(d);
+				big_idx.push_back(a); big_idx.push_back(d); big_idx.push_back(c);
+			}
+		clodMesh big_mesh = makeMesh(big_idx, big_pos);
+		clodDiffsimpContext big_ctx = {};
+		clodConfig big_cfg = clodDefaultConfig(16);
+		clodUseDiffsimp(&big_cfg, &big_ctx);
+		Bake big_bake = runBake(big_cfg, big_mesh);
+		checkDag(big_bake);
+		checkLockedSeams(big_bake, big_pos);
+		printf("diffsimp multi-group seams ok, groups=%d\n", big_bake.next_id);
+	}
 
 	// DiffSimp parents publish positions from before that group's hook. A moved
 	// survivor's published position matches the history input, not the placement
