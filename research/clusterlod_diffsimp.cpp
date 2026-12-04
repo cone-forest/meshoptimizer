@@ -3,10 +3,6 @@
 #include <cstring>
 #include <vector>
 
-#ifdef DIFFSIMP_CUDA
-#include <cuda_runtime.h>
-#endif
-
 namespace
 {
 
@@ -18,8 +14,7 @@ static size_t simplifyDispatch(
     const diffsimp_Config* config)
 {
 #ifdef DIFFSIMP_CUDA
-	int devices = 0;
-	if (cudaGetDeviceCount(&devices) == cudaSuccess && devices > 0)
+	if (diffsimp_cudaAvailable())
 		return diffsimp_simplifyCuda(destination, positions_out, history, mesh, config);
 #endif
 	return diffsimp_simplify(destination, positions_out, history, mesh, config);

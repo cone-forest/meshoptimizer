@@ -113,6 +113,13 @@ void diffsimp_backwardCpu(
 	const diffsimp_Mesh* mesh);
 
 #ifdef DIFFSIMP_CUDA
+// 1 when a CUDA device is present, or when the library was built with CPU emulation.
+int diffsimp_cudaAvailable(void);
+// 1 when kernels run through the CPU emulator. Thread order is meaningful only then.
+int diffsimp_cudaEmulated(void);
+// Emulator order: 0 forward, 1 reverse, 2 fixed-seed shuffle. Returns -1 on a real device.
+int diffsimp_cudaEmulateSetOrder(int order);
+
 size_t diffsimp_simplifyCuda(
 	unsigned int* destination,
 	float* positions_out,

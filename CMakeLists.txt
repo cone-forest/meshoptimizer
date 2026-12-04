@@ -230,13 +230,21 @@ endif()
 
 option(MESHOPT_BUILD_DIFFSIMP "Build the research DiffSimp library and tests" OFF)
 option(MESHOPT_DIFFSIMP_CUDA "Build DiffSimp CUDA kernels (requires a CUDA toolkit)" OFF)
+option(MESHOPT_DIFFSIMP_CUDA_EMULATE "Compile DiffSimp CUDA kernels as serial C++ (no GPU and no toolkit)" OFF)
 
 if(MESHOPT_BUILD_DIFFSIMP)
+    set(DIFFSIMP_CUDA_FORWARD "${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/src/cuda/forward.cu")
+    set(DIFFSIMP_CUDA_BACKWARD "${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/src/cuda/backward.cu")
+
+    if(MESHOPT_DIFFSIMP_CUDA AND MESHOPT_DIFFSIMP_CUDA_EMULATE)
+        message(FATAL_ERROR "MESHOPT_DIFFSIMP_CUDA and MESHOPT_DIFFSIMP_CUDA_EMULATE cannot both be ON")
+    endif()
+
+    if((MESHOPT_DIFFSIMP_CUDA OR MESHOPT_DIFFSIMP_CUDA_EMULATE) AND NOT EXISTS "${DIFFSIMP_CUDA_FORWARD}")
+        message(FATAL_ERROR "DiffSimp CUDA is enabled but ${DIFFSIMP_CUDA_FORWARD} is missing")
+    endif()
+
     if(MESHOPT_DIFFSIMP_CUDA)
-        # Tasks 11–12 (CUDA forward/backward kernels) are not in this tree yet.
-        if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/src/cuda/forward.cu")
-            message(FATAL_ERROR "MESHOPT_DIFFSIMP_CUDA=ON but research/diffsimp/src/cuda/*.cu is not present yet (CPU DiffSimp only).")
-        endif()
         enable_language(CUDA)
         find_package(CUDAToolkit REQUIRED)
     endif()
@@ -253,13 +261,22 @@ if(MESHOPT_BUILD_DIFFSIMP)
     set_target_properties(diffsimp PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
     target_include_directories(diffsimp PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/include>")
 
-    if(MESHOPT_DIFFSIMP_CUDA)
-        target_sources(diffsimp PRIVATE
-            research/diffsimp/src/cuda/forward.cu
-            research/diffsimp/src/cuda/backward.cu)
-        set_target_properties(diffsimp PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
+    if(MESHOPT_DIFFSIMP_CUDA OR MESHOPT_DIFFSIMP_CUDA_EMULATE)
+        set(DIFFSIMP_CUDA_SOURCES "${DIFFSIMP_CUDA_FORWARD}")
+        if(EXISTS "${DIFFSIMP_CUDA_BACKWARD}")
+            list(APPEND DIFFSIMP_CUDA_SOURCES "${DIFFSIMP_CUDA_BACKWARD}")
+        endif()
+        if(MESHOPT_DIFFSIMP_CUDA_EMULATE)
+            set_source_files_properties(${DIFFSIMP_CUDA_SOURCES} PROPERTIES LANGUAGE CXX)
+        endif()
+        target_sources(diffsimp PRIVATE ${DIFFSIMP_CUDA_SOURCES})
         target_compile_definitions(diffsimp PUBLIC DIFFSIMP_CUDA)
-        target_link_libraries(diffsimp PUBLIC CUDA::cudart)
+        if(MESHOPT_DIFFSIMP_CUDA_EMULATE)
+            target_compile_definitions(diffsimp PRIVATE DIFFSIMP_CUDA_EMULATE)
+        else()
+            set_target_properties(diffsimp PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
+            target_link_libraries(diffsimp PUBLIC CUDA::cudart)
+        endif()
     endif()
 
     set(DIFFSIMP_TEST_SOURCES
@@ -278,7 +295,7 @@ if(MESHOPT_BUILD_DIFFSIMP)
         research/diffsimp/tests)
     target_link_libraries(test_diffsimp PRIVATE diffsimp)
 
-    if(MESHOPT_DIFFSIMP_CUDA)
+    if(MESHOPT_DIFFSIMP_CUDA OR MESHOPT_DIFFSIMP_CUDA_EMULATE)
         target_sources(test_diffsimp PRIVATE research/diffsimp/tests/test_cuda.cpp)
     endif()
 
