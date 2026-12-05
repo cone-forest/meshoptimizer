@@ -526,7 +526,8 @@ static float pixelThreshold(int pixels)
 	return float(pixels) * 1e-3f;
 }
 
-static Metrics evalBakeAgainstRef(const std::vector<float>& original, const std::vector<unsigned int>& indices, const EvalBake& bake, float threshold)
+static Metrics evalBakeAgainstRef(const std::vector<float>& original, const std::vector<unsigned int>& indices, const EvalBake& bake, float threshold,
+    double* out_view_iou = NULL)
 {
 	Vec3 center;
 	float radius;
@@ -561,6 +562,8 @@ static Metrics evalBakeAgainstRef(const std::vector<float>& original, const std:
 		iouSum += m.iou;
 		depthSum += m.depth_mae;
 		normalSum += m.normal_deg;
+		if (out_view_iou)
+			out_view_iou[v] = m.iou;
 	}
 
 	Metrics out = {};
@@ -1348,6 +1351,13 @@ struct ThrMetrics
 	Metrics m;
 	bool has_hausdorff;
 	float hausdorff;
+	// Per-view IoU (kViews) when collected; used for Q1/Q2 tail caps.
+	bool has_view_iou;
+	double view_iou[12];
+	double d_iou;      // floor.iou - candidate.iou (positive = worse)
+	double d_depth;    // candidate - floor (positive = worse)
+	double d_normal;   // candidate - floor (positive = worse)
+	bool has_deltas;
 };
 
 struct MeshResult
@@ -1368,6 +1378,21 @@ struct CandidateGates
 	bool hausdorff;
 };
 
+// Quality tracks (CLOD Autoresearch §03). Official accepted flag remains Q0-only.
+// Q0 = strict floors unchanged. Q1/Q2 = discovery envelopes; never replace Q0.
+struct QualityTrackInfo
+{
+	std::string track; // Q0 | Q1 | Q2 | beyond | invalid
+	bool hard_valid;   // dag/seams/stuck/finite
+	bool q0;           // == accepted (strict appearance)
+	bool q1;           // within q1_eps IoU + original depth/normal + tails
+	bool q2;           // within q2_eps IoU envelope (+ Q2 tails); may fail depth/normal
+	double max_d_iou;  // worst mean-view IoU regression across mesh×thr
+	double max_view_d_iou; // worst single-view IoU regression (thr=2 when available)
+	double p95_view_d_iou; // approx 95th pct paired view regression (thr=2)
+	std::string note;
+};
+
 struct CandidateResult
 {
 	int id;
@@ -1376,6 +1401,7 @@ struct CandidateResult
 	bool accepted;
 	std::string reject_reason;
 	CandidateGates gates;
+	QualityTrackInfo quality;
 	double score_mean_cut_tris_thr2;
 	bool has_score_joint;
 	double score_joint;
@@ -1544,6 +1570,126 @@ static QualityGateStuckStats bakeStuckStats(const EvalBake& bake)
 	for (size_t g = 0; g < bake.groups.size(); ++g)
 		errors[g] = bake.groups[g].simplified.error;
 	return qualityGateStuckStats(errors.empty() ? NULL : errors.data(), errors.size());
+}
+
+static double percentileSorted(std::vector<double>& vals, double p)
+{
+	if (vals.empty())
+		return 0.0;
+	std::sort(vals.begin(), vals.end());
+	if (vals.size() == 1)
+		return vals[0];
+	double idx = p * double(vals.size() - 1);
+	size_t lo = size_t(idx);
+	size_t hi = lo + 1 < vals.size() ? lo + 1 : lo;
+	double frac = idx - double(lo);
+	return vals[lo] * (1.0 - frac) + vals[hi] * frac;
+}
+
+// Classify Q0/Q1/Q2 without mutating the official accepted (Q0) gate.
+// Spec §03: Q1 default ε-IoU absolute; other metrics keep original tolerances for Q1 parents.
+// Q2 allows larger IoU envelope; depth/normal violations stay diagnostic but can sit in Q2 archive.
+static void classifyQualityTracks(CandidateResult& cand, const Floors& floors, double q1_eps, double q2_eps)
+{
+	cand.quality = {};
+	cand.quality.hard_valid = cand.gates.dagOk && cand.gates.seamsUnmoved && cand.gates.stuck_rate;
+	cand.quality.q0 = cand.accepted;
+	cand.quality.max_d_iou = 0.0;
+	cand.quality.max_view_d_iou = 0.0;
+	cand.quality.p95_view_d_iou = 0.0;
+
+	if (!cand.quality.hard_valid)
+	{
+		cand.quality.track = "invalid";
+		cand.quality.note = "hard structural gate failed";
+		return;
+	}
+
+	bool depth_normal_ok = true;
+	bool appearance_present = true;
+	std::vector<double> view_regressions;
+	double max_d_iou = 0.0;
+	double max_view = 0.0;
+
+	for (const MeshResult& mr : cand.meshes)
+	{
+		for (int ti = 0; ti < kThresholdCount; ++ti)
+		{
+			int thr = kThresholds[ti];
+			FloorMetrics floor = lookupFloor(floors, mr.name, cand.method, thr);
+			if (!floor.present)
+			{
+				appearance_present = false;
+				continue;
+			}
+			const ThrMetrics& tm = mr.thr[ti];
+			double d_iou = floor.iou - tm.m.iou;
+			if (d_iou > max_d_iou)
+				max_d_iou = d_iou;
+			if (!qualityGateDepthMaeOk(tm.m.depth_mae, floor.depth_mae) ||
+			    !qualityGateNormalDegOk(tm.m.normal_deg, floor.normal_deg))
+				depth_normal_ok = false;
+
+			if (thr == 2 && tm.has_view_iou)
+			{
+				for (int v = 0; v < kViews; ++v)
+				{
+					double d = floor.iou - tm.view_iou[v];
+					if (d < 0.0)
+						d = 0.0;
+					view_regressions.push_back(d);
+					if (d > max_view)
+						max_view = d;
+				}
+			}
+		}
+	}
+
+	cand.quality.max_d_iou = max_d_iou;
+	cand.quality.max_view_d_iou = max_view;
+	if (!view_regressions.empty())
+		cand.quality.p95_view_d_iou = percentileSorted(view_regressions, 0.95);
+
+	if (!appearance_present)
+	{
+		cand.quality.track = "beyond";
+		cand.quality.note = "missing floors";
+		return;
+	}
+
+	// Tail caps: Q1 uses 2ε (p95) and 4ε (worst view); Q2 uses 0.06 / 0.12.
+	const bool q1_tail_ok = view_regressions.empty() ||
+	    (cand.quality.p95_view_d_iou <= 2.0 * q1_eps && cand.quality.max_view_d_iou <= 4.0 * q1_eps);
+	const bool q2_tail_ok = view_regressions.empty() ||
+	    (cand.quality.p95_view_d_iou <= 0.06 && cand.quality.max_view_d_iou <= 0.12);
+
+	cand.quality.q1 = (max_d_iou <= q1_eps + 1e-12) && depth_normal_ok && q1_tail_ok;
+	// Q2: IoU envelope + tails; depth/normal may fail (diagnostic still reported via gates).
+	cand.quality.q2 = (max_d_iou <= q2_eps + 1e-12) && q2_tail_ok;
+
+	if (cand.quality.q0)
+	{
+		cand.quality.track = "Q0";
+		cand.quality.q1 = true;
+		cand.quality.q2 = true;
+		cand.quality.note = "strict gate pass";
+	}
+	else if (cand.quality.q1)
+	{
+		cand.quality.track = "Q1";
+		cand.quality.q2 = true;
+		cand.quality.note = "discovery envelope";
+	}
+	else if (cand.quality.q2)
+	{
+		cand.quality.track = "Q2";
+		cand.quality.note = depth_normal_ok ? "broad IoU envelope" : "broad IoU envelope; depth/normal diagnostic fail";
+	}
+	else
+	{
+		cand.quality.track = "beyond";
+		cand.quality.note = "outside Q2 envelope or tail caps";
+	}
 }
 
 static void rejectCandidate(CandidateResult& cand, const std::string& reason)
@@ -1956,7 +2102,8 @@ static void usage()
 	    "usage: clusterlod_hierarchy_search --obj path[,path...] [--obj path] --method stock|diffsimp|both\n"
 	    "       --phase A|B|AB --floors-json path --out-json path [--max-candidates N] [--seed N]\n"
 	    "       [--export-cut-dir path] [--timings-json path] [--alpha A] [--beta B] [--timings-required]\n"
-	    "       [--refine-chain] [--refine-steps N]\n"
+	    "       [--refine-chain] [--refine-steps N] [--refine-on q0|q1|q2]\n"
+	    "       [--q1-eps E] [--q2-eps E]\n"
 	    "\n"
 	    "Search method: nested cartesian grid truncated by --max-candidates.\n"
 	    "Candidate id 0 is always clodDefaultConfig(128). Optional --seed shuffles the remaining grid.\n"
@@ -1979,8 +2126,14 @@ static void usage()
 	    "  hausdorff: at thr=2 compute one depth-matched (mid DAG depth) Hausdorff. If floors JSON\n"
 	    "    has hausdorff on that thr (or method.depth_matched.hausdorff), reject when value exceeds\n"
 	    "    floor + max(1e-4, 1%% of floor). If floors omit hausdorff, skip this gate (still report).\n"
-	    "Reject candidate if any gate fails on any requested mesh/thr.\n"
+	    "Reject candidate if any gate fails on any requested mesh/thr. Official accepted == Q0 only.\n"
 	    "Proxy score: mean cut_tris at thr=2 (always). Rank accepted by ascending proxy as best_proxy.\n"
+	    "\n"
+	    "Quality tracks (CLOD Autoresearch §03; do not replace Q0):\n"
+	    "  Q0 = accepted (strict floors). Q1 = hard-valid + mean IoU regression <= --q1-eps (default 0.005)\n"
+	    "    with original depth/normal tolerances and provisional view-tail caps (p95<=2ε, worst<=4ε).\n"
+	    "  Q2 = hard-valid + mean IoU regression <= --q2-eps (default 0.030); tails 0.06/0.12.\n"
+	    "  beyond/invalid = outside envelopes or hard-fail. Probe ε with --q1-eps 0.0025|0.005|0.010.\n"
 	    "\n"
 	    "--timings-json path: ingest curast_timings_batch/v1 or a directory of curast_frame_timing/v1\n"
 	    "  (also accepts nested timing objects from cut-export JSON). Match cut_id via curastMakeCutId\n"
@@ -1990,9 +2143,9 @@ static void usage()
 	    "  full thr=2 timing coverage and lowest joint score; candidates without full coverage are skipped\n"
 	    "  for joint best (proxy score is still reported). --timings-required fails if timings are missing.\n"
 	    "\n"
-	    "--refine-chain: Approach 1.5 (clodChainOptimize) on the best accepted candidate (joint if available\n"
-	    "  else proxy). Only DiffSimp winners apply (histories required); stock winners skip with a JSON\n"
-	    "  reason. --refine-steps N (default 10, match clusterlod_eval). Smoke: --refine-steps 2.\n");
+	    "--refine-chain: Approach 1.5 (clodChainOptimize) on a DiffSimp candidate. Default --refine-on q0\n"
+	    "  picks best accepted (joint if available else proxy). --refine-on q1|q2 picks best discovery\n"
+	    "  envelope candidate by proxy cut_tris (may fail Q0). --refine-steps N (default 10).\n");
 }
 
 int main(int argc, char** argv)
@@ -2012,6 +2165,9 @@ int main(int argc, char** argv)
 	bool timings_required = false;
 	bool refine_chain = false;
 	int refine_steps = 10;
+	const char* refine_on = "q0"; // q0|q1|q2
+	double q1_eps = 0.005;
+	double q2_eps = 0.030;
 
 	for (int i = 1; i < argc; ++i)
 	{
@@ -2046,6 +2202,12 @@ int main(int argc, char** argv)
 			refine_chain = true;
 		else if (strcmp(argv[i], "--refine-steps") == 0 && i + 1 < argc)
 			refine_steps = atoi(argv[++i]);
+		else if (strcmp(argv[i], "--refine-on") == 0 && i + 1 < argc)
+			refine_on = argv[++i];
+		else if (strcmp(argv[i], "--q1-eps") == 0 && i + 1 < argc)
+			q1_eps = strtod(argv[++i], NULL);
+		else if (strcmp(argv[i], "--q2-eps") == 0 && i + 1 < argc)
+			q2_eps = strtod(argv[++i], NULL);
 		else if (strcmp(argv[i], "--help") == 0)
 		{
 			usage();
@@ -2180,7 +2342,7 @@ int main(int argc, char** argv)
 			for (const MeshData& mesh : meshes)
 			{
 				EvalBake bake = runBakeConfig(mesh.positions, mesh.indices, cfg, use_diffsimp);
-				MeshResult mr;
+				MeshResult mr = {};
 				mr.name = mesh.name;
 
 				std::vector<QualityGateGroupView> gate_groups;
@@ -2236,11 +2398,14 @@ int main(int argc, char** argv)
 				{
 					int thr = kThresholds[ti];
 					float t = pixelThreshold(thr);
-					Metrics m = evalBakeAgainstRef(mesh.positions, mesh.indices, bake, t);
+					double view_iou[12] = {};
+					Metrics m = evalBakeAgainstRef(mesh.positions, mesh.indices, bake, t, thr == 2 ? view_iou : NULL);
 					mr.thr[ti].m = m;
-
+					mr.thr[ti].has_view_iou = (thr == 2);
 					if (thr == 2)
 					{
+						for (int v = 0; v < kViews; ++v)
+							mr.thr[ti].view_iou[v] = view_iou[v];
 						cut_sum += double(m.cut_tris);
 						cut_n++;
 						mr.thr[ti].has_hausdorff = true;
@@ -2248,6 +2413,13 @@ int main(int argc, char** argv)
 					}
 
 					FloorMetrics floor = lookupFloor(floors, mesh.name, method, thr);
+					if (floor.present)
+					{
+						mr.thr[ti].has_deltas = true;
+						mr.thr[ti].d_iou = floor.iou - m.iou;
+						mr.thr[ti].d_depth = m.depth_mae - floor.depth_mae;
+						mr.thr[ti].d_normal = m.normal_deg - floor.normal_deg;
+					}
 					if (!floor.present)
 					{
 						cand.gates.appearance = false;
@@ -2347,9 +2519,10 @@ int main(int argc, char** argv)
 
 			cand.score_mean_cut_tris_thr2 = cut_n ? cut_sum / double(cut_n) : 0.0;
 			applyTimingsToCandidate(cand, meshes, timings, alpha, beta, timings_present);
-			fprintf(stderr, "  candidate %d method=%s accepted=%s score_thr2=%.1f coverage=%s%s%s\n",
-			    cand.id, cand.method.c_str(), cand.accepted ? "true" : "false", cand.score_mean_cut_tris_thr2,
-			    cand.timing_coverage.c_str(),
+			classifyQualityTracks(cand, floors, q1_eps, q2_eps);
+			fprintf(stderr, "  candidate %d method=%s accepted=%s track=%s d_iou=%.5f score_thr2=%.1f coverage=%s%s%s\n",
+			    cand.id, cand.method.c_str(), cand.accepted ? "true" : "false", cand.quality.track.c_str(),
+			    cand.quality.max_d_iou, cand.score_mean_cut_tris_thr2, cand.timing_coverage.c_str(),
 			    cand.reject_reason.empty() ? "" : " reason=", cand.reject_reason.c_str());
 			candidates.push_back(std::move(cand));
 		}
@@ -2362,23 +2535,46 @@ int main(int argc, char** argv)
 	double best_proxy_score = 0;
 	int best_joint_id = -1;
 	double best_joint_score = 0;
+	int best_q1_id = -1;
+	double best_q1_score = 0;
+	int best_q2_id = -1;
+	double best_q2_score = 0;
 	for (const CandidateResult& c : candidates)
 	{
-		if (!c.accepted)
-			continue;
-		if (best_proxy_id < 0 || c.score_mean_cut_tris_thr2 < best_proxy_score ||
-		    (c.score_mean_cut_tris_thr2 == best_proxy_score && c.id < best_proxy_id))
+		if (c.accepted)
 		{
-			best_proxy_id = c.id;
-			best_proxy_score = c.score_mean_cut_tris_thr2;
-		}
-		if (c.timing_coverage == "full" && c.has_score_joint)
-		{
-			if (best_joint_id < 0 || c.score_joint < best_joint_score ||
-			    (c.score_joint == best_joint_score && c.id < best_joint_id))
+			if (best_proxy_id < 0 || c.score_mean_cut_tris_thr2 < best_proxy_score ||
+			    (c.score_mean_cut_tris_thr2 == best_proxy_score && c.id < best_proxy_id))
 			{
-				best_joint_id = c.id;
-				best_joint_score = c.score_joint;
+				best_proxy_id = c.id;
+				best_proxy_score = c.score_mean_cut_tris_thr2;
+			}
+			if (c.timing_coverage == "full" && c.has_score_joint)
+			{
+				if (best_joint_id < 0 || c.score_joint < best_joint_score ||
+				    (c.score_joint == best_joint_score && c.id < best_joint_id))
+				{
+					best_joint_id = c.id;
+					best_joint_score = c.score_joint;
+				}
+			}
+		}
+		if (c.quality.hard_valid && c.quality.q1)
+		{
+			if (best_q1_id < 0 || c.score_mean_cut_tris_thr2 < best_q1_score ||
+			    (c.score_mean_cut_tris_thr2 == best_q1_score && c.id < best_q1_id))
+			{
+				best_q1_id = c.id;
+				best_q1_score = c.score_mean_cut_tris_thr2;
+			}
+		}
+		if (c.quality.hard_valid && c.quality.q2)
+		{
+			if (best_q2_id < 0 || c.score_mean_cut_tris_thr2 < best_q2_score ||
+			    (c.score_mean_cut_tris_thr2 == best_q2_score && c.id < best_q2_id))
+			{
+				best_q2_id = c.id;
+				best_q2_score = c.score_mean_cut_tris_thr2;
 			}
 		}
 	}
@@ -2394,18 +2590,31 @@ int main(int argc, char** argv)
 	refine.gates_ok = false;
 	if (refine_chain)
 	{
+		int refine_target_id = best_id;
+		if (strcmp(refine_on, "q1") == 0)
+			refine_target_id = best_q1_id;
+		else if (strcmp(refine_on, "q2") == 0)
+			refine_target_id = best_q2_id;
+		else if (strcmp(refine_on, "q0") != 0)
+		{
+			fprintf(stderr, "invalid --refine-on %s (want q0|q1|q2)\n", refine_on);
+			return 1;
+		}
+
 		const CandidateResult* winner = NULL;
 		for (const CandidateResult& c : candidates)
-			if (c.id == best_id)
+			if (c.id == refine_target_id)
 				winner = &c;
-		if (!winner || best_id < 0)
-			refine.skip_reason = "no accepted candidate";
+		if (!winner || refine_target_id < 0)
+			refine.skip_reason = std::string("no ") + refine_on + " candidate to refine";
 		else if (winner->method != "diffsimp")
 			refine.skip_reason = "winner method is not diffsimp; refine-chain needs DiffSimp histories";
 		else if (refine_steps <= 0)
 			refine.skip_reason = "refine-steps <= 0";
 		else
 		{
+			fprintf(stderr, "refine-chain: refine-on=%s target id=%d track=%s\n",
+			    refine_on, refine_target_id, winner->quality.track.c_str());
 			double L_sum_before = 0, L_sum_after = 0;
 			int L_n = 0;
 			double metric_sum_before[3][4] = {};
@@ -2513,7 +2722,8 @@ int main(int argc, char** argv)
 
 	std::string git = tryGitSha();
 	fprintf(out, "{\n");
-	fprintf(out, "  \"schema\": \"clusterlod_hierarchy_search/v1\",\n");
+	fprintf(out, "  \"schema\": \"clusterlod_hierarchy_search/v2\",\n");
+	fprintf(out, "  \"evaluator_version\": \"clod_autoresearch_qtracks_v1\",\n");
 	if (git.empty())
 		fprintf(out, "  \"git\": null,\n");
 	else
@@ -2522,6 +2732,16 @@ int main(int argc, char** argv)
 	fprintf(out, "  \"floors_path\": \"%s\",\n", jsonEscape(floors_path).c_str());
 	fprintf(out, "  \"search_method\": \"nested_cartesian_grid\",\n");
 	fprintf(out, "  \"max_candidates\": %d,\n", max_candidates);
+	fprintf(out, "  \"quality_policy\": {\n");
+	fprintf(out, "    \"q0\": \"strict floors unchanged; accepted flag\",\n");
+	fprintf(out, "    \"q1_eps\": %.6g,\n", q1_eps);
+	fprintf(out, "    \"q2_eps\": %.6g,\n", q2_eps);
+	fprintf(out, "    \"q1_tail_p95_mult\": 2.0,\n");
+	fprintf(out, "    \"q1_tail_worst_mult\": 4.0,\n");
+	fprintf(out, "    \"q2_tail_p95\": 0.06,\n");
+	fprintf(out, "    \"q2_tail_worst\": 0.12,\n");
+	fprintf(out, "    \"note\": \"Q1/Q2 never replace official Q0 gate\"\n");
+	fprintf(out, "  },\n");
 	fprintf(out, "  \"candidates\": [\n");
 
 	for (size_t ci = 0; ci < candidates.size(); ++ci)
@@ -2557,6 +2777,18 @@ int main(int argc, char** argv)
 		fprintf(out, "        \"appearance\": %s,\n", c.gates.appearance ? "true" : "false");
 		fprintf(out, "        \"hausdorff\": %s\n", c.gates.hausdorff ? "true" : "false");
 		fprintf(out, "      },\n");
+		fprintf(out, "      \"quality_track\": \"%s\",\n", c.quality.track.c_str());
+		fprintf(out, "      \"quality\": {\n");
+		fprintf(out, "        \"track\": \"%s\",\n", c.quality.track.c_str());
+		fprintf(out, "        \"hard_valid\": %s,\n", c.quality.hard_valid ? "true" : "false");
+		fprintf(out, "        \"q0\": %s,\n", c.quality.q0 ? "true" : "false");
+		fprintf(out, "        \"q1\": %s,\n", c.quality.q1 ? "true" : "false");
+		fprintf(out, "        \"q2\": %s,\n", c.quality.q2 ? "true" : "false");
+		fprintf(out, "        \"max_d_iou\": %.8f,\n", c.quality.max_d_iou);
+		fprintf(out, "        \"max_view_d_iou\": %.8f,\n", c.quality.max_view_d_iou);
+		fprintf(out, "        \"p95_view_d_iou\": %.8f,\n", c.quality.p95_view_d_iou);
+		fprintf(out, "        \"note\": \"%s\"\n", jsonEscape(c.quality.note).c_str());
+		fprintf(out, "      },\n");
 		fprintf(out, "      \"score_mean_cut_tris_thr2\": %.4f,\n", c.score_mean_cut_tris_thr2);
 		if (c.has_score_joint)
 			fprintf(out, "      \"score_joint\": %.6g,\n", c.score_joint);
@@ -2589,14 +2821,25 @@ int main(int argc, char** argv)
 			for (int ti = 0; ti < kThresholdCount; ++ti)
 			{
 				const Metrics& m = mr.thr[ti].m;
+				fprintf(out, "            \"%d\": {\"iou\": %.6f, \"depth_mae\": %.8f, \"normal_deg\": %.6f, \"cut_tris\": %zu",
+				    kThresholds[ti], m.iou, m.depth_mae, m.normal_deg, m.cut_tris);
 				if (mr.thr[ti].has_hausdorff)
-					fprintf(out, "            \"%d\": {\"iou\": %.6f, \"depth_mae\": %.8f, \"normal_deg\": %.6f, \"cut_tris\": %zu, \"hausdorff\": %.6f}%s\n",
-					    kThresholds[ti], m.iou, m.depth_mae, m.normal_deg, m.cut_tris, mr.thr[ti].hausdorff,
-					    (ti + 1 < kThresholdCount) ? "," : "");
+					fprintf(out, ", \"hausdorff\": %.6f", mr.thr[ti].hausdorff);
 				else
-					fprintf(out, "            \"%d\": {\"iou\": %.6f, \"depth_mae\": %.8f, \"normal_deg\": %.6f, \"cut_tris\": %zu, \"hausdorff\": null}%s\n",
-					    kThresholds[ti], m.iou, m.depth_mae, m.normal_deg, m.cut_tris,
-					    (ti + 1 < kThresholdCount) ? "," : "");
+					fprintf(out, ", \"hausdorff\": null");
+				if (mr.thr[ti].has_deltas)
+					fprintf(out, ", \"d_iou\": %.8f, \"d_depth\": %.8f, \"d_normal\": %.8f",
+					    mr.thr[ti].d_iou, mr.thr[ti].d_depth, mr.thr[ti].d_normal);
+				else
+					fprintf(out, ", \"d_iou\": null, \"d_depth\": null, \"d_normal\": null");
+				if (mr.thr[ti].has_view_iou)
+				{
+					fprintf(out, ", \"view_iou\": [");
+					for (int v = 0; v < kViews; ++v)
+						fprintf(out, "%s%.6f", v ? ", " : "", mr.thr[ti].view_iou[v]);
+					fprintf(out, "]");
+				}
+				fprintf(out, "}%s\n", (ti + 1 < kThresholdCount) ? "," : "");
 			}
 			fprintf(out, "          }\n");
 			fprintf(out, "        }%s\n", (mi + 1 < c.meshes.size()) ? "," : "");
@@ -2638,6 +2881,17 @@ int main(int argc, char** argv)
 		fprintf(out, "  \"best_joint\": null,\n");
 	else
 		fprintf(out, "  \"best_joint\": { \"id\": %d, \"score_joint\": %.6g },\n", best_joint_id, best_joint_score);
+
+	if (best_q1_id < 0)
+		fprintf(out, "  \"best_q1\": null,\n");
+	else
+		fprintf(out, "  \"best_q1\": { \"id\": %d, \"score_mean_cut_tris_thr2\": %.4f, \"note\": \"discovery; not a strict winner\" },\n",
+		    best_q1_id, best_q1_score);
+	if (best_q2_id < 0)
+		fprintf(out, "  \"best_q2\": null,\n");
+	else
+		fprintf(out, "  \"best_q2\": { \"id\": %d, \"score_mean_cut_tris_thr2\": %.4f, \"note\": \"broad research; not a strict winner\" },\n",
+		    best_q2_id, best_q2_score);
 
 	fprintf(out, "  \"refine_chain\": {\n");
 	fprintf(out, "    \"enabled\": %s,\n", refine.enabled ? "true" : "false");
@@ -2712,7 +2966,7 @@ int main(int argc, char** argv)
 	fprintf(out, "}\n");
 	fclose(out);
 
-	fprintf(stderr, "wrote %s (%zu candidates, best id=%d proxy=%d joint=%d)\n",
-	    out_json, candidates.size(), best_id, best_proxy_id, best_joint_id);
+	fprintf(stderr, "wrote %s (%zu candidates, best id=%d proxy=%d joint=%d q1=%d q2=%d)\n",
+	    out_json, candidates.size(), best_id, best_proxy_id, best_joint_id, best_q1_id, best_q2_id);
 	return 0;
 }
