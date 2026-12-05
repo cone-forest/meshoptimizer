@@ -2452,9 +2452,9 @@ int main(int argc, char** argv)
 							refine.gates_fail_reason = buf;
 						}
 					}
-					else if (after[ti].iou < floor.iou - kIouSlack ||
-					         after[ti].depth_mae > floor.depth_mae + kDepthSlack ||
-					         after[ti].normal_deg > floor.normal_deg + kNormalSlack)
+					else if (!qualityGateIouPass(after[ti].iou, floor.iou) ||
+					         !qualityGateDepthPass(after[ti].depth_mae, floor.depth_mae) ||
+					         !qualityGateNormalPass(after[ti].normal_deg, floor.normal_deg))
 					{
 						refine.gates_ok = false;
 						if (refine.gates_fail_reason.empty())
