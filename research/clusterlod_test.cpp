@@ -3,6 +3,7 @@
 #include "clusterlod.h"
 #include "clusterlod_diffsimp.h"
 #include "clusterlod_chain.h"
+#include "clusterlod_quality_gates.h"
 #include "diffsimp/src/forward.h"
 #include "diffsimp/src/history_internal.h"
 
@@ -11,6 +12,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <vector>
+#include <string>
 #include <string.h>
 #include <map>
 
@@ -157,7 +159,7 @@ static size_t liftInterior(void* simplify_context, unsigned int* destination, co
 
 struct IdentityCtx
 {
-	int calls;
+	int calls = 0;
 };
 
 static size_t identitySimplify(void* simplify_context, unsigned int* destination, const unsigned int* indices, size_t index_count, float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, const unsigned char* vertex_lock, size_t target_index_count, float* result_error)
@@ -320,7 +322,7 @@ static void checkLockedSeams(const Bake& bake, const std::vector<float>& origina
 
 struct ShiftCtx
 {
-	int calls;
+	int calls = 0;
 	std::vector<std::vector<float>> before;
 	std::vector<std::vector<float>> after;
 };
@@ -510,7 +512,7 @@ int main()
 	// Stuck groups restore the pre-hook buffer. A later group must not see the
 	// abandoned placement, and every emitted group publishes that pre-hook snapshot.
 	{
-		ShiftCtx sctx;
+		ShiftCtx sctx = {};
 		clodConfig stuck_cfg = clodDefaultConfig(16);
 		// One cluster per group so a later group in the same pass can observe a leak.
 		stuck_cfg.partition_size = 1;
@@ -542,7 +544,7 @@ int main()
 	// Successful refine publishes the parent at pre-hook positions. The next
 	// level's buffer for a moved survivor is this hook's post-collapse result.
 	{
-		ShiftCtx sctx;
+		ShiftCtx sctx = {};
 		clodConfig shift_cfg = clodDefaultConfig(16);
 		shift_cfg.simplify_fallback_sloppy = false;
 		shift_cfg.simplify_fallback_permissive = false;
@@ -1140,7 +1142,7 @@ int main()
 	// Custom simplify hook error must still be clamped by simplify_error_edge_limit
 	// AFTER Hausdorff measurement (clodSimplifyErrorMeshes).
 	{
-		ShiftCtx sctx;
+		ShiftCtx sctx = {};
 		clodConfig limit_cfg = clodDefaultConfig(16);
 		limit_cfg.simplify_fallback_sloppy = false;
 		limit_cfg.simplify_fallback_permissive = false;
@@ -1173,6 +1175,55 @@ int main()
 		}
 		assert(checked_groups > 0);
 		printf("custom hook applyEdgeLimit ok, groups=%d\n", checked_groups);
+	}
+
+	{
+		assert(kQualityGateIouSlack == 1e-4);
+		assert(kQualityGateDepthSlack == 1e-5);
+		assert(kQualityGateNormalSlack == 1e-3);
+		assert(kQualityGateStuckRateSlack == 0.05);
+		assert(kQualityGateStuckCountSlack == 2);
+		assert(qualityGateIouOk(0.99985, 0.9999));
+		assert(!qualityGateIouOk(0.9997, 0.9999));
+		assert(qualityGateDepthMaeOk(0.000229, 0.00022));
+		assert(qualityGateNormalDegOk(0.0569, 0.0560));
+		assert(qualityGateHausdorffOk(0.0100, 0.0100));
+		assert(!qualityGateHausdorffOk(0.0200, 0.0100));
+
+		float root_only[] = {0.1f, 0.2f, FLT_MAX};
+		QualityGateStuckStats self = qualityGateStuckStats(root_only, 3);
+		assert(self.stuck_groups == 0);
+		assert(self.nonroot_groups == 2);
+		assert(self.root_terminal == 1);
+		assert(!qualityGateStuckRejects(self, self, NULL));
+
+		float many_stuck[] = {FLT_MAX, FLT_MAX, FLT_MAX, FLT_MAX, 0.1f, FLT_MAX};
+		QualityGateStuckStats bad = qualityGateStuckStats(many_stuck, 6);
+		assert(bad.stuck_groups == 4);
+		std::string stuck_reason;
+		assert(qualityGateStuckRejects(bad, self, &stuck_reason));
+		assert(stuck_reason.find("stuck_rate:") == 0);
+
+		QualityGateClusterView child = {};
+		child.refined = -1;
+		QualityGateGroupView dag[2] = {};
+		dag[0].error = 0.1f;
+		dag[0].clusters = &child;
+		dag[0].cluster_count = 1;
+		QualityGateClusterView parent_cl = {};
+		parent_cl.refined = 0;
+		dag[1].error = FLT_MAX;
+		dag[1].clusters = &parent_cl;
+		dag[1].cluster_count = 1;
+		std::string dag_reason;
+		assert(qualityGateDagOk(dag, 2, &dag_reason));
+		dag[1].error = 0.05f;
+		assert(!qualityGateDagOk(dag, 2, &dag_reason));
+		assert(dag_reason.find("dagOk:") == 0);
+
+		checkDag(free_bake);
+		checkLockedSeams(free_bake, wavy);
+		printf("quality gates contract ok\n");
 	}
 
 	return 0;
