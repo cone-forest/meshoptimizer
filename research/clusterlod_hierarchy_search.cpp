@@ -1403,6 +1403,9 @@ struct RefineChainJson
 	bool has_metrics;
 	size_t cut_tris_thr2_before;
 	size_t cut_tris_thr2_after;
+	bool has_gates_ok;
+	bool gates_ok;
+	std::string gates_fail_reason;
 };
 
 static const int kRefineLossRes = 16;
@@ -1937,8 +1940,13 @@ static void applyTimingsToCandidate(
 	{
 		cand.has_total_ms = true;
 		cand.mean_total_ms = full_sum / double(full_n);
-		cand.has_score_joint = true;
-		cand.score_joint = alpha * cand.mean_total_ms + beta * cand.score_mean_cut_tris_thr2;
+		// Joint ranking only when thr=2 timings cover every searched mesh.
+		// Partial coverage still reports mean_total_ms but must not invent score_joint.
+		if (cand.timing_coverage == "full")
+		{
+			cand.has_score_joint = true;
+			cand.score_joint = alpha * cand.mean_total_ms + beta * cand.score_mean_cut_tris_thr2;
+		}
 	}
 }
 
@@ -2286,8 +2294,11 @@ int main(int argc, char** argv)
 
 					if (export_cut_dir)
 					{
+						using clock = std::chrono::steady_clock;
+						auto t0 = clock::now();
 						CutGeom cut = assembleCutWithSnapshots(bake, mesh.positions, eye0.x, eye0.y, eye0.z, proj, znear, t);
 						PackedCut packed = packCut(cut);
+						double assemble_ms = std::chrono::duration<double, std::milli>(clock::now() - t0).count();
 						CurastCutDump dump = {};
 						dump.mesh = mesh.name.c_str();
 						dump.method = method.c_str();
@@ -2296,6 +2307,9 @@ int main(int argc, char** argv)
 						dump.camera.eye[0] = eye0.x;
 						dump.camera.eye[1] = eye0.y;
 						dump.camera.eye[2] = eye0.z;
+						dump.camera.lookat[0] = center.x;
+						dump.camera.lookat[1] = center.y;
+						dump.camera.lookat[2] = center.z;
 						dump.camera.fovy_deg = kFovyDeg;
 						dump.camera.znear = znear;
 						dump.camera.proj_px = proj;
@@ -2305,6 +2319,8 @@ int main(int argc, char** argv)
 						dump.vertex_count = packed.positions.size() / 3;
 						dump.indices = packed.indices.empty() ? NULL : packed.indices.data();
 						dump.index_count = packed.indices.size();
+						dump.has_cut_assemble_ms = true;
+						dump.cut_assemble_ms = float(assemble_ms);
 						// Empty cuts still write metadata with zero-length buffers.
 						static const float kDummyPos[3] = {0, 0, 0};
 						static const unsigned int kDummyIdx[3] = {0, 0, 0};
@@ -2374,6 +2390,8 @@ int main(int argc, char** argv)
 	refine.enabled = refine_chain;
 	refine.steps = refine_steps;
 	refine.applied = false;
+	refine.has_gates_ok = false;
+	refine.gates_ok = false;
 	if (refine_chain)
 	{
 		const CandidateResult* winner = NULL;
@@ -2394,6 +2412,8 @@ int main(int argc, char** argv)
 			double metric_sum_after[3][4] = {};
 			int metric_n = 0;
 			bool any = false;
+			refine.has_gates_ok = true;
+			refine.gates_ok = true;
 			for (size_t mi = 0; mi < meshes.size(); ++mi)
 			{
 				if (mi >= winner->meshes.size())
@@ -2418,6 +2438,35 @@ int main(int argc, char** argv)
 					metric_sum_after[ti][1] += after[ti].depth_mae;
 					metric_sum_after[ti][2] += after[ti].normal_deg;
 					metric_sum_after[ti][3] += double(after[ti].cut_tris);
+
+					int thr = kThresholds[ti];
+					FloorMetrics floor = lookupFloor(floors, meshes[mi].name, winner->method, thr);
+					if (!floor.present)
+					{
+						refine.gates_ok = false;
+						if (refine.gates_fail_reason.empty())
+						{
+							char buf[256];
+							snprintf(buf, sizeof(buf), "missing floor for %s/%s/thr=%d after refine",
+							    meshes[mi].name.c_str(), winner->method.c_str(), thr);
+							refine.gates_fail_reason = buf;
+						}
+					}
+					else if (after[ti].iou < floor.iou - kIouSlack ||
+					         after[ti].depth_mae > floor.depth_mae + kDepthSlack ||
+					         after[ti].normal_deg > floor.normal_deg + kNormalSlack)
+					{
+						refine.gates_ok = false;
+						if (refine.gates_fail_reason.empty())
+						{
+							char buf[320];
+							snprintf(buf, sizeof(buf),
+							    "%s/%s/thr=%d post-refine gate fail iou=%.6f depth=%.8f normal=%.6f",
+							    meshes[mi].name.c_str(), winner->method.c_str(), thr,
+							    after[ti].iou, after[ti].depth_mae, after[ti].normal_deg);
+							refine.gates_fail_reason = buf;
+						}
+					}
 				}
 				metric_n++;
 			}
@@ -2623,15 +2672,23 @@ int main(int argc, char** argv)
 		writeMetrics("metrics_before", refine.metrics_before);
 		writeMetrics("metrics_after", refine.metrics_after);
 		fprintf(out, "    \"cut_tris_thr2_before\": %zu,\n", refine.cut_tris_thr2_before);
-		fprintf(out, "    \"cut_tris_thr2_after\": %zu\n", refine.cut_tris_thr2_after);
+		fprintf(out, "    \"cut_tris_thr2_after\": %zu,\n", refine.cut_tris_thr2_after);
 	}
 	else
 	{
 		fprintf(out, "    \"metrics_before\": null,\n");
 		fprintf(out, "    \"metrics_after\": null,\n");
 		fprintf(out, "    \"cut_tris_thr2_before\": null,\n");
-		fprintf(out, "    \"cut_tris_thr2_after\": null\n");
+		fprintf(out, "    \"cut_tris_thr2_after\": null,\n");
 	}
+	if (refine.has_gates_ok)
+		fprintf(out, "    \"gates_ok\": %s,\n", refine.gates_ok ? "true" : "false");
+	else
+		fprintf(out, "    \"gates_ok\": null,\n");
+	if (refine.gates_fail_reason.empty())
+		fprintf(out, "    \"gates_fail_reason\": null\n");
+	else
+		fprintf(out, "    \"gates_fail_reason\": \"%s\"\n", jsonEscape(refine.gates_fail_reason).c_str());
 	fprintf(out, "  },\n");
 
 	const char* hook_status = "stub";

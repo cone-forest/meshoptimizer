@@ -29,6 +29,7 @@ static const char kCurastTimingsBatchSchema[] = "curast_timings_batch/v1";
 struct CurastCamera
 {
 	float eye[3];
+	float lookat[3]; // original-mesh AABB center used by soft-raster / cut assembly
 	float fovy_deg;
 	float znear;
 	float proj_px; // cot(fovy/2); same camera_proj as clod boundsError
@@ -46,6 +47,10 @@ struct CurastCutDump
 	size_t vertex_count;
 	const unsigned int* indices; // triangle list, index_count = 3 * triangle_count
 	size_t index_count;
+	// CPU graph-cut assemble time (assembleCutWithSnapshots + pack). When set,
+	// oracle must use this for cut_assemble_ms instead of file I/O + H2D.
+	bool has_cut_assemble_ms;
+	float cut_assemble_ms;
 };
 
 struct CurastFrameTiming
@@ -151,6 +156,7 @@ inline bool exportCutForCurast(const char* export_dir, const CurastCutDump& dump
 	fprintf(js, "  \"znear\": %.8g,\n", dump.camera.znear);
 	fprintf(js, "  \"proj_px\": %.8g,\n", dump.camera.proj_px);
 	fprintf(js, "  \"eye\": [%.8g, %.8g, %.8g],\n", dump.camera.eye[0], dump.camera.eye[1], dump.camera.eye[2]);
+	fprintf(js, "  \"lookat\": [%.8g, %.8g, %.8g],\n", dump.camera.lookat[0], dump.camera.lookat[1], dump.camera.lookat[2]);
 	fprintf(js, "  \"triangle_count\": %d,\n", triangle_count);
 	fprintf(js, "  \"vertex_count\": %d,\n", int(dump.vertex_count));
 	fprintf(js, "  \"positions_file\": \"cuts/%s.pos.f32\",\n", cut_id.c_str());
@@ -158,7 +164,10 @@ inline bool exportCutForCurast(const char* export_dir, const CurastCutDump& dump
 	fprintf(js, "  \"timing\": {\n");
 	fprintf(js, "    \"schema\": \"%s\",\n", kCurastFrameTimingSchema);
 	fprintf(js, "    \"cut_id\": \"%s\",\n", cut_id.c_str());
-	fprintf(js, "    \"cut_assemble_ms\": null,\n");
+	if (dump.has_cut_assemble_ms)
+		fprintf(js, "    \"cut_assemble_ms\": %.8g,\n", dump.cut_assemble_ms);
+	else
+		fprintf(js, "    \"cut_assemble_ms\": null,\n");
 	fprintf(js, "    \"curast_visbuffer_pipeline_ms\": null,\n");
 	fprintf(js, "    \"full_frame_ms\": null,\n");
 	fprintf(js, "    \"num_visible_tris\": null\n");
