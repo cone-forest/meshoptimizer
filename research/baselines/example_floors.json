@@ -2,7 +2,7 @@
   "schema": "clusterlod_baseline_floors/v1",
   "git": "59ecb29825f7fe53afa69716607c2cf0a31fbc5f",
   "branch": "cursor/hierarchy-search-harness-adcd",
-  "epsilon_note": "floors are exact measured values at lock; search may add small epsilon later",
+  "epsilon_note": "floors are exact measured values at lock; search slacks: iou-1e-4, depth_mae+1e-5, normal_deg+1e-3. Optional per-thr (or method.depth_matched) hausdorff uses slack max(1e-4, 1% of floor); omit hausdorff to skip that gate.",
   "meshes": {
     "spot": {
       "stock": {

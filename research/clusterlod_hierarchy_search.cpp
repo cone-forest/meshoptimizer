@@ -13,8 +13,10 @@
 #include "clusterlod_diffsimp.h"
 #include "clusterlod_loss.h"
 #include "clusterlod_curast_hook.h"
+#include "clusterlod_quality_gates.h"
 #include "diffsimp/src/history_internal.h"
 
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,10 +39,6 @@ static const int kW = 256;
 static const int kH = 256;
 static const int kViews = 12;
 static const float kFovyDeg = 45.f;
-
-static const double kIouSlack = 1e-4;
-static const double kDepthSlack = 1e-5;
-static const double kNormalSlack = 1e-3;
 
 static const int kThresholds[] = {1, 2, 4};
 static const int kThresholdCount = 3;
@@ -745,6 +743,8 @@ struct FloorMetrics
 	double depth_mae;
 	double normal_deg;
 	size_t cut_tris;
+	bool has_hausdorff;
+	double hausdorff;
 };
 
 struct Floors
@@ -1005,8 +1005,26 @@ static bool loadFloors(const char* path, Floors& floors, std::string& err)
 		{
 			if (method_kv.second.type != JType::Object)
 				continue;
+			double method_hausdorff = 0;
+			bool method_has_hausdorff = false;
+			if (const JVal* dm = method_kv.second.get("depth_matched"))
+			{
+				if (dm->type == JType::Object)
+				{
+					if (const JVal* h = dm->get("hausdorff"))
+					{
+						if (h->type == JType::Number)
+						{
+							method_has_hausdorff = true;
+							method_hausdorff = h->n;
+						}
+					}
+				}
+			}
 			for (const auto& thr_kv : method_kv.second.obj)
 			{
+				if (thr_kv.first == "depth_matched")
+					continue;
 				int thr = atoi(thr_kv.first.c_str());
 				if (thr_kv.second.type != JType::Object)
 					continue;
@@ -1024,6 +1042,19 @@ static bool loadFloors(const char* path, Floors& floors, std::string& err)
 				if (const JVal* c = thr_kv.second.get("cut_tris"))
 					if (c->type == JType::Number)
 						m.cut_tris = size_t(llround(c->n));
+				if (const JVal* h = thr_kv.second.get("hausdorff"))
+				{
+					if (h->type == JType::Number)
+					{
+						m.has_hausdorff = true;
+						m.hausdorff = h->n;
+					}
+				}
+				else if (method_has_hausdorff && thr == 2)
+				{
+					m.has_hausdorff = true;
+					m.hausdorff = method_hausdorff;
+				}
 				floors.meshes[mesh_kv.first][method_kv.first][thr] = m;
 			}
 		}
@@ -1315,12 +1346,26 @@ static PackedCut packCut(const CutGeom& cut)
 struct ThrMetrics
 {
 	Metrics m;
+	bool has_hausdorff;
+	float hausdorff;
 };
 
 struct MeshResult
 {
 	std::string name;
 	ThrMetrics thr[3];
+	int stuck_groups;
+	int nonroot_groups;
+	double stuck_rate;
+};
+
+struct CandidateGates
+{
+	bool dagOk;
+	bool seamsUnmoved;
+	bool stuck_rate;
+	bool appearance;
+	bool hausdorff;
 };
 
 struct CandidateResult
@@ -1330,6 +1375,7 @@ struct CandidateResult
 	std::string method;
 	bool accepted;
 	std::string reject_reason;
+	CandidateGates gates;
 	double score_mean_cut_tris_thr2;
 	bool has_score_joint;
 	double score_joint;
@@ -1420,6 +1466,90 @@ static float groupHistoryHausdorff(
 	mesh.vertex_count = packed.size() / 3;
 	mesh.vertex_positions_stride = sizeof(float) * 3;
 	return clodSimplifyError(&mesh, src.data(), src.size(), dst.data(), dst.size());
+}
+
+static CutGeom assembleDepthCut(const EvalBake& bake, const std::vector<float>& original, int depth)
+{
+	CutGeom out;
+	for (size_t g = 0; g < bake.groups.size(); ++g)
+	{
+		const EvalGroup& group = bake.groups[g];
+		if (group.depth != depth)
+			continue;
+		const std::vector<float>& pos = (group.snapshot >= 0) ? bake.snapshots[size_t(group.snapshot)] : original;
+		std::vector<int> local(bake.vertex_count, -1);
+		for (size_t c = 0; c < group.clusters.size(); ++c)
+			appendCluster(pos.data(), bake.vertex_count, group.clusters[c].indices, local, out.positions, out.indices);
+	}
+	return out;
+}
+
+static float depthCutHausdorff(const EvalBake& bake, const std::vector<float>& original, const std::vector<unsigned int>& indices, int depth)
+{
+	CutGeom cut = assembleDepthCut(bake, original, depth);
+	if (cut.indices.empty())
+		return 0.f;
+
+	std::vector<float> packed = original;
+	std::vector<unsigned int> src = indices;
+	size_t offset = packed.size() / 3;
+	packed.insert(packed.end(), cut.positions.begin(), cut.positions.end());
+	std::vector<unsigned int> dst(cut.indices.size());
+	for (size_t i = 0; i < cut.indices.size(); ++i)
+		dst[i] = cut.indices[i] + unsigned(offset);
+
+	clodMesh mesh = {};
+	mesh.vertex_positions = packed.data();
+	mesh.vertex_count = packed.size() / 3;
+	mesh.vertex_positions_stride = sizeof(float) * 3;
+	return clodSimplifyError(&mesh, src.data(), src.size(), dst.data(), dst.size());
+}
+
+static int bakeMaxDepth(const EvalBake& bake)
+{
+	int max_depth = 0;
+	for (size_t g = 0; g < bake.groups.size(); ++g)
+		if (bake.groups[g].depth > max_depth)
+			max_depth = bake.groups[g].depth;
+	return max_depth;
+}
+
+static void fillBakeGateViews(const EvalBake& bake, std::vector<QualityGateGroupView>& groups, std::vector<std::vector<QualityGateClusterView>>& cluster_store)
+{
+	groups.resize(bake.groups.size());
+	cluster_store.resize(bake.groups.size());
+	for (size_t g = 0; g < bake.groups.size(); ++g)
+	{
+		cluster_store[g].resize(bake.groups[g].clusters.size());
+		for (size_t c = 0; c < bake.groups[g].clusters.size(); ++c)
+		{
+			cluster_store[g][c].refined = bake.groups[g].clusters[c].refined;
+			cluster_store[g][c].indices = bake.groups[g].clusters[c].indices.empty() ? NULL : bake.groups[g].clusters[c].indices.data();
+			cluster_store[g][c].index_count = bake.groups[g].clusters[c].indices.size();
+		}
+		groups[g].depth = bake.groups[g].depth;
+		groups[g].error = bake.groups[g].simplified.error;
+		groups[g].snapshot = bake.groups[g].snapshot;
+		groups[g].clusters = cluster_store[g].empty() ? NULL : cluster_store[g].data();
+		groups[g].cluster_count = cluster_store[g].size();
+	}
+}
+
+static QualityGateStuckStats bakeStuckStats(const EvalBake& bake)
+{
+	std::vector<float> errors(bake.groups.size());
+	for (size_t g = 0; g < bake.groups.size(); ++g)
+		errors[g] = bake.groups[g].simplified.error;
+	return qualityGateStuckStats(errors.empty() ? NULL : errors.data(), errors.size());
+}
+
+static void rejectCandidate(CandidateResult& cand, const std::string& reason)
+{
+	if (cand.accepted)
+	{
+		cand.accepted = false;
+		cand.reject_reason = reason;
+	}
 }
 
 static void updateChainDagErrors(
@@ -1830,8 +1960,17 @@ static void usage()
 	    "  simplify_error_merge_previous {1.0,1.25}, simplify_error_merge_additive {0.0,0.1}.\n"
 	    "AB = A x B (A outer). Default --method both, --phase AB.\n"
 	    "\n"
-	    "Gates vs --floors-json (clusterlod_baseline_floors/v1), slack so identity survives float noise:\n"
-	    "  iou >= floor.iou - 1e-4, depth_mae <= floor.depth_mae + 1e-5, normal_deg <= floor.normal_deg + 1e-3\n"
+	    "Quality gates (reject_reason prefixes dagOk:/seamsUnmoved:/stuck_rate:/iou:/depth_mae:/normal_deg:/hausdorff:):\n"
+	    "  dagOk: parent simplified.error >= children; finite errors; terminal and non-terminal groups exist.\n"
+	    "  seamsUnmoved: DiffSimp/hook only; locked/seam vertices stay fixed (same as clusterlod_bake).\n"
+	    "  stuck_rate: FLT_MAX groups excluding the final root terminal vs default clodDefaultConfig(128)\n"
+	    "    for the same mesh/method in this run. rate = stuck / max(1, nonroot_groups).\n"
+	    "    Reject if stuck_rate > default + 0.05 AND stuck_count > default + 2.\n"
+	    "  appearance @ thr 1/2/4 vs floors: iou >= floor - 1e-4, depth_mae <= floor + 1e-5,\n"
+	    "    normal_deg <= floor + 1e-3. Missing floor rejects with appearance:.\n"
+	    "  hausdorff: at thr=2 compute one depth-matched (mid DAG depth) Hausdorff. If floors JSON\n"
+	    "    has hausdorff on that thr (or method.depth_matched.hausdorff), reject when value exceeds\n"
+	    "    floor + max(1e-4, 1%% of floor). If floors omit hausdorff, skip this gate (still report).\n"
 	    "Reject candidate if any gate fails on any requested mesh/thr.\n"
 	    "Proxy score: mean cut_tris at thr=2 (always). Rank accepted by ascending proxy as best_proxy.\n"
 	    "\n"
@@ -2007,6 +2146,8 @@ int main(int argc, char** argv)
 	std::vector<CandidateResult> candidates;
 	std::vector<CurastExportResult> exports;
 	int next_id = 0;
+	std::map<std::string, QualityGateStuckStats> default_stuck;
+	const SearchKnobs default_knobs = defaultKnobs();
 
 	for (const SearchKnobs& knobs : configs)
 	{
@@ -2018,6 +2159,11 @@ int main(int argc, char** argv)
 			cand.knobs = knobs;
 			cand.method = method;
 			cand.accepted = true;
+			cand.gates.dagOk = true;
+			cand.gates.seamsUnmoved = true;
+			cand.gates.stuck_rate = true;
+			cand.gates.appearance = true;
+			cand.gates.hausdorff = true;
 
 			bool use_diffsimp = method == "diffsimp";
 			double cut_sum = 0;
@@ -2028,6 +2174,42 @@ int main(int argc, char** argv)
 				EvalBake bake = runBakeConfig(mesh.positions, mesh.indices, cfg, use_diffsimp);
 				MeshResult mr;
 				mr.name = mesh.name;
+
+				std::vector<QualityGateGroupView> gate_groups;
+				std::vector<std::vector<QualityGateClusterView>> gate_clusters;
+				fillBakeGateViews(bake, gate_groups, gate_clusters);
+				std::string gate_reason;
+				if (!qualityGateDagOk(gate_groups.empty() ? NULL : gate_groups.data(), gate_groups.size(), &gate_reason))
+				{
+					cand.gates.dagOk = false;
+					rejectCandidate(cand, gate_reason);
+				}
+				if (use_diffsimp)
+				{
+					if (!qualityGateSeamsUnmoved(gate_groups.empty() ? NULL : gate_groups.data(), gate_groups.size(),
+					        bake.vertex_count, bake.snapshots, mesh.positions.data(), &gate_reason))
+					{
+						cand.gates.seamsUnmoved = false;
+						rejectCandidate(cand, gate_reason);
+					}
+				}
+
+				QualityGateStuckStats stuck = bakeStuckStats(bake);
+				mr.stuck_groups = stuck.stuck_groups;
+				mr.nonroot_groups = stuck.nonroot_groups;
+				mr.stuck_rate = stuck.stuck_rate;
+				const std::string stuck_key = mesh.name + "/" + method;
+				if (knobsEqual(knobs, default_knobs))
+					default_stuck[stuck_key] = stuck;
+				else
+				{
+					auto it = default_stuck.find(stuck_key);
+					if (it != default_stuck.end() && qualityGateStuckRejects(stuck, it->second, &gate_reason))
+					{
+						cand.gates.stuck_rate = false;
+						rejectCandidate(cand, gate_reason);
+					}
+				}
 
 				Vec3 center;
 				float radius;
@@ -2040,6 +2222,8 @@ int main(int argc, char** argv)
 				float camDist = 2.5f * radius;
 				Vec3 eye0 = add(center, scale(dirs[0], camDist));
 
+				int mid_depth = bakeMaxDepth(bake) / 2;
+
 				for (int ti = 0; ti < kThresholdCount; ++ti)
 				{
 					int thr = kThresholds[ti];
@@ -2051,50 +2235,52 @@ int main(int argc, char** argv)
 					{
 						cut_sum += double(m.cut_tris);
 						cut_n++;
+						mr.thr[ti].has_hausdorff = true;
+						mr.thr[ti].hausdorff = depthCutHausdorff(bake, mesh.positions, mesh.indices, mid_depth);
 					}
 
 					FloorMetrics floor = lookupFloor(floors, mesh.name, method, thr);
 					if (!floor.present)
 					{
-						if (cand.accepted)
-						{
-							cand.accepted = false;
-							char buf[256];
-							snprintf(buf, sizeof(buf), "missing floor for %s/%s/thr=%d", mesh.name.c_str(), method.c_str(), thr);
-							cand.reject_reason = buf;
-						}
+						cand.gates.appearance = false;
+						char buf[256];
+						snprintf(buf, sizeof(buf), "appearance: missing floor for %s/%s/thr=%d", mesh.name.c_str(), method.c_str(), thr);
+						rejectCandidate(cand, buf);
 					}
-					else if (m.iou < floor.iou - kIouSlack)
+					else if (!qualityGateIouOk(m.iou, floor.iou))
 					{
-						if (cand.accepted)
-						{
-							cand.accepted = false;
-							char buf[256];
-							snprintf(buf, sizeof(buf), "%s/%s/thr=%d iou %.6f < floor %.6f - 1e-4",
-							    mesh.name.c_str(), method.c_str(), thr, m.iou, floor.iou);
-							cand.reject_reason = buf;
-						}
+						cand.gates.appearance = false;
+						char buf[256];
+						snprintf(buf, sizeof(buf), "iou: %s/%s/thr=%d iou %.6f < floor %.6f - 1e-4",
+						    mesh.name.c_str(), method.c_str(), thr, m.iou, floor.iou);
+						rejectCandidate(cand, buf);
 					}
-					else if (m.depth_mae > floor.depth_mae + kDepthSlack)
+					else if (!qualityGateDepthMaeOk(m.depth_mae, floor.depth_mae))
 					{
-						if (cand.accepted)
-						{
-							cand.accepted = false;
-							char buf[256];
-							snprintf(buf, sizeof(buf), "%s/%s/thr=%d depth_mae %.8f > floor %.8f + 1e-5",
-							    mesh.name.c_str(), method.c_str(), thr, m.depth_mae, floor.depth_mae);
-							cand.reject_reason = buf;
-						}
+						cand.gates.appearance = false;
+						char buf[256];
+						snprintf(buf, sizeof(buf), "depth_mae: %s/%s/thr=%d depth_mae %.8f > floor %.8f + 1e-5",
+						    mesh.name.c_str(), method.c_str(), thr, m.depth_mae, floor.depth_mae);
+						rejectCandidate(cand, buf);
 					}
-					else if (m.normal_deg > floor.normal_deg + kNormalSlack)
+					else if (!qualityGateNormalDegOk(m.normal_deg, floor.normal_deg))
 					{
-						if (cand.accepted)
+						cand.gates.appearance = false;
+						char buf[256];
+						snprintf(buf, sizeof(buf), "normal_deg: %s/%s/thr=%d normal_deg %.6f > floor %.6f + 1e-3",
+						    mesh.name.c_str(), method.c_str(), thr, m.normal_deg, floor.normal_deg);
+						rejectCandidate(cand, buf);
+					}
+
+					if (thr == 2 && floor.present && floor.has_hausdorff && mr.thr[ti].has_hausdorff)
+					{
+						if (!qualityGateHausdorffOk(double(mr.thr[ti].hausdorff), floor.hausdorff))
 						{
-							cand.accepted = false;
+							cand.gates.hausdorff = false;
 							char buf[256];
-							snprintf(buf, sizeof(buf), "%s/%s/thr=%d normal_deg %.6f > floor %.6f + 1e-3",
-							    mesh.name.c_str(), method.c_str(), thr, m.normal_deg, floor.normal_deg);
-							cand.reject_reason = buf;
+							snprintf(buf, sizeof(buf), "hausdorff: %s/%s/thr=2 %.6f > floor %.6f + slack",
+							    mesh.name.c_str(), method.c_str(), mr.thr[ti].hausdorff, floor.hausdorff);
+							rejectCandidate(cand, buf);
 						}
 					}
 
@@ -2315,6 +2501,13 @@ int main(int argc, char** argv)
 			fprintf(out, "      \"reject_reason\": null,\n");
 		else
 			fprintf(out, "      \"reject_reason\": \"%s\",\n", jsonEscape(c.reject_reason).c_str());
+		fprintf(out, "      \"gates\": {\n");
+		fprintf(out, "        \"dagOk\": %s,\n", c.gates.dagOk ? "true" : "false");
+		fprintf(out, "        \"seamsUnmoved\": %s,\n", c.gates.seamsUnmoved ? "true" : "false");
+		fprintf(out, "        \"stuck_rate\": %s,\n", c.gates.stuck_rate ? "true" : "false");
+		fprintf(out, "        \"appearance\": %s,\n", c.gates.appearance ? "true" : "false");
+		fprintf(out, "        \"hausdorff\": %s\n", c.gates.hausdorff ? "true" : "false");
+		fprintf(out, "      },\n");
 		fprintf(out, "      \"score_mean_cut_tris_thr2\": %.4f,\n", c.score_mean_cut_tris_thr2);
 		if (c.has_score_joint)
 			fprintf(out, "      \"score_joint\": %.6g,\n", c.score_joint);
@@ -2340,13 +2533,21 @@ int main(int argc, char** argv)
 		{
 			const MeshResult& mr = c.meshes[mi];
 			fprintf(out, "        \"%s\": {\n", jsonEscape(mr.name).c_str());
+			fprintf(out, "          \"stuck_groups\": %d,\n", mr.stuck_groups);
+			fprintf(out, "          \"nonroot_groups\": %d,\n", mr.nonroot_groups);
+			fprintf(out, "          \"stuck_rate\": %.6f,\n", mr.stuck_rate);
 			fprintf(out, "          \"thr\": {\n");
 			for (int ti = 0; ti < kThresholdCount; ++ti)
 			{
 				const Metrics& m = mr.thr[ti].m;
-				fprintf(out, "            \"%d\": {\"iou\": %.6f, \"depth_mae\": %.8f, \"normal_deg\": %.6f, \"cut_tris\": %zu}%s\n",
-				    kThresholds[ti], m.iou, m.depth_mae, m.normal_deg, m.cut_tris,
-				    (ti + 1 < kThresholdCount) ? "," : "");
+				if (mr.thr[ti].has_hausdorff)
+					fprintf(out, "            \"%d\": {\"iou\": %.6f, \"depth_mae\": %.8f, \"normal_deg\": %.6f, \"cut_tris\": %zu, \"hausdorff\": %.6f}%s\n",
+					    kThresholds[ti], m.iou, m.depth_mae, m.normal_deg, m.cut_tris, mr.thr[ti].hausdorff,
+					    (ti + 1 < kThresholdCount) ? "," : "");
+				else
+					fprintf(out, "            \"%d\": {\"iou\": %.6f, \"depth_mae\": %.8f, \"normal_deg\": %.6f, \"cut_tris\": %zu, \"hausdorff\": null}%s\n",
+					    kThresholds[ti], m.iou, m.depth_mae, m.normal_deg, m.cut_tris,
+					    (ti + 1 < kThresholdCount) ? "," : "");
 			}
 			fprintf(out, "          }\n");
 			fprintf(out, "        }%s\n", (mi + 1 < c.meshes.size()) ? "," : "");
