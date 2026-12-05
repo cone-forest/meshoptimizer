@@ -322,7 +322,7 @@ static void checkLockedSeams(const Bake& bake, const std::vector<float>& origina
 
 struct ShiftCtx
 {
-	int calls;
+	int calls = 0;
 	std::vector<std::vector<float>> before;
 	std::vector<std::vector<float>> after;
 };
@@ -512,7 +512,7 @@ int main()
 	// Stuck groups restore the pre-hook buffer. A later group must not see the
 	// abandoned placement, and every emitted group publishes that pre-hook snapshot.
 	{
-		ShiftCtx sctx;
+		ShiftCtx sctx = {};
 		clodConfig stuck_cfg = clodDefaultConfig(16);
 		// One cluster per group so a later group in the same pass can observe a leak.
 		stuck_cfg.partition_size = 1;
@@ -544,7 +544,7 @@ int main()
 	// Successful refine publishes the parent at pre-hook positions. The next
 	// level's buffer for a moved survivor is this hook's post-collapse result.
 	{
-		ShiftCtx sctx;
+		ShiftCtx sctx = {};
 		clodConfig shift_cfg = clodDefaultConfig(16);
 		shift_cfg.simplify_fallback_sloppy = false;
 		shift_cfg.simplify_fallback_permissive = false;
@@ -1142,7 +1142,7 @@ int main()
 	// Custom simplify hook error must still be clamped by simplify_error_edge_limit
 	// AFTER Hausdorff measurement (clodSimplifyErrorMeshes).
 	{
-		ShiftCtx sctx;
+		ShiftCtx sctx = {};
 		clodConfig limit_cfg = clodDefaultConfig(16);
 		limit_cfg.simplify_fallback_sloppy = false;
 		limit_cfg.simplify_fallback_permissive = false;
