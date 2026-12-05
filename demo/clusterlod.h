@@ -12,6 +12,21 @@
 
 #include <stddef.h>
 
+// Optional group simplifier. NULL keeps stock behaviour
+// (meshopt_simplifyWithAttributes plus the existing permissive/sloppy fallbacks).
+// When non-NULL, this replaces the primary simplify path only.
+// simplify_fallback_permissive and simplify_fallback_sloppy are not used:
+// if the callback returns more than simplify_threshold of the input triangles,
+// the group is marked terminal, as when regular simplification is stuck.
+//
+// destination has capacity index_count.
+// vertex_positions is a writable working buffer (vertex_count entries, stride in bytes)
+// that the callback may update for unlocked interiors. Locked vertices (bit 0 of
+// vertex_lock) must keep their incoming positions.
+// result_error is an absolute mesh-space simplification error.
+// Returns the simplified index count (multiple of 3).
+typedef size_t (*clodSimplify)(void* simplify_context, unsigned int* destination, const unsigned int* indices, size_t index_count, float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, const unsigned char* vertex_lock, size_t target_index_count, float* result_error);
+
 struct clodConfig
 {
 	// configuration of each cluster; maps to meshopt_buildMeshlets* parameters
@@ -71,6 +86,9 @@ struct clodConfig
 	// should clodCluster::indices be optimized for locality; helps with rasterization performance and ray tracing performance in fast-build modes
 	bool optimize_clusters;
 	int optimize_clusters_level;
+
+	clodSimplify simplify;
+	void* simplify_context;
 };
 
 struct clodMesh
@@ -129,6 +147,13 @@ struct clodCluster
 
 	// cluster vertex count; indices[] has vertex_count unique entries
 	size_t vertex_count;
+
+	// Optional position buffer for this cluster. NULL means indices refer to the
+	// clodMesh vertex_positions passed to clodBuild (stock behaviour). When
+	// non-NULL, the pointer is only valid during the output callback; the caller
+	// must copy. This matches the existing dilate contract.
+	const float* vertex_positions;
+	size_t vertex_positions_stride;
 };
 
 struct clodGroup
@@ -173,6 +198,10 @@ clodConfig clodDefaultConfigRT(size_t max_triangles);
 
 // build cluster LOD hierarchy, calling output callbacks as new clusters and groups are generated
 void clodBuild(clodConfig config, clodMesh mesh, void* output_context, clodOutput output_callback);
+
+// Two-sided point-to-triangle Hausdorff in mesh units between src and dst
+// index buffers, both referring to mesh->vertex_positions.
+float clodSimplifyError(const clodMesh* mesh, const unsigned int* src, size_t src_count, const unsigned int* dst, size_t dst_count);
 
 // extract meshlet-local indices from cluster indices produced by clodBuild
 // fills triangles[] and vertices[] such that vertices[triangles[i]] == indices[i]
@@ -455,9 +484,56 @@ static void simplifyFallback(std::vector<unsigned int>& lod, const clodMesh& mes
 		lod[i] = subset[lod[i]].id;
 }
 
+static void applyEdgeLimit(float* error, const clodConfig& config, const clodMesh& mesh, const std::vector<unsigned int>& indices)
+{
+	if (config.simplify_error_edge_limit <= 0)
+		return;
+
+	float max_edge_sq = 0;
+
+	for (size_t i = 0; i < indices.size(); i += 3)
+	{
+		unsigned int a = indices[i + 0], b = indices[i + 1], c = indices[i + 2];
+		assert(a < mesh.vertex_count && b < mesh.vertex_count && c < mesh.vertex_count);
+
+		const float* va = &mesh.vertex_positions[a * (mesh.vertex_positions_stride / sizeof(float))];
+		const float* vb = &mesh.vertex_positions[b * (mesh.vertex_positions_stride / sizeof(float))];
+		const float* vc = &mesh.vertex_positions[c * (mesh.vertex_positions_stride / sizeof(float))];
+
+		// compute squared edge lengths
+		float eab = (va[0] - vb[0]) * (va[0] - vb[0]) + (va[1] - vb[1]) * (va[1] - vb[1]) + (va[2] - vb[2]) * (va[2] - vb[2]);
+		float eac = (va[0] - vc[0]) * (va[0] - vc[0]) + (va[1] - vc[1]) * (va[1] - vc[1]) + (va[2] - vc[2]) * (va[2] - vc[2]);
+		float ebc = (vb[0] - vc[0]) * (vb[0] - vc[0]) + (vb[1] - vc[1]) * (vb[1] - vc[1]) + (vb[2] - vc[2]) * (vb[2] - vc[2]);
+
+		float emax = std::max(std::max(eab, eac), ebc);
+		float emin = std::min(std::min(eab, eac), ebc);
+
+		// we prefer using min edge length to reduce the number of triangles <1px thick, but need some stopgap for thin and long triangles like wires
+		max_edge_sq = std::max(max_edge_sq, std::max(emin, emax / 4));
+	}
+
+	// adjust the error to limit it for dense clusters based on edge lengths
+	*error = std::min(*error, sqrtf(max_edge_sq) * config.simplify_error_edge_limit);
+}
+
 static void simplify(std::vector<unsigned int>& lod, const clodConfig& config, const clodMesh& mesh, const std::vector<unsigned int>& indices, const std::vector<unsigned char>& locks, size_t target_count, float* error)
 {
 	assert(target_count <= indices.size());
+
+	if (config.simplify)
+	{
+		lod.resize(indices.size());
+		float* positions = const_cast<float*>(mesh.vertex_positions);
+		lod.resize(config.simplify(config.simplify_context, &lod[0], &indices[0], indices.size(),
+		    positions, mesh.vertex_count, mesh.vertex_positions_stride,
+		    locks.empty() ? NULL : &locks[0], target_count, error));
+
+		if (lod.empty() && !indices.empty())
+			lod.assign(indices.begin(), indices.begin() + 3);
+
+		return;
+	}
+
 	lod.resize(indices.size());
 
 	unsigned int options = meshopt_SimplifySparse | meshopt_SimplifyErrorAbsolute;
@@ -493,38 +569,10 @@ static void simplify(std::vector<unsigned int>& lod, const clodConfig& config, c
 	if (lod.empty() && !indices.empty())
 		lod.assign(indices.begin(), indices.begin() + 3);
 
-	// optionally limit error by edge length, aiming to remove subpixel triangles even if the attribute error is high
-	if (config.simplify_error_edge_limit > 0)
-	{
-		float max_edge_sq = 0;
-
-		for (size_t i = 0; i < indices.size(); i += 3)
-		{
-			unsigned int a = indices[i + 0], b = indices[i + 1], c = indices[i + 2];
-			assert(a < mesh.vertex_count && b < mesh.vertex_count && c < mesh.vertex_count);
-
-			const float* va = &mesh.vertex_positions[a * (mesh.vertex_positions_stride / sizeof(float))];
-			const float* vb = &mesh.vertex_positions[b * (mesh.vertex_positions_stride / sizeof(float))];
-			const float* vc = &mesh.vertex_positions[c * (mesh.vertex_positions_stride / sizeof(float))];
-
-			// compute squared edge lengths
-			float eab = (va[0] - vb[0]) * (va[0] - vb[0]) + (va[1] - vb[1]) * (va[1] - vb[1]) + (va[2] - vb[2]) * (va[2] - vb[2]);
-			float eac = (va[0] - vc[0]) * (va[0] - vc[0]) + (va[1] - vc[1]) * (va[1] - vc[1]) + (va[2] - vc[2]) * (va[2] - vc[2]);
-			float ebc = (vb[0] - vc[0]) * (vb[0] - vc[0]) + (vb[1] - vc[1]) * (vb[1] - vc[1]) + (vb[2] - vc[2]) * (vb[2] - vc[2]);
-
-			float emax = std::max(std::max(eab, eac), ebc);
-			float emin = std::min(std::min(eab, eac), ebc);
-
-			// we prefer using min edge length to reduce the number of triangles <1px thick, but need some stopgap for thin and long triangles like wires
-			max_edge_sq = std::max(max_edge_sq, std::max(emin, emax / 4));
-		}
-
-		// adjust the error to limit it for dense clusters based on edge lengths
-		*error = std::min(*error, sqrtf(max_edge_sq) * config.simplify_error_edge_limit);
-	}
+	applyEdgeLimit(error, config, mesh, indices);
 }
 
-static int outputGroup(const clodConfig& config, const clodMesh& mesh, const Cluster* group, size_t group_size, const std::vector<unsigned int>& cluster_indices, const clodBounds& simplified, int depth, void* output_context, clodOutput output_callback)
+static int outputGroup(const clodConfig& config, const clodMesh& mesh, const Cluster* group, size_t group_size, const std::vector<unsigned int>& cluster_indices, const clodBounds& simplified, int depth, const float* out_positions, size_t out_stride, void* output_context, clodOutput output_callback)
 {
 	// use stack buffer for small groups; should pretty much never trigger heap allocations
 	clodCluster clusters_stack[32];
@@ -541,6 +589,8 @@ static int outputGroup(const clodConfig& config, const clodMesh& mesh, const Clu
 		result.indices = cluster_indices.data() + cluster.index_offset;
 		result.index_count = cluster.index_count;
 		result.vertex_count = cluster.vertices;
+		result.vertex_positions = out_positions;
+		result.vertex_positions_stride = out_positions ? out_stride : 0;
 	}
 
 	return output_callback ? output_callback(output_context, {depth, simplified}, group_clusters, group_size) : -1;
@@ -729,6 +779,121 @@ clodConfig clodDefaultConfig(size_t max_triangles)
 	return config;
 }
 
+static float vdot3(const float* a, const float* b)
+{
+	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+static float vlen3(const float* v)
+{
+	return sqrtf(vdot3(v, v));
+}
+
+static const float* meshVertex(const clodMesh* mesh, unsigned int index)
+{
+	size_t stride = mesh->vertex_positions_stride / sizeof(float);
+	return &mesh->vertex_positions[index * stride];
+}
+
+static float pointSegmentDistSq(const float* p, const float* a, const float* b)
+{
+	float ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+	float ap[3] = {p[0] - a[0], p[1] - a[1], p[2] - a[2]};
+	float ab2 = vdot3(ab, ab);
+	if (ab2 == 0.f)
+	{
+		float d[3] = {p[0] - a[0], p[1] - a[1], p[2] - a[2]};
+		return vdot3(d, d);
+	}
+	float t = vdot3(ap, ab) / ab2;
+	t = t < 0.f ? 0.f : (t > 1.f ? 1.f : t);
+	float q[3] = {a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t};
+	float d[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]};
+	return vdot3(d, d);
+}
+
+static float pointTriangleDist(const float* p, const float* a, const float* b, const float* c)
+{
+	float ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+	float ac[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+	float ap[3] = {p[0] - a[0], p[1] - a[1], p[2] - a[2]};
+
+	float d00 = vdot3(ab, ab);
+	float d01 = vdot3(ab, ac);
+	float d11 = vdot3(ac, ac);
+	float d20 = vdot3(ap, ab);
+	float d21 = vdot3(ap, ac);
+
+	float denom = d00 * d11 - d01 * d01;
+	float v = 0.f, w = 0.f;
+	if (denom != 0.f)
+	{
+		v = (d11 * d20 - d01 * d21) / denom;
+		w = (d00 * d21 - d01 * d20) / denom;
+	}
+
+	if (v >= 0.f && w >= 0.f && v + w <= 1.f)
+	{
+		float n[3] = {ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]};
+		float nlen = vlen3(n);
+		if (nlen == 0.f)
+			return 0.f;
+		float inv = 1.f / nlen;
+		n[0] *= inv;
+		n[1] *= inv;
+		n[2] *= inv;
+		return fabsf(vdot3(ap, n));
+	}
+
+	float minSq = pointSegmentDistSq(p, a, b);
+	minSq = std::min(minSq, pointSegmentDistSq(p, b, c));
+	minSq = std::min(minSq, pointSegmentDistSq(p, c, a));
+	return sqrtf(minSq);
+}
+
+static float pointSurfaceDist(const clodMesh* mesh, const float* p, const unsigned int* indices, size_t index_count)
+{
+	float best = FLT_MAX;
+	for (size_t i = 0; i < index_count; i += 3)
+	{
+		const float* a = meshVertex(mesh, indices[i + 0]);
+		const float* b = meshVertex(mesh, indices[i + 1]);
+		const float* c = meshVertex(mesh, indices[i + 2]);
+		best = std::min(best, pointTriangleDist(p, a, b, c));
+	}
+	return best;
+}
+
+static float clodSimplifyErrorMeshes(const clodMesh* src_mesh, const unsigned int* src, size_t src_count, const clodMesh* dst_mesh, const unsigned int* dst, size_t dst_count)
+{
+	float maxd = 0.f;
+
+	for (size_t i = 0; i < src_count; ++i)
+	{
+		unsigned int v = src[i];
+		if (v >= src_mesh->vertex_count)
+			continue;
+		float d = pointSurfaceDist(dst_mesh, meshVertex(src_mesh, v), dst, dst_count);
+		maxd = std::max(maxd, d);
+	}
+
+	for (size_t i = 0; i < dst_count; ++i)
+	{
+		unsigned int v = dst[i];
+		if (v >= dst_mesh->vertex_count)
+			continue;
+		float d = pointSurfaceDist(src_mesh, meshVertex(dst_mesh, v), src, src_count);
+		maxd = std::max(maxd, d);
+	}
+
+	return maxd;
+}
+
+float clodSimplifyError(const clodMesh* mesh, const unsigned int* src, size_t src_count, const unsigned int* dst, size_t dst_count)
+{
+	return clodSimplifyErrorMeshes(mesh, src, src_count, mesh, dst, dst_count);
+}
+
 clodConfig clodDefaultConfigRT(size_t max_triangles)
 {
 	clodConfig config = clodDefaultConfig(max_triangles);
@@ -753,38 +918,62 @@ void clodBuild(clodConfig config, clodMesh mesh, void* output_context, clodOutpu
 	assert(mesh.attribute_count * sizeof(float) <= mesh.vertex_attributes_stride);
 	assert(mesh.attribute_protect_mask < (1u << (mesh.vertex_attributes_stride / sizeof(float))));
 
-	std::vector<unsigned char> locks(mesh.vertex_count);
+	std::vector<float> work_positions;
+	clodMesh build_mesh = mesh;
+	const float* out_positions = NULL;
+	size_t out_stride = 0;
+
+	if (config.simplify)
+	{
+		size_t in_stride = mesh.vertex_positions_stride / sizeof(float);
+		size_t out_float_stride = 3;
+		work_positions.resize(mesh.vertex_count * out_float_stride);
+		for (size_t v = 0; v < mesh.vertex_count; ++v)
+		{
+			const float* in = &mesh.vertex_positions[v * in_stride];
+			float* out = &work_positions[v * out_float_stride];
+			out[0] = in[0];
+			out[1] = in[1];
+			out[2] = in[2];
+		}
+		build_mesh.vertex_positions = work_positions.data();
+		build_mesh.vertex_positions_stride = out_float_stride * sizeof(float);
+		out_positions = work_positions.data();
+		out_stride = build_mesh.vertex_positions_stride;
+	}
+
+	std::vector<unsigned char> locks(build_mesh.vertex_count);
 
 	// for cluster connectivity, we need a position-only remap that maps vertices with the same position to the same index
-	std::vector<unsigned int> remap(mesh.vertex_count);
-	meshopt_generatePositionRemap(&remap[0], mesh.vertex_positions, mesh.vertex_count, mesh.vertex_positions_stride);
+	std::vector<unsigned int> remap(build_mesh.vertex_count);
+	meshopt_generatePositionRemap(&remap[0], build_mesh.vertex_positions, build_mesh.vertex_count, build_mesh.vertex_positions_stride);
 
 	// set up protect bits on UV seams for permissive mode
 	if (mesh.attribute_protect_mask)
 	{
 		size_t max_attributes = mesh.vertex_attributes_stride / sizeof(float);
 
-		for (size_t i = 0; i < mesh.vertex_count; ++i)
+		for (size_t i = 0; i < build_mesh.vertex_count; ++i)
 		{
 			unsigned int r = remap[i]; // canonical vertex with the same position
 
 			for (size_t j = 0; j < max_attributes; ++j)
-				if (r != i && (mesh.attribute_protect_mask & (1u << j)) && mesh.vertex_attributes[i * max_attributes + j] != mesh.vertex_attributes[r * max_attributes + j])
+				if (r != i && (build_mesh.attribute_protect_mask & (1u << j)) && build_mesh.vertex_attributes[i * max_attributes + j] != build_mesh.vertex_attributes[r * max_attributes + j])
 					locks[i] |= meshopt_SimplifyVertex_Protect;
 		}
 	}
 
-	std::vector<float> dilate_offsets(config.simplify_dilate_borders ? mesh.vertex_count * 4 : 0);
+	std::vector<float> dilate_offsets(config.simplify_dilate_borders ? build_mesh.vertex_count * 4 : 0);
 	std::vector<unsigned long long> dilate_table;
 
 	// initial clusterization splits the original mesh
 	std::vector<unsigned int> cluster_indices;
 	std::vector<Cluster> clusters;
-	clusterize(clusters, cluster_indices, config, mesh, mesh.indices, mesh.index_count);
+	clusterize(clusters, cluster_indices, config, build_mesh, build_mesh.indices, build_mesh.index_count);
 
 	// compute initial precise bounds; subsequent bounds will be using group-merged bounds
 	for (Cluster& cluster : clusters)
-		cluster.bounds = boundsCompute(mesh, cluster_indices.data() + cluster.index_offset, cluster.index_count, 0.f);
+		cluster.bounds = boundsCompute(build_mesh, cluster_indices.data() + cluster.index_offset, cluster.index_count, 0.f);
 
 	std::vector<Cluster> pending;
 	std::vector<unsigned int> pending_indices;
@@ -799,13 +988,13 @@ void clodBuild(clodConfig config, clodMesh mesh, void* output_context, clodOutpu
 	// merge and simplify clusters until we can't merge anymore
 	while (clusters.size() > 1)
 	{
-		std::vector<unsigned int> group_offsets = partition(clusters, config, mesh, cluster_indices, remap);
+		std::vector<unsigned int> group_offsets = partition(clusters, config, build_mesh, cluster_indices, remap);
 
 		pending.clear();
 		pending_indices.clear();
 
 		// mark boundaries between groups with a lock bit to avoid gaps in simplified result
-		lockBoundary(locks, clusters.data(), group_offsets.data(), group_offsets.size() - 1, cluster_indices, remap, mesh.vertex_lock);
+		lockBoundary(locks, clusters.data(), group_offsets.data(), group_offsets.size() - 1, cluster_indices, remap, build_mesh.vertex_lock);
 
 		// every group needs to be simplified now
 		for (size_t i = 0; i + 1 < group_offsets.size(); ++i)
@@ -824,11 +1013,41 @@ void clodBuild(clodConfig config, clodMesh mesh, void* output_context, clodOutpu
 			clodBounds bounds = boundsMerge(&group[0].bounds, group_size, sizeof(Cluster));
 
 			float error = 0.f;
-			simplify(simplified, config, mesh, merged, locks, target_size, &error);
+			std::vector<float> positions_before;
+			if (config.simplify)
+				positions_before = work_positions;
+
+			simplify(simplified, config, build_mesh, merged, locks, target_size, &error);
+
+			if (config.simplify)
+			{
+				clodMesh before_mesh = build_mesh;
+				before_mesh.vertex_positions = positions_before.data();
+				error = std::max(error, clodSimplifyErrorMeshes(&before_mesh, merged.data(), merged.size(), &build_mesh, simplified.data(), simplified.size()));
+				applyEdgeLimit(&error, config, before_mesh, merged);
+			}
+			// Parent clusters still use the pre-simplify indices, so publish the
+			// positions from before this hook. Children are clusterized below
+			// from the post-hook buffer, which is what the simplified indices need.
+			const float* emit_positions = out_positions;
+			size_t emit_stride = out_stride;
+			if (config.simplify && !positions_before.empty())
+			{
+				emit_positions = positions_before.data();
+				emit_stride = out_stride;
+			}
+
 			if (simplified.size() > merged.size() * config.simplify_threshold)
 			{
 				bounds.error = FLT_MAX; // terminal group, won't simplify further
-				outputGroup(config, mesh, group, group_size, cluster_indices, bounds, depth, output_context, output_callback);
+				outputGroup(config, build_mesh, group, group_size, cluster_indices, bounds, depth, emit_positions, emit_stride, output_context, output_callback);
+				// Abandoned placement must not leak into later groups.
+				if (config.simplify && !positions_before.empty())
+				{
+					work_positions = positions_before;
+					build_mesh.vertex_positions = work_positions.data();
+					out_positions = work_positions.data();
+				}
 				continue; // simplification is stuck; abandon the merge
 			}
 
@@ -836,15 +1055,15 @@ void clodBuild(clodConfig config, clodMesh mesh, void* output_context, clodOutpu
 			bounds.error = std::max(bounds.error * config.simplify_error_merge_previous, error) + error * config.simplify_error_merge_additive;
 
 			// output the new group with all clusters; the resulting id will be recorded in new clusters as clodCluster::refined
-			int refined = outputGroup(config, mesh, group, group_size, cluster_indices, bounds, depth, output_context, output_callback);
+			int refined = outputGroup(config, build_mesh, group, group_size, cluster_indices, bounds, depth, emit_positions, emit_stride, output_context, output_callback);
 
 			// now that we've output the group with the original clusters, we need to dilate simplified clusters if requested
 			if (config.simplify_dilate_borders)
-				dilateBorders(mesh, merged, simplified, locks, remap, bounds, dilate_offsets, dilate_table);
+				dilateBorders(build_mesh, merged, simplified, locks, remap, bounds, dilate_offsets, dilate_table);
 
 			// enqueue new clusters for further processing
 			size_t cluster_offset = pending.size();
-			clusterize(pending, pending_indices, config, mesh, simplified.data(), simplified.size(), refined);
+			clusterize(pending, pending_indices, config, build_mesh, simplified.data(), simplified.size(), refined);
 
 			// update cluster group bounds to the group-merged bounds; this ensures that we compute the group bounds for whatever group this cluster will be part of conservatively
 			for (size_t j = cluster_offset; j < pending.size(); ++j)
@@ -864,7 +1083,7 @@ void clodBuild(clodConfig config, clodMesh mesh, void* output_context, clodOutpu
 		clodBounds bounds = cluster.bounds;
 		bounds.error = FLT_MAX; // terminal group, won't simplify further
 
-		outputGroup(config, mesh, clusters.data(), clusters.size(), cluster_indices, bounds, depth, output_context, output_callback);
+		outputGroup(config, build_mesh, clusters.data(), clusters.size(), cluster_indices, bounds, depth, out_positions, out_stride, output_context, output_callback);
 	}
 }
 

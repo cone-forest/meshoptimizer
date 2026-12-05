@@ -83,7 +83,7 @@ if(MESHOPT_WERROR)
     if(MSVC)
         add_compile_options(/WX)
     else()
-        add_compile_options(-Werror)
+        add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Werror>)
     endif()
 endif()
 
@@ -226,4 +226,111 @@ if(MESHOPT_INSTALL)
 	    ${CMAKE_CURRENT_BINARY_DIR}/meshoptimizerConfigVersion.cmake
 	    COMPONENT meshoptimizer
 	    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/meshoptimizer)
+endif()
+
+option(MESHOPT_BUILD_DIFFSIMP "Build the research DiffSimp library and tests" OFF)
+option(MESHOPT_DIFFSIMP_CUDA "Build DiffSimp CUDA kernels (requires a CUDA toolkit)" OFF)
+option(MESHOPT_DIFFSIMP_CUDA_EMULATE "Compile DiffSimp CUDA kernels as serial C++ (no GPU and no toolkit)" OFF)
+
+if(MESHOPT_BUILD_DIFFSIMP)
+    set(DIFFSIMP_CUDA_FORWARD "${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/src/cuda/forward.cu")
+    set(DIFFSIMP_CUDA_BACKWARD "${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/src/cuda/backward.cu")
+
+    if(MESHOPT_DIFFSIMP_CUDA AND MESHOPT_DIFFSIMP_CUDA_EMULATE)
+        message(FATAL_ERROR "MESHOPT_DIFFSIMP_CUDA and MESHOPT_DIFFSIMP_CUDA_EMULATE cannot both be ON")
+    endif()
+
+    if((MESHOPT_DIFFSIMP_CUDA OR MESHOPT_DIFFSIMP_CUDA_EMULATE) AND (NOT EXISTS "${DIFFSIMP_CUDA_FORWARD}" OR NOT EXISTS "${DIFFSIMP_CUDA_BACKWARD}"))
+        message(FATAL_ERROR "DiffSimp CUDA is enabled but both ${DIFFSIMP_CUDA_FORWARD} and ${DIFFSIMP_CUDA_BACKWARD} must exist")
+    endif()
+
+    if(MESHOPT_DIFFSIMP_CUDA)
+        enable_language(CUDA)
+        find_package(CUDAToolkit REQUIRED)
+    endif()
+
+    set(DIFFSIMP_SOURCES
+        research/diffsimp/src/quadric.cpp
+        research/diffsimp/src/placement.cpp
+        research/diffsimp/src/forward.cpp
+        research/diffsimp/src/history.cpp
+        research/diffsimp/src/backward_cpu.cpp
+    )
+
+    add_library(diffsimp STATIC ${DIFFSIMP_SOURCES})
+    set_target_properties(diffsimp PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(diffsimp PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/include>")
+
+    if(MESHOPT_DIFFSIMP_CUDA OR MESHOPT_DIFFSIMP_CUDA_EMULATE)
+        set(DIFFSIMP_CUDA_SOURCES "${DIFFSIMP_CUDA_FORWARD}" "${DIFFSIMP_CUDA_BACKWARD}")
+        if(MESHOPT_DIFFSIMP_CUDA_EMULATE)
+            set_source_files_properties(${DIFFSIMP_CUDA_SOURCES} PROPERTIES LANGUAGE CXX)
+        endif()
+        target_sources(diffsimp PRIVATE ${DIFFSIMP_CUDA_SOURCES})
+        target_compile_definitions(diffsimp PUBLIC DIFFSIMP_CUDA)
+        if(MESHOPT_DIFFSIMP_CUDA_EMULATE)
+            target_compile_definitions(diffsimp PRIVATE DIFFSIMP_CUDA_EMULATE)
+        else()
+            set_target_properties(diffsimp PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
+            target_link_libraries(diffsimp PUBLIC CUDA::cudart)
+        endif()
+    endif()
+
+    set(DIFFSIMP_TEST_SOURCES
+        research/diffsimp/tests/test_main.cpp
+        research/diffsimp/tests/test_quadric.cpp
+        research/diffsimp/tests/test_forward.cpp
+        research/diffsimp/tests/test_placement.cpp
+        research/diffsimp/tests/test_locks.cpp
+        research/diffsimp/tests/test_backward.cpp
+    )
+
+    add_executable(test_diffsimp ${DIFFSIMP_TEST_SOURCES})
+    set_target_properties(test_diffsimp PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(test_diffsimp PRIVATE
+        research/diffsimp/include
+        research/diffsimp/tests)
+    target_link_libraries(test_diffsimp PRIVATE diffsimp)
+
+    if(MESHOPT_DIFFSIMP_CUDA OR MESHOPT_DIFFSIMP_CUDA_EMULATE)
+        target_sources(test_diffsimp PRIVATE research/diffsimp/tests/test_cuda.cpp)
+    endif()
+
+    add_library(clusterlod_diffsimp STATIC
+        research/clusterlod_diffsimp.cpp
+        research/clusterlod_chain.cpp)
+    set_target_properties(clusterlod_diffsimp PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_diffsimp PUBLIC
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/research>"
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/demo>"
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>"
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/research/diffsimp/include>")
+    target_link_libraries(clusterlod_diffsimp PUBLIC diffsimp)
+
+    add_executable(clusterlod_diffsimp_test
+        research/clusterlod_test.cpp)
+    set_target_properties(clusterlod_diffsimp_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_diffsimp_test PRIVATE demo src research)
+    target_link_libraries(clusterlod_diffsimp_test PRIVATE clusterlod_diffsimp meshoptimizer)
+
+    add_executable(clusterlod_bake
+        research/clusterlod_bake.cpp)
+    set_target_properties(clusterlod_bake PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_bake PRIVATE demo src research)
+    target_link_libraries(clusterlod_bake PRIVATE clusterlod_diffsimp meshoptimizer)
+
+    add_executable(clusterlod_eval
+        research/clusterlod_eval.cpp
+        research/clusterlod_loss.cpp)
+    set_target_properties(clusterlod_eval PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_eval PRIVATE demo src research)
+    target_link_libraries(clusterlod_eval PRIVATE clusterlod_diffsimp meshoptimizer)
+
+    set_target_properties(meshoptimizer diffsimp clusterlod_diffsimp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+    add_library(diffsimp_py SHARED
+        research/diffsimp_py.cpp)
+    set_target_properties(diffsimp_py PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(diffsimp_py PRIVATE demo src research research/diffsimp/include)
+    target_link_libraries(diffsimp_py PRIVATE clusterlod_diffsimp meshoptimizer)
 endif()
