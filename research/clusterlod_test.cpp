@@ -159,7 +159,7 @@ static size_t liftInterior(void* simplify_context, unsigned int* destination, co
 
 struct IdentityCtx
 {
-	int calls;
+	int calls = 0;
 };
 
 static size_t identitySimplify(void* simplify_context, unsigned int* destination, const unsigned int* indices, size_t index_count, float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, const unsigned char* vertex_lock, size_t target_index_count, float* result_error)
