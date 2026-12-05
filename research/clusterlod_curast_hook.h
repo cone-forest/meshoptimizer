@@ -2,9 +2,11 @@
 //
 // full_frame_ms = cut_assemble_ms + curast_visbuffer_pipeline_ms
 //
-// v1 is export-only: write clusterlod_cut_export/v1 metadata (+ packed bin sidecars)
-// under --export-cut-dir. Timing fields are null until a Vast/CuRast runner fills
-// curast_frame_timing/v1. Does not link or require CuRast.
+// v1 export: write clusterlod_cut_export/v1 metadata (+ packed bin sidecars)
+// under --export-cut-dir. Timing fields start as JSON null until a Vast/CuRast
+// runner fills curast_frame_timing/v1 (or a curast_timings_batch/v1 wrapper).
+// clusterlod_hierarchy_search ingests those files via --timings-json.
+// Does not link or require CuRast.
 //
 // Camera in the dump matches clusterlod_eval's view 0 (first icosahedron direction,
 // fovy 45 deg, znear = 0.01 * mesh_radius). Resolution is the intended visbuffer
@@ -22,6 +24,7 @@
 
 static const char kCurastCutExportSchema[] = "clusterlod_cut_export/v1";
 static const char kCurastFrameTimingSchema[] = "curast_frame_timing/v1";
+static const char kCurastTimingsBatchSchema[] = "curast_timings_batch/v1";
 
 struct CurastCamera
 {

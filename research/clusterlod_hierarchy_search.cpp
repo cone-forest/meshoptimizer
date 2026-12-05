@@ -3,12 +3,17 @@
 //
 // Search method: nested cartesian grid truncated by --max-candidates.
 // Candidate id 0 is always clodDefaultConfig(128). Optional --seed shuffles the rest.
+// Optional --timings-json ranks accepted candidates by joint score (frame time + proxy).
+// Optional --refine-chain runs Approach 1.5 on a DiffSimp winner.
 
 #define CLUSTERLOD_IMPLEMENTATION
 #include "meshoptimizer.h"
 #include "clusterlod.h"
+#include "clusterlod_chain.h"
 #include "clusterlod_diffsimp.h"
+#include "clusterlod_loss.h"
 #include "clusterlod_curast_hook.h"
+#include "diffsimp/src/history_internal.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -16,6 +21,8 @@
 #include <string.h>
 
 #include <algorithm>
+#include <chrono>
+#include <filesystem>
 #include <map>
 #include <random>
 #include <string>
@@ -566,7 +573,7 @@ static Metrics evalBakeAgainstRef(const std::vector<float>& original, const std:
 	return out;
 }
 
-static EvalBake runBakeConfig(const std::vector<float>& positions, const std::vector<unsigned int>& indices, clodConfig config, bool use_diffsimp)
+static EvalBake runBakeConfig(const std::vector<float>& positions, const std::vector<unsigned int>& indices, clodConfig config, bool use_diffsimp, std::vector<diffsimp_History*>* histories = NULL)
 {
 	clodMesh mesh = {};
 	mesh.indices = indices.data();
@@ -579,6 +586,7 @@ static EvalBake runBakeConfig(const std::vector<float>& positions, const std::ve
 	if (use_diffsimp)
 	{
 		diff_ctx.snap_to_survivor = 0;
+		diff_ctx.group_histories = histories;
 		clodUseDiffsimp(&config, &diff_ctx);
 	}
 
@@ -1037,6 +1045,172 @@ static FloorMetrics lookupFloor(const Floors& floors, const std::string& mesh, c
 	return ti->second;
 }
 
+struct IngestedTiming
+{
+	bool has_cut;
+	bool has_curast;
+	bool has_full;
+	double cut_ms;
+	double curast_ms;
+	double full_ms;
+};
+
+static bool jNumber(const JVal* v, double& out)
+{
+	if (!v || v->type != JType::Number)
+		return false;
+	out = v->n;
+	return true;
+}
+
+static bool ingestFrameTiming(const JVal& obj, std::map<std::string, IngestedTiming>& out)
+{
+	if (obj.type != JType::Object)
+		return false;
+	const JVal* cut_id = obj.get("cut_id");
+	if (!cut_id || cut_id->type != JType::String || cut_id->s.empty())
+		return false;
+
+	IngestedTiming t = {};
+	double n = 0;
+	if (jNumber(obj.get("cut_assemble_ms"), n))
+	{
+		t.has_cut = true;
+		t.cut_ms = n;
+	}
+	if (jNumber(obj.get("curast_visbuffer_pipeline_ms"), n))
+	{
+		t.has_curast = true;
+		t.curast_ms = n;
+	}
+	if (jNumber(obj.get("full_frame_ms"), n))
+	{
+		t.has_full = true;
+		t.full_ms = n;
+	}
+	else if (t.has_cut && t.has_curast)
+	{
+		t.has_full = true;
+		t.full_ms = t.cut_ms + t.curast_ms;
+	}
+	if (!t.has_cut && !t.has_curast && !t.has_full)
+		return false;
+	out[cut_id->s] = t;
+	return true;
+}
+
+static void ingestTimingTree(const JVal& root, std::map<std::string, IngestedTiming>& out)
+{
+	if (root.type != JType::Object)
+		return;
+	if (const JVal* timings = root.get("timings"))
+	{
+		if (timings->type == JType::Array)
+			for (const JVal& item : timings->arr)
+				ingestTimingTree(item, out);
+	}
+	if (const JVal* timing = root.get("timing"))
+		ingestTimingTree(*timing, out);
+	ingestFrameTiming(root, out);
+}
+
+static bool readFileText(const char* path, std::string& text, std::string& err)
+{
+	FILE* f = fopen(path, "rb");
+	if (!f)
+	{
+		err = std::string("failed to open ") + path;
+		return false;
+	}
+	fseek(f, 0, SEEK_END);
+	long sz = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	if (sz < 0)
+	{
+		fclose(f);
+		err = std::string("failed to read ") + path;
+		return false;
+	}
+	text.assign(size_t(sz), '\0');
+	if (sz && fread(&text[0], 1, size_t(sz), f) != size_t(sz))
+	{
+		fclose(f);
+		err = std::string("failed to read ") + path;
+		return false;
+	}
+	fclose(f);
+	return true;
+}
+
+static bool ingestTimingFile(const char* path, std::map<std::string, IngestedTiming>& out, std::string& err)
+{
+	std::string text;
+	if (!readFileText(path, text, err))
+		return false;
+	JParser parser(text);
+	JVal root;
+	if (!parser.parse(root) || root.type != JType::Object)
+	{
+		err = parser.err.empty() ? std::string("timings json is not an object: ") + path : parser.err;
+		return false;
+	}
+	ingestTimingTree(root, out);
+	return true;
+}
+
+static void collectTimingJsonFiles(const std::string& path, std::vector<std::string>& files)
+{
+	namespace fs = std::filesystem;
+	std::error_code ec;
+	if (fs::is_regular_file(path, ec))
+	{
+		files.push_back(path);
+		return;
+	}
+	if (!fs::is_directory(path, ec))
+		return;
+	for (fs::directory_iterator it(path, ec); it != fs::directory_iterator() && !ec; it.increment(ec))
+	{
+		const fs::path& p = it->path();
+		if (it->is_directory(ec))
+		{
+			if (p.filename() == "cuts")
+				collectTimingJsonFiles(p.string(), files);
+			continue;
+		}
+		if (it->is_regular_file(ec) && p.extension() == ".json")
+			files.push_back(p.string());
+	}
+}
+
+static bool loadTimingsPath(const char* path, std::map<std::string, IngestedTiming>& out, std::string& err)
+{
+	namespace fs = std::filesystem;
+	std::error_code ec;
+	if (!fs::exists(path, ec))
+	{
+		err = std::string("timings path not found: ") + path;
+		return false;
+	}
+	std::vector<std::string> files;
+	collectTimingJsonFiles(path, files);
+	if (files.empty())
+	{
+		err = std::string("no json files under timings path: ") + path;
+		return false;
+	}
+	for (const std::string& file : files)
+	{
+		std::string file_err;
+		if (!ingestTimingFile(file.c_str(), out, file_err))
+		{
+			fprintf(stderr, "warning: skip timings file %s (%s)\n", file.c_str(), file_err.c_str());
+			continue;
+		}
+	}
+	return true;
+}
+
 struct MeshData
 {
 	std::string name;
@@ -1157,15 +1331,494 @@ struct CandidateResult
 	bool accepted;
 	std::string reject_reason;
 	double score_mean_cut_tris_thr2;
+	bool has_score_joint;
+	double score_joint;
+	std::string timing_coverage; // full|partial|none
+	bool has_cut_ms;
+	bool has_curast_ms;
+	bool has_total_ms;
+	double mean_cut_ms;
+	double mean_curast_ms;
+	double mean_total_ms;
 	std::vector<MeshResult> meshes;
 };
+
+struct RefineChainJson
+{
+	bool enabled;
+	int steps;
+	bool applied;
+	std::string skip_reason;
+	float L_before;
+	float L_after;
+	bool has_loss;
+	Metrics metrics_before[3];
+	Metrics metrics_after[3];
+	bool has_metrics;
+	size_t cut_tris_thr2_before;
+	size_t cut_tris_thr2_after;
+};
+
+static const int kRefineLossRes = 16;
+static const float kRefineLrFrac = 0.005f;
+
+static void appendCluster(const float* pos, size_t vertex_count, const std::vector<unsigned int>& indices, std::vector<int>& local, std::vector<float>& packed, std::vector<unsigned int>& out)
+{
+	for (size_t i = 0; i + 2 < indices.size(); i += 3)
+	{
+		unsigned int v[3] = {indices[i], indices[i + 1], indices[i + 2]};
+		if (v[0] >= vertex_count || v[1] >= vertex_count || v[2] >= vertex_count)
+			continue;
+		unsigned int outv[3];
+		for (int k = 0; k < 3; ++k)
+		{
+			if (local[v[k]] < 0)
+			{
+				local[v[k]] = int(packed.size() / 3);
+				packed.push_back(pos[v[k] * 3 + 0]);
+				packed.push_back(pos[v[k] * 3 + 1]);
+				packed.push_back(pos[v[k] * 3 + 2]);
+			}
+			outv[k] = unsigned(local[v[k]]);
+		}
+		out.push_back(outv[0]);
+		out.push_back(outv[1]);
+		out.push_back(outv[2]);
+	}
+}
+
+static void expandGroupSphere(EvalGroup& group, const float* p)
+{
+	float dx = p[0] - group.simplified.center[0];
+	float dy = p[1] - group.simplified.center[1];
+	float dz = p[2] - group.simplified.center[2];
+	float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+	if (dist > group.simplified.radius)
+		group.simplified.radius = dist;
+}
+
+static float groupHistoryHausdorff(
+    const std::vector<float>& pre_pos,
+    const std::vector<unsigned int>& pre_idx,
+    const std::vector<float>& post_pos,
+    const std::vector<unsigned int>& post_idx,
+    size_t vertex_count)
+{
+	if (pre_idx.empty() || post_idx.empty())
+		return 0.f;
+	std::vector<float> packed;
+	std::vector<unsigned int> src, dst;
+	std::vector<int> local(vertex_count, -1);
+	appendCluster(pre_pos.data(), vertex_count, pre_idx, local, packed, src);
+	local.assign(vertex_count, -1);
+	appendCluster(post_pos.data(), vertex_count, post_idx, local, packed, dst);
+	if (src.empty() || dst.empty())
+		return 0.f;
+
+	clodMesh mesh = {};
+	mesh.vertex_positions = packed.data();
+	mesh.vertex_count = packed.size() / 3;
+	mesh.vertex_positions_stride = sizeof(float) * 3;
+	return clodSimplifyError(&mesh, src.data(), src.size(), dst.data(), dst.size());
+}
+
+static void updateChainDagErrors(
+    EvalBake& bake,
+    const std::vector<clodGroupRecord>& records,
+    const std::vector<float>& final_positions,
+    float merge_prev,
+    float merge_add)
+{
+	const size_t G = bake.groups.size();
+	for (size_t g = 0; g < G; ++g)
+	{
+		EvalGroup& group = bake.groups[g];
+		if (group.snapshot >= 0)
+		{
+			const std::vector<float>& snap = bake.snapshots[size_t(group.snapshot)];
+			for (size_t ci = 0; ci < group.clusters.size(); ++ci)
+				for (size_t k = 0; k < group.clusters[ci].indices.size(); ++k)
+				{
+					unsigned int vi = group.clusters[ci].indices[k];
+					if (vi < bake.vertex_count)
+						expandGroupSphere(group, &snap[vi * 3]);
+				}
+		}
+
+		if (!(group.simplified.error < 1e20f))
+			continue;
+
+		float children = 0.f;
+		for (size_t ci = 0; ci < group.clusters.size(); ++ci)
+		{
+			int refined = group.clusters[ci].refined;
+			if (refined >= 0 && size_t(refined) < G)
+				children = std::max(children, bake.groups[size_t(refined)].simplified.error);
+		}
+
+		if (g < records.size() && records[g].history && group.snapshot >= 0)
+		{
+			const diffsimp_History* h = records[g].history;
+			const std::vector<float>& pre = bake.snapshots[size_t(group.snapshot)];
+			const std::vector<float>& post = (g + 1 < G && bake.groups[g + 1].snapshot >= 0)
+			                                     ? bake.snapshots[size_t(bake.groups[g + 1].snapshot)]
+			                                     : final_positions;
+			float err = groupHistoryHausdorff(pre, h->original_indices, post, h->final_indices, bake.vertex_count);
+			group.simplified.error = std::max(children * merge_prev, err) + err * merge_add;
+		}
+		else if (children * merge_prev > group.simplified.error)
+		{
+			group.simplified.error = children * merge_prev;
+		}
+	}
+}
+
+struct ChainCutEntry
+{
+	int group;
+	unsigned int vertex;
+};
+
+struct ChainCutTarget
+{
+	int depth;
+	std::vector<ChainCutEntry> verts;
+	std::vector<unsigned int> indices;
+};
+
+struct ChainLossContext
+{
+	const std::vector<ChainCutTarget>* targets;
+	const std::vector<float>* ref_positions;
+	const std::vector<unsigned int>* ref_indices;
+	const std::vector<ClodLossRay>* rays;
+	const std::vector<ClodRayHit>* ref_hits;
+	size_t vertex_count;
+};
+
+static float evalChainMultiCutLoss(
+    void* ctx,
+    const float* const* snapshots,
+    size_t group_count,
+    float* const* g_groups)
+{
+	ChainLossContext* lc = (ChainLossContext*)ctx;
+	if (!lc || !lc->targets || lc->targets->empty() || !snapshots)
+		return 0.f;
+
+	const float weight = 1.f / float(lc->targets->size());
+	double total_loss = 0.0;
+
+	for (size_t ti = 0; ti < lc->targets->size(); ++ti)
+	{
+		const ChainCutTarget& target = (*lc->targets)[ti];
+		if (target.indices.empty())
+			continue;
+
+		const size_t nv = target.verts.size();
+		std::vector<float> pos(nv * 3);
+		for (size_t i = 0; i < nv; ++i)
+		{
+			int g = target.verts[i].group;
+			unsigned int v = target.verts[i].vertex;
+			const float* src = (g >= 0 && size_t(g) < group_count && snapshots[g]) ? snapshots[g] : lc->ref_positions->data();
+			pos[3 * i + 0] = src[3 * v + 0];
+			pos[3 * i + 1] = src[3 * v + 1];
+			pos[3 * i + 2] = src[3 * v + 2];
+		}
+
+		std::vector<float> grad;
+		float* grad_ptr = NULL;
+		if (g_groups)
+		{
+			grad.assign(nv * 3, 0.f);
+			grad_ptr = grad.data();
+		}
+
+		float l = clodAppearanceLossRays(
+		    pos.data(), nv, target.indices.data(), target.indices.size(),
+		    lc->ref_positions->data(), lc->ref_indices->data(), lc->ref_indices->size(),
+		    lc->rays->data(), int(lc->rays->size()), grad_ptr, lc->ref_hits->data());
+		total_loss += double(weight) * double(l);
+
+		if (g_groups)
+		{
+			for (size_t i = 0; i < nv; ++i)
+			{
+				int g = target.verts[i].group;
+				unsigned int v = target.verts[i].vertex;
+				if (g < 0 || size_t(g) >= group_count || !g_groups[g] || v >= lc->vertex_count)
+					continue;
+				g_groups[g][3 * v + 0] += weight * grad[3 * i + 0];
+				g_groups[g][3 * v + 1] += weight * grad[3 * i + 1];
+				g_groups[g][3 * v + 2] += weight * grad[3 * i + 2];
+			}
+		}
+	}
+
+	return float(total_loss);
+}
+
+static void destroyHistories(std::vector<diffsimp_History*>& histories)
+{
+	for (size_t i = 0; i < histories.size(); ++i)
+		diffsimp_historyDestroy(histories[i]);
+	histories.clear();
+}
+
+// Approach 1.5 on a frozen DiffSimp DAG (eval refineChainMesh, winner knobs).
+static bool refineChainOnBake(
+    const MeshData& mesh,
+    const SearchKnobs& knobs,
+    int steps,
+    float& L_before,
+    float& L_after,
+    Metrics after_thr[3])
+{
+	if (steps < 0)
+		steps = 0;
+
+	clodConfig cfg = knobsToConfig(knobs);
+	std::vector<diffsimp_History*> histories;
+	EvalBake forward = runBakeConfig(mesh.positions, mesh.indices, cfg, true, &histories);
+	const size_t nv = mesh.positions.size() / 3;
+	const size_t G = forward.groups.size();
+
+	std::vector<int> depths(G);
+	std::vector<float> errors(G);
+	int max_depth = 0;
+	for (size_t g = 0; g < G; ++g)
+	{
+		depths[g] = forward.groups[g].depth;
+		errors[g] = forward.groups[g].simplified.error;
+		if (depths[g] > max_depth)
+			max_depth = depths[g];
+	}
+
+	std::vector<clodGroupRecord> records(G);
+	clodChainBindHistories(records.data(), depths.data(), errors.data(), G, histories.data(), histories.size(), nv);
+
+	std::vector<ChainCutTarget> targets;
+	int max_opt_depth = std::min(3, max_depth);
+	for (int d = 1; d <= max_opt_depth; ++d)
+	{
+		ChainCutTarget target = {};
+		target.depth = d;
+		for (size_t g = 0; g < G; ++g)
+		{
+			if (forward.groups[g].depth != d)
+				continue;
+			std::vector<int> local(nv, -1);
+			for (size_t c = 0; c < forward.groups[g].clusters.size(); ++c)
+			{
+				const std::vector<unsigned int>& idx = forward.groups[g].clusters[c].indices;
+				for (size_t i = 0; i + 2 < idx.size(); i += 3)
+				{
+					unsigned int tri[3];
+					bool ok = true;
+					for (int k = 0; k < 3; ++k)
+					{
+						unsigned int v = idx[i + k];
+						if (v >= nv)
+						{
+							ok = false;
+							break;
+						}
+						if (local[v] < 0)
+						{
+							local[v] = int(target.verts.size());
+							ChainCutEntry e = {int(g), v};
+							target.verts.push_back(e);
+						}
+						tri[k] = unsigned(local[v]);
+					}
+					if (!ok)
+						continue;
+					target.indices.push_back(tri[0]);
+					target.indices.push_back(tri[1]);
+					target.indices.push_back(tri[2]);
+				}
+			}
+		}
+		if (!target.indices.empty())
+			targets.push_back(std::move(target));
+	}
+
+	Vec3 center;
+	float radius;
+	meshBounds(mesh.positions, center, radius);
+
+	std::vector<Vec3> dirs;
+	buildIcosahedronDirs(dirs);
+	float cam_dist = 2.5f * radius;
+	std::vector<ClodLossRay> rays;
+	for (int v = 0; v < kViews; ++v)
+	{
+		Vec3 eye = add(center, scale(dirs[size_t(v)], cam_dist));
+		ClodLossCamera cam = {};
+		cam.eye[0] = eye.x;
+		cam.eye[1] = eye.y;
+		cam.eye[2] = eye.z;
+		cam.center[0] = center.x;
+		cam.center[1] = center.y;
+		cam.center[2] = center.z;
+		cam.up[0] = 0.f;
+		cam.up[1] = 1.f;
+		cam.up[2] = 0.f;
+		cam.fovy_deg = kFovyDeg;
+		cam.resolution = kRefineLossRes;
+		size_t base = rays.size();
+		rays.resize(base + size_t(kRefineLossRes * kRefineLossRes));
+		int n = clodLossWriteCameraRays(&cam, rays.data() + base, kRefineLossRes * kRefineLossRes);
+		rays.resize(base + size_t(n));
+	}
+
+	std::vector<ClodRayHit> ref_hits(rays.size());
+	if (!rays.empty())
+		clodAppearanceReference(mesh.positions.data(), mesh.indices.data(), mesh.indices.size(), rays.data(), int(rays.size()), ref_hits.data());
+
+	std::vector<unsigned int> pos_remap(nv);
+	meshopt_generatePositionRemap(pos_remap.data(), mesh.positions.data(), nv, sizeof(float) * 3);
+
+	diffsimp_Mesh orig_mesh = {};
+	orig_mesh.indices = mesh.indices.data();
+	orig_mesh.index_count = mesh.indices.size();
+	orig_mesh.vertex_positions = mesh.positions.data();
+	orig_mesh.vertex_count = nv;
+	orig_mesh.vertex_positions_stride = sizeof(float) * 3;
+
+	ChainLossContext lctx = {};
+	lctx.targets = &targets;
+	lctx.ref_positions = &mesh.positions;
+	lctx.ref_indices = &mesh.indices;
+	lctx.rays = &rays;
+	lctx.ref_hits = &ref_hits;
+	lctx.vertex_count = nv;
+
+	clodChainOptimizeConfig ocfg = clodChainOptimizeDefaultConfig(steps, kRefineLrFrac * radius);
+	ocfg.max_vertex_step = 0.02f * radius;
+	ocfg.anchor_weight = 0.f;
+	ocfg.max_backtracks = 6;
+	ocfg.replay_parents = 1;
+
+	std::vector<float> base_pos = mesh.positions;
+	std::vector<std::vector<float>> opt_snaps(G, std::vector<float>(nv * 3, 0.f));
+	std::vector<float*> opt_snap_ptrs(G);
+	for (size_t g = 0; g < G; ++g)
+		opt_snap_ptrs[g] = opt_snaps[g].data();
+
+	clodChainOptimizeStats stats = clodChainOptimize(
+	    base_pos.data(),
+	    G ? opt_snap_ptrs.data() : NULL,
+	    records.data(),
+	    G,
+	    &orig_mesh,
+	    NULL,
+	    pos_remap.data(),
+	    evalChainMultiCutLoss,
+	    &lctx,
+	    &ocfg);
+
+	L_before = stats.loss_initial;
+	L_after = stats.loss_final;
+
+	EvalBake refined = forward;
+	std::vector<float> final_pos(nv * 3, 0.f);
+	clodChainReplay(G ? opt_snap_ptrs.data() : NULL, final_pos.data(), base_pos.data(), records.data(), G, nv);
+	for (size_t g = 0; g < G; ++g)
+		if (refined.groups[g].snapshot >= 0)
+			refined.snapshots[size_t(refined.groups[g].snapshot)] = opt_snaps[g];
+
+	updateChainDagErrors(refined, records, final_pos, cfg.simplify_error_merge_previous, cfg.simplify_error_merge_additive);
+
+	for (int ti = 0; ti < kThresholdCount; ++ti)
+		after_thr[ti] = evalBakeAgainstRef(mesh.positions, mesh.indices, refined, pixelThreshold(kThresholds[ti]));
+
+	destroyHistories(histories);
+	return true;
+}
+
+static void applyTimingsToCandidate(
+    CandidateResult& cand,
+    const std::vector<MeshData>& meshes,
+    const std::map<std::string, IngestedTiming>& timings,
+    double alpha,
+    double beta,
+    bool timings_present)
+{
+	cand.timing_coverage = "none";
+	cand.has_score_joint = false;
+	cand.score_joint = 0;
+	cand.has_cut_ms = cand.has_curast_ms = cand.has_total_ms = false;
+	cand.mean_cut_ms = cand.mean_curast_ms = cand.mean_total_ms = 0;
+	if (!timings_present || meshes.empty())
+		return;
+
+	int expected = int(meshes.size());
+	int hits = 0;
+	double cut_sum = 0, curast_sum = 0, full_sum = 0;
+	int cut_n = 0, curast_n = 0, full_n = 0;
+
+	for (const MeshData& mesh : meshes)
+	{
+		CurastCutDump dump = {};
+		dump.mesh = mesh.name.c_str();
+		dump.method = cand.method.c_str();
+		dump.config_id = cand.id;
+		dump.thr_px = 2;
+		std::string cut_id = curastMakeCutId(dump);
+		auto it = timings.find(cut_id);
+		if (it == timings.end() || !it->second.has_full)
+			continue;
+		hits++;
+		const IngestedTiming& t = it->second;
+		if (t.has_cut)
+		{
+			cut_sum += t.cut_ms;
+			cut_n++;
+		}
+		if (t.has_curast)
+		{
+			curast_sum += t.curast_ms;
+			curast_n++;
+		}
+		full_sum += t.full_ms;
+		full_n++;
+	}
+
+	if (hits == 0)
+		cand.timing_coverage = "none";
+	else if (hits >= expected)
+		cand.timing_coverage = "full";
+	else
+		cand.timing_coverage = "partial";
+
+	if (cut_n)
+	{
+		cand.has_cut_ms = true;
+		cand.mean_cut_ms = cut_sum / double(cut_n);
+	}
+	if (curast_n)
+	{
+		cand.has_curast_ms = true;
+		cand.mean_curast_ms = curast_sum / double(curast_n);
+	}
+	if (full_n)
+	{
+		cand.has_total_ms = true;
+		cand.mean_total_ms = full_sum / double(full_n);
+		cand.has_score_joint = true;
+		cand.score_joint = alpha * cand.mean_total_ms + beta * cand.score_mean_cut_tris_thr2;
+	}
+}
 
 static void usage()
 {
 	fprintf(stderr,
 	    "usage: clusterlod_hierarchy_search --obj path[,path...] [--obj path] --method stock|diffsimp|both\n"
 	    "       --phase A|B|AB --floors-json path --out-json path [--max-candidates N] [--seed N]\n"
-	    "       [--export-cut-dir path]\n"
+	    "       [--export-cut-dir path] [--timings-json path] [--alpha A] [--beta B] [--timings-required]\n"
+	    "       [--refine-chain] [--refine-steps N]\n"
 	    "\n"
 	    "Search method: nested cartesian grid truncated by --max-candidates.\n"
 	    "Candidate id 0 is always clodDefaultConfig(128). Optional --seed shuffles the remaining grid.\n"
@@ -1179,7 +1832,20 @@ static void usage()
 	    "\n"
 	    "Gates vs --floors-json (clusterlod_baseline_floors/v1), slack so identity survives float noise:\n"
 	    "  iou >= floor.iou - 1e-4, depth_mae <= floor.depth_mae + 1e-5, normal_deg <= floor.normal_deg + 1e-3\n"
-	    "Reject candidate if any gate fails on any requested mesh/thr. Score: mean cut_tris at thr=2.\n");
+	    "Reject candidate if any gate fails on any requested mesh/thr.\n"
+	    "Proxy score: mean cut_tris at thr=2 (always). Rank accepted by ascending proxy as best_proxy.\n"
+	    "\n"
+	    "--timings-json path: ingest curast_timings_batch/v1 or a directory of curast_frame_timing/v1\n"
+	    "  (also accepts nested timing objects from cut-export JSON). Match cut_id via curastMakeCutId\n"
+	    "  ({mesh}_{method}_cfg{id}_thr{px}). Joint score = alpha * mean(full_frame_ms) + beta * mean(cut_tris)\n"
+	    "  over thr=2 cuts. Defaults: alpha=1.0 beta=0.0 (frame time primary). Without --timings-json,\n"
+	    "  alpha/beta are ignored and ranking stays proxy-only. best_joint is the accepted candidate with\n"
+	    "  full thr=2 timing coverage and lowest joint score; candidates without full coverage are skipped\n"
+	    "  for joint best (proxy score is still reported). --timings-required fails if timings are missing.\n"
+	    "\n"
+	    "--refine-chain: Approach 1.5 (clodChainOptimize) on the best accepted candidate (joint if available\n"
+	    "  else proxy). Only DiffSimp winners apply (histories required); stock winners skip with a JSON\n"
+	    "  reason. --refine-steps N (default 10, match clusterlod_eval). Smoke: --refine-steps 2.\n");
 }
 
 int main(int argc, char** argv)
@@ -1190,9 +1856,15 @@ int main(int argc, char** argv)
 	const char* floors_path = NULL;
 	const char* out_json = NULL;
 	const char* export_cut_dir = NULL;
+	const char* timings_path = NULL;
 	int max_candidates = 0;
 	bool seed_set = false;
 	unsigned seed = 0;
+	double alpha = 1.0;
+	double beta = 0.0;
+	bool timings_required = false;
+	bool refine_chain = false;
+	int refine_steps = 10;
 
 	for (int i = 1; i < argc; ++i)
 	{
@@ -1215,6 +1887,18 @@ int main(int argc, char** argv)
 		}
 		else if (strcmp(argv[i], "--export-cut-dir") == 0 && i + 1 < argc)
 			export_cut_dir = argv[++i];
+		else if (strcmp(argv[i], "--timings-json") == 0 && i + 1 < argc)
+			timings_path = argv[++i];
+		else if (strcmp(argv[i], "--alpha") == 0 && i + 1 < argc)
+			alpha = strtod(argv[++i], NULL);
+		else if (strcmp(argv[i], "--beta") == 0 && i + 1 < argc)
+			beta = strtod(argv[++i], NULL);
+		else if (strcmp(argv[i], "--timings-required") == 0)
+			timings_required = true;
+		else if (strcmp(argv[i], "--refine-chain") == 0)
+			refine_chain = true;
+		else if (strcmp(argv[i], "--refine-steps") == 0 && i + 1 < argc)
+			refine_steps = atoi(argv[++i]);
 		else if (strcmp(argv[i], "--help") == 0)
 		{
 			usage();
@@ -1247,6 +1931,16 @@ int main(int argc, char** argv)
 		fprintf(stderr, "--max-candidates must be >= 0 (0 = unlimited)\n");
 		return 1;
 	}
+	if (refine_steps < 0)
+	{
+		fprintf(stderr, "--refine-steps must be >= 0\n");
+		return 1;
+	}
+	if (timings_required && !timings_path)
+	{
+		fprintf(stderr, "--timings-required set but --timings-json was not given\n");
+		return 1;
+	}
 
 	std::vector<std::string> methods;
 	if (strcmp(method_arg, "stock") == 0 || strcmp(method_arg, "both") == 0)
@@ -1260,6 +1954,30 @@ int main(int argc, char** argv)
 	{
 		fprintf(stderr, "%s\n", floors_err.c_str());
 		return 1;
+	}
+
+	std::map<std::string, IngestedTiming> timings;
+	bool timings_present = false;
+	if (timings_path)
+	{
+		std::string timings_err;
+		if (!loadTimingsPath(timings_path, timings, timings_err))
+		{
+			fprintf(stderr, "%s\n", timings_err.c_str());
+			return 1;
+		}
+		timings_present = !timings.empty();
+		if (!timings_present)
+		{
+			if (timings_required)
+			{
+				fprintf(stderr, "timings-required: no usable frame timings in %s\n", timings_path);
+				return 1;
+			}
+			fprintf(stderr, "warning: no usable frame timings in %s; ranking stays proxy-only\n", timings_path);
+		}
+		else
+			fprintf(stderr, "ingested %zu timing record(s) from %s\n", timings.size(), timings_path);
 	}
 
 	std::vector<std::string> obj_paths;
@@ -1426,8 +2144,10 @@ int main(int argc, char** argv)
 			}
 
 			cand.score_mean_cut_tris_thr2 = cut_n ? cut_sum / double(cut_n) : 0.0;
-			fprintf(stderr, "  candidate %d method=%s accepted=%s score_thr2=%.1f%s%s\n",
+			applyTimingsToCandidate(cand, meshes, timings, alpha, beta, timings_present);
+			fprintf(stderr, "  candidate %d method=%s accepted=%s score_thr2=%.1f coverage=%s%s%s\n",
 			    cand.id, cand.method.c_str(), cand.accepted ? "true" : "false", cand.score_mean_cut_tris_thr2,
+			    cand.timing_coverage.c_str(),
 			    cand.reject_reason.empty() ? "" : " reason=", cand.reject_reason.c_str());
 			candidates.push_back(std::move(cand));
 		}
@@ -1436,18 +2156,117 @@ int main(int argc, char** argv)
 	if (export_cut_dir && !curastWriteManifest(export_cut_dir, exports))
 		fprintf(stderr, "warning: failed to write cut manifest under %s\n", export_cut_dir);
 
-	int best_id = -1;
-	double best_score = 0;
+	int best_proxy_id = -1;
+	double best_proxy_score = 0;
+	int best_joint_id = -1;
+	double best_joint_score = 0;
 	for (const CandidateResult& c : candidates)
 	{
 		if (!c.accepted)
 			continue;
-		if (best_id < 0 || c.score_mean_cut_tris_thr2 < best_score ||
-		    (c.score_mean_cut_tris_thr2 == best_score && c.id < best_id))
+		if (best_proxy_id < 0 || c.score_mean_cut_tris_thr2 < best_proxy_score ||
+		    (c.score_mean_cut_tris_thr2 == best_proxy_score && c.id < best_proxy_id))
 		{
-			best_id = c.id;
-			best_score = c.score_mean_cut_tris_thr2;
+			best_proxy_id = c.id;
+			best_proxy_score = c.score_mean_cut_tris_thr2;
 		}
+		if (c.timing_coverage == "full" && c.has_score_joint)
+		{
+			if (best_joint_id < 0 || c.score_joint < best_joint_score ||
+			    (c.score_joint == best_joint_score && c.id < best_joint_id))
+			{
+				best_joint_id = c.id;
+				best_joint_score = c.score_joint;
+			}
+		}
+	}
+
+	int best_id = best_joint_id >= 0 ? best_joint_id : best_proxy_id;
+	double best_score = best_joint_id >= 0 ? best_joint_score : best_proxy_score;
+
+	RefineChainJson refine = {};
+	refine.enabled = refine_chain;
+	refine.steps = refine_steps;
+	refine.applied = false;
+	if (refine_chain)
+	{
+		const CandidateResult* winner = NULL;
+		for (const CandidateResult& c : candidates)
+			if (c.id == best_id)
+				winner = &c;
+		if (!winner || best_id < 0)
+			refine.skip_reason = "no accepted candidate";
+		else if (winner->method != "diffsimp")
+			refine.skip_reason = "winner method is not diffsimp; refine-chain needs DiffSimp histories";
+		else if (refine_steps <= 0)
+			refine.skip_reason = "refine-steps <= 0";
+		else
+		{
+			double L_sum_before = 0, L_sum_after = 0;
+			int L_n = 0;
+			double metric_sum_before[3][4] = {};
+			double metric_sum_after[3][4] = {};
+			int metric_n = 0;
+			bool any = false;
+			for (size_t mi = 0; mi < meshes.size(); ++mi)
+			{
+				if (mi >= winner->meshes.size())
+					break;
+				float Lb = 0, La = 0;
+				Metrics after[3] = {};
+				fprintf(stderr, "refine-chain: mesh %s winner id=%d steps=%d\n", meshes[mi].name.c_str(), winner->id, refine_steps);
+				if (!refineChainOnBake(meshes[mi], winner->knobs, refine_steps, Lb, La, after))
+					continue;
+				any = true;
+				L_sum_before += Lb;
+				L_sum_after += La;
+				L_n++;
+				for (int ti = 0; ti < kThresholdCount; ++ti)
+				{
+					const Metrics& b = winner->meshes[mi].thr[ti].m;
+					metric_sum_before[ti][0] += b.iou;
+					metric_sum_before[ti][1] += b.depth_mae;
+					metric_sum_before[ti][2] += b.normal_deg;
+					metric_sum_before[ti][3] += double(b.cut_tris);
+					metric_sum_after[ti][0] += after[ti].iou;
+					metric_sum_after[ti][1] += after[ti].depth_mae;
+					metric_sum_after[ti][2] += after[ti].normal_deg;
+					metric_sum_after[ti][3] += double(after[ti].cut_tris);
+				}
+				metric_n++;
+			}
+			if (!any)
+				refine.skip_reason = "refine-chain failed on all meshes";
+			else
+			{
+				refine.applied = true;
+				if (L_n)
+				{
+					refine.has_loss = true;
+					refine.L_before = float(L_sum_before / double(L_n));
+					refine.L_after = float(L_sum_after / double(L_n));
+				}
+				if (metric_n)
+				{
+					refine.has_metrics = true;
+					for (int ti = 0; ti < kThresholdCount; ++ti)
+					{
+						refine.metrics_before[ti].iou = metric_sum_before[ti][0] / double(metric_n);
+						refine.metrics_before[ti].depth_mae = metric_sum_before[ti][1] / double(metric_n);
+						refine.metrics_before[ti].normal_deg = metric_sum_before[ti][2] / double(metric_n);
+						refine.metrics_before[ti].cut_tris = size_t(llround(metric_sum_before[ti][3] / double(metric_n)));
+						refine.metrics_after[ti].iou = metric_sum_after[ti][0] / double(metric_n);
+						refine.metrics_after[ti].depth_mae = metric_sum_after[ti][1] / double(metric_n);
+						refine.metrics_after[ti].normal_deg = metric_sum_after[ti][2] / double(metric_n);
+						refine.metrics_after[ti].cut_tris = size_t(llround(metric_sum_after[ti][3] / double(metric_n)));
+					}
+					refine.cut_tris_thr2_before = refine.metrics_before[1].cut_tris;
+					refine.cut_tris_thr2_after = refine.metrics_after[1].cut_tris;
+				}
+			}
+		}
+		if (!refine.applied)
+			fprintf(stderr, "refine-chain skipped: %s\n", refine.skip_reason.c_str());
 	}
 
 	FILE* out = fopen(out_json, "wb");
@@ -1497,6 +2316,25 @@ int main(int argc, char** argv)
 		else
 			fprintf(out, "      \"reject_reason\": \"%s\",\n", jsonEscape(c.reject_reason).c_str());
 		fprintf(out, "      \"score_mean_cut_tris_thr2\": %.4f,\n", c.score_mean_cut_tris_thr2);
+		if (c.has_score_joint)
+			fprintf(out, "      \"score_joint\": %.6g,\n", c.score_joint);
+		else
+			fprintf(out, "      \"score_joint\": null,\n");
+		fprintf(out, "      \"frame_time\": {\n");
+		if (c.has_cut_ms)
+			fprintf(out, "        \"cut_ms\": %.6g,\n", c.mean_cut_ms);
+		else
+			fprintf(out, "        \"cut_ms\": null,\n");
+		if (c.has_curast_ms)
+			fprintf(out, "        \"curast_ms\": %.6g,\n", c.mean_curast_ms);
+		else
+			fprintf(out, "        \"curast_ms\": null,\n");
+		if (c.has_total_ms)
+			fprintf(out, "        \"total_ms\": %.6g,\n", c.mean_total_ms);
+		else
+			fprintf(out, "        \"total_ms\": null,\n");
+		fprintf(out, "        \"coverage\": \"%s\"\n", c.timing_coverage.empty() ? "none" : c.timing_coverage.c_str());
+		fprintf(out, "      },\n");
 		fprintf(out, "      \"meshes\": {\n");
 		for (size_t mi = 0; mi < c.meshes.size(); ++mi)
 		{
@@ -1518,18 +2356,105 @@ int main(int argc, char** argv)
 	}
 
 	fprintf(out, "  ],\n");
+	double best_cut_tris = 0;
+	double best_joint_value = 0;
+	bool best_has_joint = false;
+	for (const CandidateResult& c : candidates)
+	{
+		if (c.id != best_id)
+			continue;
+		best_cut_tris = c.score_mean_cut_tris_thr2;
+		best_has_joint = c.has_score_joint;
+		best_joint_value = c.score_joint;
+	}
 	if (best_id < 0)
 		fprintf(out, "  \"best\": null,\n");
+	else if (best_joint_id >= 0)
+		fprintf(out, "  \"best\": { \"id\": %d, \"by\": \"joint\", \"score_mean_cut_tris_thr2\": %.4f, \"score_joint\": %.6g },\n",
+		    best_id, best_cut_tris, best_score);
+	else if (best_has_joint)
+		fprintf(out, "  \"best\": { \"id\": %d, \"by\": \"proxy\", \"score_mean_cut_tris_thr2\": %.4f, \"score_joint\": %.6g },\n",
+		    best_id, best_cut_tris, best_joint_value);
 	else
-		fprintf(out, "  \"best\": { \"id\": %d, \"score_mean_cut_tris_thr2\": %.4f },\n", best_id, best_score);
+		fprintf(out, "  \"best\": { \"id\": %d, \"by\": \"proxy\", \"score_mean_cut_tris_thr2\": %.4f, \"score_joint\": null },\n",
+		    best_id, best_cut_tris);
+
+	if (best_proxy_id < 0)
+		fprintf(out, "  \"best_proxy\": null,\n");
+	else
+		fprintf(out, "  \"best_proxy\": { \"id\": %d, \"score_mean_cut_tris_thr2\": %.4f },\n", best_proxy_id, best_proxy_score);
+
+	if (best_joint_id < 0)
+		fprintf(out, "  \"best_joint\": null,\n");
+	else
+		fprintf(out, "  \"best_joint\": { \"id\": %d, \"score_joint\": %.6g },\n", best_joint_id, best_joint_score);
+
+	fprintf(out, "  \"refine_chain\": {\n");
+	fprintf(out, "    \"enabled\": %s,\n", refine.enabled ? "true" : "false");
+	fprintf(out, "    \"steps\": %d,\n", refine.steps);
+	fprintf(out, "    \"applied\": %s,\n", refine.applied ? "true" : "false");
+	if (refine.skip_reason.empty())
+		fprintf(out, "    \"skip_reason\": null,\n");
+	else
+		fprintf(out, "    \"skip_reason\": \"%s\",\n", jsonEscape(refine.skip_reason).c_str());
+	if (refine.has_loss)
+	{
+		fprintf(out, "    \"L_before\": %.8f,\n", refine.L_before);
+		fprintf(out, "    \"L_after\": %.8f,\n", refine.L_after);
+	}
+	else
+	{
+		fprintf(out, "    \"L_before\": null,\n");
+		fprintf(out, "    \"L_after\": null,\n");
+	}
+	if (refine.has_metrics)
+	{
+		auto writeMetrics = [&](const char* key, const Metrics* m) {
+			fprintf(out, "    \"%s\": {\n", key);
+			fprintf(out, "      \"thr\": {\n");
+			for (int ti = 0; ti < kThresholdCount; ++ti)
+				fprintf(out, "        \"%d\": {\"iou\": %.6f, \"depth_mae\": %.8f, \"normal_deg\": %.6f, \"cut_tris\": %zu}%s\n",
+				    kThresholds[ti], m[ti].iou, m[ti].depth_mae, m[ti].normal_deg, m[ti].cut_tris,
+				    (ti + 1 < kThresholdCount) ? "," : "");
+			fprintf(out, "      }\n");
+			fprintf(out, "    },\n");
+		};
+		writeMetrics("metrics_before", refine.metrics_before);
+		writeMetrics("metrics_after", refine.metrics_after);
+		fprintf(out, "    \"cut_tris_thr2_before\": %zu,\n", refine.cut_tris_thr2_before);
+		fprintf(out, "    \"cut_tris_thr2_after\": %zu\n", refine.cut_tris_thr2_after);
+	}
+	else
+	{
+		fprintf(out, "    \"metrics_before\": null,\n");
+		fprintf(out, "    \"metrics_after\": null,\n");
+		fprintf(out, "    \"cut_tris_thr2_before\": null,\n");
+		fprintf(out, "    \"cut_tris_thr2_after\": null\n");
+	}
+	fprintf(out, "  },\n");
+
+	const char* hook_status = "stub";
+	if (timings_present)
+		hook_status = "export+ingest";
+	else if (export_cut_dir)
+		hook_status = "export";
 	fprintf(out, "  \"curast_hook\": {\n");
-	fprintf(out, "    \"status\": \"stub\",\n");
+	fprintf(out, "    \"status\": \"%s\",\n", hook_status);
 	fprintf(out, "    \"export_schema\": \"clusterlod_cut_export/v1\",\n");
+	fprintf(out, "    \"timing_schema\": \"%s\",\n", kCurastFrameTimingSchema);
+	fprintf(out, "    \"batch_schema\": \"%s\",\n", kCurastTimingsBatchSchema);
+	if (timings_path)
+		fprintf(out, "    \"timings_path\": \"%s\",\n", jsonEscape(timings_path).c_str());
+	else
+		fprintf(out, "    \"timings_path\": null,\n");
+	fprintf(out, "    \"alpha\": %.6g,\n", timings_present ? alpha : 0.0);
+	fprintf(out, "    \"beta\": %.6g,\n", timings_present ? beta : 0.0);
 	fprintf(out, "    \"note\": \"full_frame_time = cut_assemble_ms + curast_visbuffer_pipeline_ms\"\n");
 	fprintf(out, "  }\n");
 	fprintf(out, "}\n");
 	fclose(out);
 
-	fprintf(stderr, "wrote %s (%zu candidates, best id=%d)\n", out_json, candidates.size(), best_id);
+	fprintf(stderr, "wrote %s (%zu candidates, best id=%d proxy=%d joint=%d)\n",
+	    out_json, candidates.size(), best_id, best_proxy_id, best_joint_id);
 	return 0;
 }
