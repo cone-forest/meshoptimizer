@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>CLOD Visual + Perf Validation</title>
+<style>
+:root {
+  --bg0:#0c1016; --bg1:#151b24; --panel:#1b2330; --line:#2c3645;
+  --text:#edf1f6; --muted:#9aa7b5; --accent:#6eb6ff; --good:#6dcaa8; --warn:#e2b36b;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; color:var(--text);
+  font:15px/1.45 "IBM Plex Sans", "Source Sans 3", "Segoe UI", sans-serif;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #1c2a3d 0%, transparent 55%),
+    radial-gradient(900px 500px at 90% 0%, #24301f 0%, transparent 50%),
+    linear-gradient(165deg, var(--bg0), var(--bg1));
+  min-height:100vh;
+}
+header { padding:32px 36px 18px; border-bottom:1px solid var(--line); }
+header h1 { margin:0 0 8px; font-size:30px; letter-spacing:-0.03em; }
+header p { margin:0; color:var(--muted); max-width:78ch; }
+.wrap { padding:20px 36px 72px; }
+.pills { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.pill { font-size:12px; padding:4px 10px; border-radius:999px; background:#243246; color:var(--accent); border:1px solid #31445d; }
+.controls {
+  display:flex; flex-wrap:wrap; gap:18px; align-items:center;
+  margin:18px 0 20px; padding:14px 16px; background:rgba(27,35,48,.92);
+  border:1px solid var(--line); border-radius:14px;
+}
+label { color:var(--muted); font-size:13px; display:flex; gap:8px; align-items:center; }
+select { background:#0f141c; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px 10px; }
+input[type=range] { width:220px; accent-color:var(--accent); }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.card { background:rgba(27,35,48,.95); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.25); }
+.card h3 { margin:0; padding:11px 14px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--line); }
+.card img { width:100%; aspect-ratio:16/9; object-fit:cover; background:#05070a; display:block; }
+.meta { padding:10px 14px 12px; font-size:12px; color:var(--muted); min-height:2.6em; }
+.section { margin-top:28px; padding:18px; background:rgba(27,35,48,.9); border:1px solid var(--line); border-radius:14px; }
+.section h2 { margin:0 0 10px; font-size:18px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th,td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+th { color:var(--muted); font-weight:600; }
+tr:hover td { background:rgba(255,255,255,.02); }
+a { color:var(--accent); }
+ul { margin:8px 0 0 18px; color:var(--muted); }
+.fast { color:var(--good); }
+.slow { color:var(--warn); }
+@media (max-width:1100px) { .grid { grid-template-columns:1fr; } header,.wrap { padding-left:18px; padding-right:18px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>CLOD visual + performance validation</h1>
+  <p>Side-by-side stock vs DiffSimp vs Q0-converge across a 20-mesh high-poly corpus. Scrub camera distance to change the DAG cut. Timings from a rented RTX 3060 (destroyed after the run).</p>
+  <div class="pills">
+    <span class="pill">20 meshes · 570 frames</span>
+    <span class="pill">1080p shaded + textured</span>
+    <span class="pill">pipeline_impl=standalone_atomic_depth</span>
+    <span class="pill">converge/stock geomean 0.976× @ d04</span>
+  <p style="margin-top:10px;color:var(--warn)">Android tip: if local images stay blank, this report falls back to CDN-hosted frames automatically (needs network).</p>
+</div>
+</header>
+<div class="wrap">
+  <div class="controls">
+    <label>Mesh
+      <select id="mesh">
+        <option value="happy_buddha">happy_buddha — 1,087,716 tris</option><option value="hakone">hakone — 1,019,987 tris · tex</option><option value="dragon_full">dragon_full — 871,414 tris</option><option value="maxplanck">maxplanck — 99,991 tris</option><option value="armadillo">armadillo — 99,976 tris</option><option value="nefertiti">nefertiti — 99,938 tris</option><option value="horse">horse — 96,966 tris</option><option value="bunny_full">bunny_full — 69,451 tris</option><option value="dragon">dragon — 44,806 tris</option><option value="sheen_chair">sheen_chair — 39,936 tris · tex</option><option value="antique_camera">antique_camera — 20,066 tris · tex</option><option value="bunny">bunny — 16,374 tris</option><option value="damaged_helmet">damaged_helmet — 15,452 tris · tex</option><option value="fandisk">fandisk — 12,946 tris</option><option value="homer">homer — 12,000 tris</option><option value="teapot">teapot — 6,708 tris</option><option value="spot">spot — 5,856 tris</option><option value="cow">cow — 5,804 tris</option><option value="beetle">beetle — 2,053 tris</option><option value="bob">bob — 668 tris</option>
+      </select>
+    </label>
+    <label>Distance
+      <input id="dist" type="range" min="0" max="9" value="4"/>
+      <span id="distLabel">d04</span>
+    </label>
+    <span class="pill" id="status">ready</span>
+  </div>
+
+  <div class="grid" id="view">
+    <div class="card"><h3>Stock CLOD defaults</h3><img id="img_stock" alt="stock"/><div class="meta" id="meta_stock"></div></div><div class="card"><h3>DiffSimp (master defaults)</h3><img id="img_diffsimp" alt="diffsimp"/><div class="meta" id="meta_diffsimp"></div></div><div class="card"><h3>Q0 converge (PR #10 recipe)</h3><img id="img_converge" alt="converge"/><div class="meta" id="meta_converge"></div></div>
+  </div>
+
+  <div class="section">
+    <h2>Quality notes</h2>
+    <ul>
+      <li>Raster path for screenshots: CPU soft-raster Phong + texture (albedo when available, else procedural checker), 1920×1080.</li><li>Perf path: CuRast clusterlod_oracle on Vast RTX 3060, pipeline_impl=standalone_atomic_depth (not full 3-stage visbuffer).</li><li>Distance scrubber varies camera distance at fixed thr_px=2 so each step is a different DAG cut.</li><li>DiffSimp skipped for meshes >150k tris (dragon_full, hakone, happy_buddha) due to bake budget.</li><li>Full-frame geomean vs stock @ mid-distance d04: converge 0.976× (n=20); DiffSimp 1.001× (n=17).</li><li>On the largest assets (dragon_full / hakone / happy_buddha) the converge recipe is slower than stock at d04 despite the small-mesh geomean win — inspect cut_tris / stage mix in timings JSON.</li><li>Q0 converge recipe: cluster_spatial=true, fill_weight=0.3, split_factor=2, simplify_ratio=0.5, error_merge 2.25/0.25, partition_size=16, repair_passes=0.</li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <h2>Full-frame timings (Vast RTX 3060, mid-distance d04)</h2>
+    <p style="color:var(--muted);margin:0 0 12px">full_frame_ms = cut_assemble_ms + atomic_depth raster. Ratio &lt; 1 means faster than stock.</p>
+    <table>
+      <thead><tr><th>Mesh</th><th>Stock ms</th><th>DiffSimp ms</th><th>Converge ms</th><th>Conv/Stock</th><th>DS/Stock</th></tr></thead>
+      <tbody>
+<tr><td><code>happy_buddha</code></td><td>1.920</td><td>—</td><td>3.023</td><td><span class="slow">1.574×</span></td><td>—</td></tr>
+<tr><td><code>hakone</code></td><td>3.836</td><td>—</td><td>5.380</td><td><span class="slow">1.403×</span></td><td>—</td></tr>
+<tr><td><code>dragon_full</code></td><td>1.077</td><td>—</td><td>1.985</td><td><span class="slow">1.843×</span></td><td>—</td></tr>
+<tr><td><code>maxplanck</code></td><td>0.741</td><td>1.421</td><td>0.588</td><td><span class="fast">0.794×</span></td><td><span class="slow">1.918×</span></td></tr>
+<tr><td><code>armadillo</code></td><td>0.453</td><td>1.131</td><td>0.501</td><td><span class="slow">1.105×</span></td><td><span class="slow">2.495×</span></td></tr>
+<tr><td><code>nefertiti</code></td><td>1.797</td><td>1.246</td><td>0.658</td><td><span class="fast">0.366×</span></td><td><span class="fast">0.693×</span></td></tr>
+<tr><td><code>horse</code></td><td>0.569</td><td>1.218</td><td>0.401</td><td><span class="fast">0.705×</span></td><td><span class="slow">2.142×</span></td></tr>
+<tr><td><code>bunny_full</code></td><td>0.614</td><td>1.185</td><td>0.498</td><td><span class="fast">0.811×</span></td><td><span class="slow">1.932×</span></td></tr>
+<tr><td><code>dragon</code></td><td>0.429</td><td>1.375</td><td>0.512</td><td><span class="slow">1.195×</span></td><td><span class="slow">3.206×</span></td></tr>
+<tr><td><code>sheen_chair</code></td><td>1.692</td><td>0.899</td><td>1.405</td><td><span class="fast">0.830×</span></td><td><span class="fast">0.531×</span></td></tr>
+<tr><td><code>antique_camera</code></td><td>3.036</td><td>3.115</td><td>3.849</td><td><span class="slow">1.268×</span></td><td><span class="">1.026×</span></td></tr>
+<tr><td><code>bunny</code></td><td>0.369</td><td>0.491</td><td>0.487</td><td><span class="slow">1.320×</span></td><td><span class="slow">1.331×</span></td></tr>
+<tr><td><code>damaged_helmet</code></td><td>1.646</td><td>1.695</td><td>1.605</td><td><span class="fast">0.975×</span></td><td><span class="">1.030×</span></td></tr>
+<tr><td><code>fandisk</code></td><td>12.069</td><td>0.360</td><td>5.440</td><td><span class="fast">0.451×</span></td><td><span class="fast">0.030×</span></td></tr>
+<tr><td><code>homer</code></td><td>0.383</td><td>0.462</td><td>0.390</td><td><span class="">1.018×</span></td><td><span class="slow">1.207×</span></td></tr>
+<tr><td><code>teapot</code></td><td>0.619</td><td>0.452</td><td>0.560</td><td><span class="fast">0.905×</span></td><td><span class="fast">0.731×</span></td></tr>
+<tr><td><code>spot</code></td><td>0.416</td><td>0.449</td><td>0.430</td><td><span class="">1.035×</span></td><td><span class="slow">1.080×</span></td></tr>
+<tr><td><code>cow</code></td><td>0.502</td><td>0.532</td><td>0.509</td><td><span class="">1.015×</span></td><td><span class="slow">1.060×</span></td></tr>
+<tr><td><code>beetle</code></td><td>0.616</td><td>0.626</td><td>0.707</td><td><span class="slow">1.147×</span></td><td><span class="">1.016×</span></td></tr>
+<tr><td><code>bob</code></td><td>1.525</td><td>1.531</td><td>1.562</td><td><span class="">1.024×</span></td><td><span class="">1.004×</span></td></tr>
+
+      </tbody>
+    </table>
+    <p style="color:var(--muted);margin:12px 0 0">Raw JSON: <a href="curast_timings_visual_rtx3060.json">curast_timings_visual_rtx3060.json</a> · Corpus: <a href="corpus_manifest.json">corpus_manifest.json</a></p>
+  </div>
+
+  <div class="section">
+    <h2>Licenses</h2>
+    <table>
+      <thead><tr><th>Mesh</th><th>Tris</th><th>License</th><th>Source</th></tr></thead>
+      <tbody>
+<tr><td><code>happy_buddha</code></td><td>1,087,716</td><td>Stanford 3D Scanning Repository (non-commercial research)</td><td><a href="https://graphics.stanford.edu/pub/3Dscanrep/happy/happy_recon.tar.gz">https://graphics.stanford.edu/pub/3Dscanrep/happy/happy_recon.tar.gz</a></td></tr>
+<tr><td><code>hakone</code></td><td>1,019,987</td><td>CuRast sample (TU Wien Schütz) research asset</td><td><a href="https://users.cg.tuwien.ac.at/~mschuetz/permanent/curast/hakone_1M.glb">https://users.cg.tuwien.ac.at/~mschuetz/permanent/curast/hakone_1M.glb</a></td></tr>
+<tr><td><code>dragon_full</code></td><td>871,414</td><td>Stanford 3D Scanning Repository (non-commercial research)</td><td><a href="https://graphics.stanford.edu/pub/3Dscanrep/dragon/dragon_recon.tar.gz">https://graphics.stanford.edu/pub/3Dscanrep/dragon/dragon_recon.tar.gz</a></td></tr>
+<tr><td><code>maxplanck</code></td><td>99,991</td><td>Public domain / community test model</td><td><a href="https://github.com/alecjacobson/common-3d-test-models">https://github.com/alecjacobson/common-3d-test-models</a></td></tr>
+<tr><td><code>armadillo</code></td><td>99,976</td><td>Stanford 3D Scanning Repository (non-commercial research)</td><td><a href="https://graphics.stanford.edu/data/3Dscanrep/">https://graphics.stanford.edu/data/3Dscanrep/</a></td></tr>
+<tr><td><code>nefertiti</code></td><td>99,938</td><td>Public domain sculpture scan / community redistribution</td><td><a href="https://github.com/alecjacobson/common-3d-test-models">https://github.com/alecjacobson/common-3d-test-models</a></td></tr>
+<tr><td><code>horse</code></td><td>96,966</td><td>Public domain / community test model</td><td><a href="https://github.com/alecjacobson/common-3d-test-models">https://github.com/alecjacobson/common-3d-test-models</a></td></tr>
+<tr><td><code>bunny_full</code></td><td>69,451</td><td>Stanford 3D Scanning Repository (non-commercial research)</td><td><a href="https://graphics.stanford.edu/pub/3Dscanrep/bunny.tar.gz">https://graphics.stanford.edu/pub/3Dscanrep/bunny.tar.gz</a></td></tr>
+<tr><td><code>dragon</code></td><td>44,806</td><td>Stanford 3D Scanning Repository (non-commercial research)</td><td><a href="https://graphics.stanford.edu/data/3Dscanrep/">https://graphics.stanford.edu/data/3Dscanrep/</a></td></tr>
+<tr><td><code>sheen_chair</code></td><td>39,936</td><td>CC0 / Khronos glTF Sample Assets</td><td><a href="https://github.com/KhronosGroup/glTF-Sample-Assets">https://github.com/KhronosGroup/glTF-Sample-Assets</a></td></tr>
+<tr><td><code>antique_camera</code></td><td>20,066</td><td>CC0 / Khronos glTF Sample Assets</td><td><a href="https://github.com/KhronosGroup/glTF-Sample-Assets">https://github.com/KhronosGroup/glTF-Sample-Assets</a></td></tr>
+<tr><td><code>bunny</code></td><td>16,374</td><td>Stanford 3D Scanning Repository (non-commercial research)</td><td><a href="https://graphics.stanford.edu/data/3Dscanrep/">https://graphics.stanford.edu/data/3Dscanrep/</a></td></tr>
+<tr><td><code>damaged_helmet</code></td><td>15,452</td><td>CC0 / Khronos glTF Sample Assets</td><td><a href="https://github.com/KhronosGroup/glTF-Sample-Assets">https://github.com/KhronosGroup/glTF-Sample-Assets</a></td></tr>
+<tr><td><code>fandisk</code></td><td>12,946</td><td>Public domain / community test model</td><td><a href="https://github.com/alecjacobson/common-3d-test-models">https://github.com/alecjacobson/common-3d-test-models</a></td></tr>
+<tr><td><code>homer</code></td><td>12,000</td><td>Public domain / community test model</td><td><a href="https://github.com/alecjacobson/common-3d-test-models">https://github.com/alecjacobson/common-3d-test-models</a></td></tr>
+<tr><td><code>teapot</code></td><td>6,708</td><td>Public-domain Newell teapot / community tessellation</td><td><a href="https://github.com/alecjacobson/common-3d-test-models">https://github.com/alecjacobson/common-3d-test-models</a></td></tr>
+<tr><td><code>spot</code></td><td>5,856</td><td>CC0 1.0 Keenan Crane</td><td><a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/">https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/</a></td></tr>
+<tr><td><code>cow</code></td><td>5,804</td><td>Public domain / community test model</td><td><a href="https://github.com/alecjacobson/common-3d-test-models">https://github.com/alecjacobson/common-3d-test-models</a></td></tr>
+<tr><td><code>beetle</code></td><td>2,053</td><td>Public domain / community test model</td><td><a href="https://github.com/alecjacobson/common-3d-test-models">https://github.com/alecjacobson/common-3d-test-models</a></td></tr>
+<tr><td><code>bob</code></td><td>668</td><td>CC0 1.0 Keenan Crane</td><td><a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/">https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/</a></td></tr>
+
+      </tbody>
+    </table>
+  </div>
+</div>
+<script>
+const CDN_BASE = "https://cdn.jsdelivr.net/gh/cone-forest/meshoptimizer@visual-validation-site";
+const FRAMES = {"antique_camera":{"converge":{"d00":"antique_camera_converge_d00.jpg","d01":"antique_camera_converge_d01.jpg","d02":"antique_camera_converge_d02.jpg","d03":"antique_camera_converge_d03.jpg","d04":"antique_camera_converge_d04.jpg","d05":"antique_camera_converge_d05.jpg","d06":"antique_camera_converge_d06.jpg","d07":"antique_camera_converge_d07.jpg","d08":"antique_camera_converge_d08.jpg","d09":"antique_camera_converge_d09.jpg"},"diffsimp":{"d00":"antique_camera_diffsimp_d00.jpg","d01":"antique_camera_diffsimp_d01.jpg","d02":"antique_camera_diffsimp_d02.jpg","d03":"antique_camera_diffsimp_d03.jpg","d04":"antique_camera_diffsimp_d04.jpg","d05":"antique_camera_diffsimp_d05.jpg","d06":"antique_camera_diffsimp_d06.jpg","d07":"antique_camera_diffsimp_d07.jpg","d08":"antique_camera_diffsimp_d08.jpg","d09":"antique_camera_diffsimp_d09.jpg"},"stock":{"d00":"antique_camera_stock_d00.jpg","d01":"antique_camera_stock_d01.jpg","d02":"antique_camera_stock_d02.jpg","d03":"antique_camera_stock_d03.jpg","d04":"antique_camera_stock_d04.jpg","d05":"antique_camera_stock_d05.jpg","d06":"antique_camera_stock_d06.jpg","d07":"antique_camera_stock_d07.jpg","d08":"antique_camera_stock_d08.jpg","d09":"antique_camera_stock_d09.jpg"}},"armadillo":{"converge":{"d00":"armadillo_converge_d00.jpg","d01":"armadillo_converge_d01.jpg","d02":"armadillo_converge_d02.jpg","d03":"armadillo_converge_d03.jpg","d04":"armadillo_converge_d04.jpg","d05":"armadillo_converge_d05.jpg","d06":"armadillo_converge_d06.jpg","d07":"armadillo_converge_d07.jpg","d08":"armadillo_converge_d08.jpg","d09":"armadillo_converge_d09.jpg"},"diffsimp":{"d00":"armadillo_diffsimp_d00.jpg","d01":"armadillo_diffsimp_d01.jpg","d02":"armadillo_diffsimp_d02.jpg","d03":"armadillo_diffsimp_d03.jpg","d04":"armadillo_diffsimp_d04.jpg","d05":"armadillo_diffsimp_d05.jpg","d06":"armadillo_diffsimp_d06.jpg","d07":"armadillo_diffsimp_d07.jpg","d08":"armadillo_diffsimp_d08.jpg","d09":"armadillo_diffsimp_d09.jpg"},"stock":{"d00":"armadillo_stock_d00.jpg","d01":"armadillo_stock_d01.jpg","d02":"armadillo_stock_d02.jpg","d03":"armadillo_stock_d03.jpg","d04":"armadillo_stock_d04.jpg","d05":"armadillo_stock_d05.jpg","d06":"armadillo_stock_d06.jpg","d07":"armadillo_stock_d07.jpg","d08":"armadillo_stock_d08.jpg","d09":"armadillo_stock_d09.jpg"}},"beetle":{"converge":{"d00":"beetle_converge_d00.jpg","d01":"beetle_converge_d01.jpg","d02":"beetle_converge_d02.jpg","d03":"beetle_converge_d03.jpg","d04":"beetle_converge_d04.jpg","d05":"beetle_converge_d05.jpg","d06":"beetle_converge_d06.jpg","d07":"beetle_converge_d07.jpg","d08":"beetle_converge_d08.jpg","d09":"beetle_converge_d09.jpg"},"diffsimp":{"d00":"beetle_diffsimp_d00.jpg","d01":"beetle_diffsimp_d01.jpg","d02":"beetle_diffsimp_d02.jpg","d03":"beetle_diffsimp_d03.jpg","d04":"beetle_diffsimp_d04.jpg","d05":"beetle_diffsimp_d05.jpg","d06":"beetle_diffsimp_d06.jpg","d07":"beetle_diffsimp_d07.jpg","d08":"beetle_diffsimp_d08.jpg","d09":"beetle_diffsimp_d09.jpg"},"stock":{"d00":"beetle_stock_d00.jpg","d01":"beetle_stock_d01.jpg","d02":"beetle_stock_d02.jpg","d03":"beetle_stock_d03.jpg","d04":"beetle_stock_d04.jpg","d05":"beetle_stock_d05.jpg","d06":"beetle_stock_d06.jpg","d07":"beetle_stock_d07.jpg","d08":"beetle_stock_d08.jpg","d09":"beetle_stock_d09.jpg"}},"bob":{"converge":{"d00":"bob_converge_d00.jpg","d01":"bob_converge_d01.jpg","d02":"bob_converge_d02.jpg","d03":"bob_converge_d03.jpg","d04":"bob_converge_d04.jpg","d05":"bob_converge_d05.jpg","d06":"bob_converge_d06.jpg","d07":"bob_converge_d07.jpg","d08":"bob_converge_d08.jpg","d09":"bob_converge_d09.jpg"},"diffsimp":{"d00":"bob_diffsimp_d00.jpg","d01":"bob_diffsimp_d01.jpg","d02":"bob_diffsimp_d02.jpg","d03":"bob_diffsimp_d03.jpg","d04":"bob_diffsimp_d04.jpg","d05":"bob_diffsimp_d05.jpg","d06":"bob_diffsimp_d06.jpg","d07":"bob_diffsimp_d07.jpg","d08":"bob_diffsimp_d08.jpg","d09":"bob_diffsimp_d09.jpg"},"stock":{"d00":"bob_stock_d00.jpg","d01":"bob_stock_d01.jpg","d02":"bob_stock_d02.jpg","d03":"bob_stock_d03.jpg","d04":"bob_stock_d04.jpg","d05":"bob_stock_d05.jpg","d06":"bob_stock_d06.jpg","d07":"bob_stock_d07.jpg","d08":"bob_stock_d08.jpg","d09":"bob_stock_d09.jpg"}},"bunny":{"converge":{"d00":"bunny_converge_d00.jpg","d01":"bunny_converge_d01.jpg","d02":"bunny_converge_d02.jpg","d03":"bunny_converge_d03.jpg","d04":"bunny_converge_d04.jpg","d05":"bunny_converge_d05.jpg","d06":"bunny_converge_d06.jpg","d07":"bunny_converge_d07.jpg","d08":"bunny_converge_d08.jpg","d09":"bunny_converge_d09.jpg"},"diffsimp":{"d00":"bunny_diffsimp_d00.jpg","d01":"bunny_diffsimp_d01.jpg","d02":"bunny_diffsimp_d02.jpg","d03":"bunny_diffsimp_d03.jpg","d04":"bunny_diffsimp_d04.jpg","d05":"bunny_diffsimp_d05.jpg","d06":"bunny_diffsimp_d06.jpg","d07":"bunny_diffsimp_d07.jpg","d08":"bunny_diffsimp_d08.jpg","d09":"bunny_diffsimp_d09.jpg"},"stock":{"d00":"bunny_stock_d00.jpg","d01":"bunny_stock_d01.jpg","d02":"bunny_stock_d02.jpg","d03":"bunny_stock_d03.jpg","d04":"bunny_stock_d04.jpg","d05":"bunny_stock_d05.jpg","d06":"bunny_stock_d06.jpg","d07":"bunny_stock_d07.jpg","d08":"bunny_stock_d08.jpg","d09":"bunny_stock_d09.jpg"}},"bunny_full":{"converge":{"d00":"bunny_full_converge_d00.jpg","d01":"bunny_full_converge_d01.jpg","d02":"bunny_full_converge_d02.jpg","d03":"bunny_full_converge_d03.jpg","d04":"bunny_full_converge_d04.jpg","d05":"bunny_full_converge_d05.jpg","d06":"bunny_full_converge_d06.jpg","d07":"bunny_full_converge_d07.jpg","d08":"bunny_full_converge_d08.jpg","d09":"bunny_full_converge_d09.jpg"},"diffsimp":{"d00":"bunny_full_diffsimp_d00.jpg","d01":"bunny_full_diffsimp_d01.jpg","d02":"bunny_full_diffsimp_d02.jpg","d03":"bunny_full_diffsimp_d03.jpg","d04":"bunny_full_diffsimp_d04.jpg","d05":"bunny_full_diffsimp_d05.jpg","d06":"bunny_full_diffsimp_d06.jpg","d07":"bunny_full_diffsimp_d07.jpg","d08":"bunny_full_diffsimp_d08.jpg","d09":"bunny_full_diffsimp_d09.jpg"},"stock":{"d00":"bunny_full_stock_d00.jpg","d01":"bunny_full_stock_d01.jpg","d02":"bunny_full_stock_d02.jpg","d03":"bunny_full_stock_d03.jpg","d04":"bunny_full_stock_d04.jpg","d05":"bunny_full_stock_d05.jpg","d06":"bunny_full_stock_d06.jpg","d07":"bunny_full_stock_d07.jpg","d08":"bunny_full_stock_d08.jpg","d09":"bunny_full_stock_d09.jpg"}},"cow":{"converge":{"d00":"cow_converge_d00.jpg","d01":"cow_converge_d01.jpg","d02":"cow_converge_d02.jpg","d03":"cow_converge_d03.jpg","d04":"cow_converge_d04.jpg","d05":"cow_converge_d05.jpg","d06":"cow_converge_d06.jpg","d07":"cow_converge_d07.jpg","d08":"cow_converge_d08.jpg","d09":"cow_converge_d09.jpg"},"diffsimp":{"d00":"cow_diffsimp_d00.jpg","d01":"cow_diffsimp_d01.jpg","d02":"cow_diffsimp_d02.jpg","d03":"cow_diffsimp_d03.jpg","d04":"cow_diffsimp_d04.jpg","d05":"cow_diffsimp_d05.jpg","d06":"cow_diffsimp_d06.jpg","d07":"cow_diffsimp_d07.jpg","d08":"cow_diffsimp_d08.jpg","d09":"cow_diffsimp_d09.jpg"},"stock":{"d00":"cow_stock_d00.jpg","d01":"cow_stock_d01.jpg","d02":"cow_stock_d02.jpg","d03":"cow_stock_d03.jpg","d04":"cow_stock_d04.jpg","d05":"cow_stock_d05.jpg","d06":"cow_stock_d06.jpg","d07":"cow_stock_d07.jpg","d08":"cow_stock_d08.jpg","d09":"cow_stock_d09.jpg"}},"damaged_helmet":{"converge":{"d00":"damaged_helmet_converge_d00.jpg","d01":"damaged_helmet_converge_d01.jpg","d02":"damaged_helmet_converge_d02.jpg","d03":"damaged_helmet_converge_d03.jpg","d04":"damaged_helmet_converge_d04.jpg","d05":"damaged_helmet_converge_d05.jpg","d06":"damaged_helmet_converge_d06.jpg","d07":"damaged_helmet_converge_d07.jpg","d08":"damaged_helmet_converge_d08.jpg","d09":"damaged_helmet_converge_d09.jpg"},"diffsimp":{"d00":"damaged_helmet_diffsimp_d00.jpg","d01":"damaged_helmet_diffsimp_d01.jpg","d02":"damaged_helmet_diffsimp_d02.jpg","d03":"damaged_helmet_diffsimp_d03.jpg","d04":"damaged_helmet_diffsimp_d04.jpg","d05":"damaged_helmet_diffsimp_d05.jpg","d06":"damaged_helmet_diffsimp_d06.jpg","d07":"damaged_helmet_diffsimp_d07.jpg","d08":"damaged_helmet_diffsimp_d08.jpg","d09":"damaged_helmet_diffsimp_d09.jpg"},"stock":{"d00":"damaged_helmet_stock_d00.jpg","d01":"damaged_helmet_stock_d01.jpg","d02":"damaged_helmet_stock_d02.jpg","d03":"damaged_helmet_stock_d03.jpg","d04":"damaged_helmet_stock_d04.jpg","d05":"damaged_helmet_stock_d05.jpg","d06":"damaged_helmet_stock_d06.jpg","d07":"damaged_helmet_stock_d07.jpg","d08":"damaged_helmet_stock_d08.jpg","d09":"damaged_helmet_stock_d09.jpg"}},"dragon":{"converge":{"d00":"dragon_converge_d00.jpg","d01":"dragon_converge_d01.jpg","d02":"dragon_converge_d02.jpg","d03":"dragon_converge_d03.jpg","d04":"dragon_converge_d04.jpg","d05":"dragon_converge_d05.jpg","d06":"dragon_converge_d06.jpg","d07":"dragon_converge_d07.jpg","d08":"dragon_converge_d08.jpg","d09":"dragon_converge_d09.jpg"},"diffsimp":{"d00":"dragon_diffsimp_d00.jpg","d01":"dragon_diffsimp_d01.jpg","d02":"dragon_diffsimp_d02.jpg","d03":"dragon_diffsimp_d03.jpg","d04":"dragon_diffsimp_d04.jpg","d05":"dragon_diffsimp_d05.jpg","d06":"dragon_diffsimp_d06.jpg","d07":"dragon_diffsimp_d07.jpg","d08":"dragon_diffsimp_d08.jpg","d09":"dragon_diffsimp_d09.jpg"},"stock":{"d00":"dragon_stock_d00.jpg","d01":"dragon_stock_d01.jpg","d02":"dragon_stock_d02.jpg","d03":"dragon_stock_d03.jpg","d04":"dragon_stock_d04.jpg","d05":"dragon_stock_d05.jpg","d06":"dragon_stock_d06.jpg","d07":"dragon_stock_d07.jpg","d08":"dragon_stock_d08.jpg","d09":"dragon_stock_d09.jpg"}},"dragon_full":{"converge":{"d00":"dragon_full_converge_d00.jpg","d01":"dragon_full_converge_d01.jpg","d02":"dragon_full_converge_d02.jpg","d03":"dragon_full_converge_d03.jpg","d04":"dragon_full_converge_d04.jpg","d05":"dragon_full_converge_d05.jpg","d06":"dragon_full_converge_d06.jpg","d07":"dragon_full_converge_d07.jpg","d08":"dragon_full_converge_d08.jpg","d09":"dragon_full_converge_d09.jpg"},"stock":{"d00":"dragon_full_stock_d00.jpg","d01":"dragon_full_stock_d01.jpg","d02":"dragon_full_stock_d02.jpg","d03":"dragon_full_stock_d03.jpg","d04":"dragon_full_stock_d04.jpg","d05":"dragon_full_stock_d05.jpg","d06":"dragon_full_stock_d06.jpg","d07":"dragon_full_stock_d07.jpg","d08":"dragon_full_stock_d08.jpg","d09":"dragon_full_stock_d09.jpg"}},"fandisk":{"converge":{"d00":"fandisk_converge_d00.jpg","d01":"fandisk_converge_d01.jpg","d02":"fandisk_converge_d02.jpg","d03":"fandisk_converge_d03.jpg","d04":"fandisk_converge_d04.jpg","d05":"fandisk_converge_d05.jpg","d06":"fandisk_converge_d06.jpg","d07":"fandisk_converge_d07.jpg","d08":"fandisk_converge_d08.jpg","d09":"fandisk_converge_d09.jpg"},"diffsimp":{"d00":"fandisk_diffsimp_d00.jpg","d01":"fandisk_diffsimp_d01.jpg","d02":"fandisk_diffsimp_d02.jpg","d03":"fandisk_diffsimp_d03.jpg","d04":"fandisk_diffsimp_d04.jpg","d05":"fandisk_diffsimp_d05.jpg","d06":"fandisk_diffsimp_d06.jpg","d07":"fandisk_diffsimp_d07.jpg","d08":"fandisk_diffsimp_d08.jpg","d09":"fandisk_diffsimp_d09.jpg"},"stock":{"d00":"fandisk_stock_d00.jpg","d01":"fandisk_stock_d01.jpg","d02":"fandisk_stock_d02.jpg","d03":"fandisk_stock_d03.jpg","d04":"fandisk_stock_d04.jpg","d05":"fandisk_stock_d05.jpg","d06":"fandisk_stock_d06.jpg","d07":"fandisk_stock_d07.jpg","d08":"fandisk_stock_d08.jpg","d09":"fandisk_stock_d09.jpg"}},"hakone":{"converge":{"d00":"hakone_converge_d00.jpg","d01":"hakone_converge_d01.jpg","d02":"hakone_converge_d02.jpg","d03":"hakone_converge_d03.jpg","d04":"hakone_converge_d04.jpg","d05":"hakone_converge_d05.jpg","d06":"hakone_converge_d06.jpg","d07":"hakone_converge_d07.jpg","d08":"hakone_converge_d08.jpg","d09":"hakone_converge_d09.jpg"},"stock":{"d00":"hakone_stock_d00.jpg","d01":"hakone_stock_d01.jpg","d02":"hakone_stock_d02.jpg","d03":"hakone_stock_d03.jpg","d04":"hakone_stock_d04.jpg","d05":"hakone_stock_d05.jpg","d06":"hakone_stock_d06.jpg","d07":"hakone_stock_d07.jpg","d08":"hakone_stock_d08.jpg","d09":"hakone_stock_d09.jpg"}},"happy_buddha":{"converge":{"d00":"happy_buddha_converge_d00.jpg","d01":"happy_buddha_converge_d01.jpg","d02":"happy_buddha_converge_d02.jpg","d03":"happy_buddha_converge_d03.jpg","d04":"happy_buddha_converge_d04.jpg","d05":"happy_buddha_converge_d05.jpg","d06":"happy_buddha_converge_d06.jpg","d07":"happy_buddha_converge_d07.jpg","d08":"happy_buddha_converge_d08.jpg","d09":"happy_buddha_converge_d09.jpg"},"stock":{"d00":"happy_buddha_stock_d00.jpg","d01":"happy_buddha_stock_d01.jpg","d02":"happy_buddha_stock_d02.jpg","d03":"happy_buddha_stock_d03.jpg","d04":"happy_buddha_stock_d04.jpg","d05":"happy_buddha_stock_d05.jpg","d06":"happy_buddha_stock_d06.jpg","d07":"happy_buddha_stock_d07.jpg","d08":"happy_buddha_stock_d08.jpg","d09":"happy_buddha_stock_d09.jpg"}},"homer":{"converge":{"d00":"homer_converge_d00.jpg","d01":"homer_converge_d01.jpg","d02":"homer_converge_d02.jpg","d03":"homer_converge_d03.jpg","d04":"homer_converge_d04.jpg","d05":"homer_converge_d05.jpg","d06":"homer_converge_d06.jpg","d07":"homer_converge_d07.jpg","d08":"homer_converge_d08.jpg","d09":"homer_converge_d09.jpg"},"diffsimp":{"d00":"homer_diffsimp_d00.jpg","d01":"homer_diffsimp_d01.jpg","d02":"homer_diffsimp_d02.jpg","d03":"homer_diffsimp_d03.jpg","d04":"homer_diffsimp_d04.jpg","d05":"homer_diffsimp_d05.jpg","d06":"homer_diffsimp_d06.jpg","d07":"homer_diffsimp_d07.jpg","d08":"homer_diffsimp_d08.jpg","d09":"homer_diffsimp_d09.jpg"},"stock":{"d00":"homer_stock_d00.jpg","d01":"homer_stock_d01.jpg","d02":"homer_stock_d02.jpg","d03":"homer_stock_d03.jpg","d04":"homer_stock_d04.jpg","d05":"homer_stock_d05.jpg","d06":"homer_stock_d06.jpg","d07":"homer_stock_d07.jpg","d08":"homer_stock_d08.jpg","d09":"homer_stock_d09.jpg"}},"horse":{"converge":{"d00":"horse_converge_d00.jpg","d01":"horse_converge_d01.jpg","d02":"horse_converge_d02.jpg","d03":"horse_converge_d03.jpg","d04":"horse_converge_d04.jpg","d05":"horse_converge_d05.jpg","d06":"horse_converge_d06.jpg","d07":"horse_converge_d07.jpg","d08":"horse_converge_d08.jpg","d09":"horse_converge_d09.jpg"},"diffsimp":{"d00":"horse_diffsimp_d00.jpg","d01":"horse_diffsimp_d01.jpg","d02":"horse_diffsimp_d02.jpg","d03":"horse_diffsimp_d03.jpg","d04":"horse_diffsimp_d04.jpg","d05":"horse_diffsimp_d05.jpg","d06":"horse_diffsimp_d06.jpg","d07":"horse_diffsimp_d07.jpg","d08":"horse_diffsimp_d08.jpg","d09":"horse_diffsimp_d09.jpg"},"stock":{"d00":"horse_stock_d00.jpg","d01":"horse_stock_d01.jpg","d02":"horse_stock_d02.jpg","d03":"horse_stock_d03.jpg","d04":"horse_stock_d04.jpg","d05":"horse_stock_d05.jpg","d06":"horse_stock_d06.jpg","d07":"horse_stock_d07.jpg","d08":"horse_stock_d08.jpg","d09":"horse_stock_d09.jpg"}},"maxplanck":{"converge":{"d00":"maxplanck_converge_d00.jpg","d01":"maxplanck_converge_d01.jpg","d02":"maxplanck_converge_d02.jpg","d03":"maxplanck_converge_d03.jpg","d04":"maxplanck_converge_d04.jpg","d05":"maxplanck_converge_d05.jpg","d06":"maxplanck_converge_d06.jpg","d07":"maxplanck_converge_d07.jpg","d08":"maxplanck_converge_d08.jpg","d09":"maxplanck_converge_d09.jpg"},"diffsimp":{"d00":"maxplanck_diffsimp_d00.jpg","d01":"maxplanck_diffsimp_d01.jpg","d02":"maxplanck_diffsimp_d02.jpg","d03":"maxplanck_diffsimp_d03.jpg","d04":"maxplanck_diffsimp_d04.jpg","d05":"maxplanck_diffsimp_d05.jpg","d06":"maxplanck_diffsimp_d06.jpg","d07":"maxplanck_diffsimp_d07.jpg","d08":"maxplanck_diffsimp_d08.jpg","d09":"maxplanck_diffsimp_d09.jpg"},"stock":{"d00":"maxplanck_stock_d00.jpg","d01":"maxplanck_stock_d01.jpg","d02":"maxplanck_stock_d02.jpg","d03":"maxplanck_stock_d03.jpg","d04":"maxplanck_stock_d04.jpg","d05":"maxplanck_stock_d05.jpg","d06":"maxplanck_stock_d06.jpg","d07":"maxplanck_stock_d07.jpg","d08":"maxplanck_stock_d08.jpg","d09":"maxplanck_stock_d09.jpg"}},"nefertiti":{"converge":{"d00":"nefertiti_converge_d00.jpg","d01":"nefertiti_converge_d01.jpg","d02":"nefertiti_converge_d02.jpg","d03":"nefertiti_converge_d03.jpg","d04":"nefertiti_converge_d04.jpg","d05":"nefertiti_converge_d05.jpg","d06":"nefertiti_converge_d06.jpg","d07":"nefertiti_converge_d07.jpg","d08":"nefertiti_converge_d08.jpg","d09":"nefertiti_converge_d09.jpg"},"diffsimp":{"d00":"nefertiti_diffsimp_d00.jpg","d01":"nefertiti_diffsimp_d01.jpg","d02":"nefertiti_diffsimp_d02.jpg","d03":"nefertiti_diffsimp_d03.jpg","d04":"nefertiti_diffsimp_d04.jpg","d05":"nefertiti_diffsimp_d05.jpg","d06":"nefertiti_diffsimp_d06.jpg","d07":"nefertiti_diffsimp_d07.jpg","d08":"nefertiti_diffsimp_d08.jpg","d09":"nefertiti_diffsimp_d09.jpg"},"stock":{"d00":"nefertiti_stock_d00.jpg","d01":"nefertiti_stock_d01.jpg","d02":"nefertiti_stock_d02.jpg","d03":"nefertiti_stock_d03.jpg","d04":"nefertiti_stock_d04.jpg","d05":"nefertiti_stock_d05.jpg","d06":"nefertiti_stock_d06.jpg","d07":"nefertiti_stock_d07.jpg","d08":"nefertiti_stock_d08.jpg","d09":"nefertiti_stock_d09.jpg"}},"sheen_chair":{"converge":{"d00":"sheen_chair_converge_d00.jpg","d01":"sheen_chair_converge_d01.jpg","d02":"sheen_chair_converge_d02.jpg","d03":"sheen_chair_converge_d03.jpg","d04":"sheen_chair_converge_d04.jpg","d05":"sheen_chair_converge_d05.jpg","d06":"sheen_chair_converge_d06.jpg","d07":"sheen_chair_converge_d07.jpg","d08":"sheen_chair_converge_d08.jpg","d09":"sheen_chair_converge_d09.jpg"},"diffsimp":{"d00":"sheen_chair_diffsimp_d00.jpg","d01":"sheen_chair_diffsimp_d01.jpg","d02":"sheen_chair_diffsimp_d02.jpg","d03":"sheen_chair_diffsimp_d03.jpg","d04":"sheen_chair_diffsimp_d04.jpg","d05":"sheen_chair_diffsimp_d05.jpg","d06":"sheen_chair_diffsimp_d06.jpg","d07":"sheen_chair_diffsimp_d07.jpg","d08":"sheen_chair_diffsimp_d08.jpg","d09":"sheen_chair_diffsimp_d09.jpg"},"stock":{"d00":"sheen_chair_stock_d00.jpg","d01":"sheen_chair_stock_d01.jpg","d02":"sheen_chair_stock_d02.jpg","d03":"sheen_chair_stock_d03.jpg","d04":"sheen_chair_stock_d04.jpg","d05":"sheen_chair_stock_d05.jpg","d06":"sheen_chair_stock_d06.jpg","d07":"sheen_chair_stock_d07.jpg","d08":"sheen_chair_stock_d08.jpg","d09":"sheen_chair_stock_d09.jpg"}},"spot":{"converge":{"d00":"spot_converge_d00.jpg","d01":"spot_converge_d01.jpg","d02":"spot_converge_d02.jpg","d03":"spot_converge_d03.jpg","d04":"spot_converge_d04.jpg","d05":"spot_converge_d05.jpg","d06":"spot_converge_d06.jpg","d07":"spot_converge_d07.jpg","d08":"spot_converge_d08.jpg","d09":"spot_converge_d09.jpg"},"diffsimp":{"d00":"spot_diffsimp_d00.jpg","d01":"spot_diffsimp_d01.jpg","d02":"spot_diffsimp_d02.jpg","d03":"spot_diffsimp_d03.jpg","d04":"spot_diffsimp_d04.jpg","d05":"spot_diffsimp_d05.jpg","d06":"spot_diffsimp_d06.jpg","d07":"spot_diffsimp_d07.jpg","d08":"spot_diffsimp_d08.jpg","d09":"spot_diffsimp_d09.jpg"},"stock":{"d00":"spot_stock_d00.jpg","d01":"spot_stock_d01.jpg","d02":"spot_stock_d02.jpg","d03":"spot_stock_d03.jpg","d04":"spot_stock_d04.jpg","d05":"spot_stock_d05.jpg","d06":"spot_stock_d06.jpg","d07":"spot_stock_d07.jpg","d08":"spot_stock_d08.jpg","d09":"spot_stock_d09.jpg"}},"teapot":{"converge":{"d00":"teapot_converge_d00.jpg","d01":"teapot_converge_d01.jpg","d02":"teapot_converge_d02.jpg","d03":"teapot_converge_d03.jpg","d04":"teapot_converge_d04.jpg","d05":"teapot_converge_d05.jpg","d06":"teapot_converge_d06.jpg","d07":"teapot_converge_d07.jpg","d08":"teapot_converge_d08.jpg","d09":"teapot_converge_d09.jpg"},"diffsimp":{"d00":"teapot_diffsimp_d00.jpg","d01":"teapot_diffsimp_d01.jpg","d02":"teapot_diffsimp_d02.jpg","d03":"teapot_diffsimp_d03.jpg","d04":"teapot_diffsimp_d04.jpg","d05":"teapot_diffsimp_d05.jpg","d06":"teapot_diffsimp_d06.jpg","d07":"teapot_diffsimp_d07.jpg","d08":"teapot_diffsimp_d08.jpg","d09":"teapot_diffsimp_d09.jpg"},"stock":{"d00":"teapot_stock_d00.jpg","d01":"teapot_stock_d01.jpg","d02":"teapot_stock_d02.jpg","d03":"teapot_stock_d03.jpg","d04":"teapot_stock_d04.jpg","d05":"teapot_stock_d05.jpg","d06":"teapot_stock_d06.jpg","d07":"teapot_stock_d07.jpg","d08":"teapot_stock_d08.jpg","d09":"teapot_stock_d09.jpg"}}};
+
+const arms = ['stock','diffsimp','converge'];
+
+function candidates(filename) {
+  // Local layouts (desktop / good file managers):
+  // 1) frames/ next to HTML  2) JPGs flattened next to HTML
+  // Absolute CDN last so Android content:// / file:// still shows images over HTTPS.
+  return [
+    'frames/' + filename,
+    './frames/' + filename,
+    filename,
+    CDN_BASE + '/frames/' + filename,
+  ];
+}
+
+function setImage(img, filename, meta) {
+  if (!filename) {
+    img.removeAttribute('src');
+    meta.textContent = '(no frame — skipped or dense-cut cap)';
+    return false;
+  }
+  const urls = candidates(filename);
+  let i = 0;
+  const tryNext = () => {
+    if (i >= urls.length) {
+      meta.textContent = filename + ' (failed to load)';
+      return;
+    }
+    const url = urls[i++];
+    img.onerror = tryNext;
+    img.onload = () => {
+      img.onerror = null;
+      meta.textContent = filename + (url.startsWith('http') ? ' · via CDN' : '');
+    };
+    img.src = url;
+  };
+  tryNext();
+  return true;
+}
+
+function refresh(){
+  const mesh = document.getElementById('mesh').value;
+  const di = String(document.getElementById('dist').value).padStart(2,'0');
+  document.getElementById('distLabel').textContent = 'd'+di;
+  let found=0;
+  for (const arm of arms){
+    const img = document.getElementById('img_'+arm);
+    const meta = document.getElementById('meta_'+arm);
+    const filename = (((FRAMES[mesh]||{})[arm]||{})['d'+di]);
+    if (setImage(img, filename, meta)) found++;
+  }
+  document.getElementById('status').textContent = found + '/3 frames';
+}
+document.getElementById('mesh').addEventListener('change', refresh);
+document.getElementById('dist').addEventListener('input', refresh);
+refresh();
+</script>
+</body>
+</html>
