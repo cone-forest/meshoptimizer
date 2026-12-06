@@ -1,0 +1,22 @@
+name: diffsimp-quality-gates
+
+on:
+  pull_request:
+    paths:
+      - 'research/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/diffsimp-quality-gates.yml'
+
+jobs:
+  quality-gates:
+    runs-on: ubuntu-latest
+    env:
+      CXX: g++
+    steps:
+      - uses: actions/checkout@v6
+      - name: configure
+        run: cmake -S . -B build/diffsimp -DMESHOPT_BUILD_DIFFSIMP=ON
+      - name: build
+        run: cmake --build build/diffsimp --target clusterlod_quality_gates clusterlod_diffsimp_test clusterlod_hierarchy_search clusterlod_bake -j$(nproc)
+      - name: run quality gates
+        run: cmake --build build/diffsimp --target clusterlod_quality_gates

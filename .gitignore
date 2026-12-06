@@ -17,3 +17,6 @@ compile_commands.json
 /data/
 /*.log
 /perf.data*
+
+# Downloaded large evaluation meshes (see research/meshes/README.md)
+/research/meshes/large/
