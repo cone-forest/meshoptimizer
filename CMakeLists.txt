@@ -333,6 +333,12 @@ if(MESHOPT_BUILD_DIFFSIMP)
     target_include_directories(clusterlod_hierarchy_search PRIVATE demo src research)
     target_link_libraries(clusterlod_hierarchy_search PRIVATE clusterlod_diffsimp meshoptimizer)
 
+    add_executable(clusterlod_visual_validate
+        research/clusterlod_visual_validate.cpp)
+    set_target_properties(clusterlod_visual_validate PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_visual_validate PRIVATE demo src research)
+    target_link_libraries(clusterlod_visual_validate PRIVATE clusterlod_diffsimp meshoptimizer)
+
     add_custom_target(clusterlod_quality_gates
         COMMAND ${CMAKE_COMMAND} -E env "BUILD_DIR=${CMAKE_BINARY_DIR}"
             bash ${CMAKE_CURRENT_SOURCE_DIR}/research/run_quality_gates.sh
