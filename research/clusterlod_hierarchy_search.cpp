@@ -666,12 +666,58 @@ static bool isPhaseAB(const char* phase)
 static bool isPhaseStructural(const char* phase)
 {
 	return strcmp(phase, "C") == 0 || strcmp(phase, "D") == 0 || strcmp(phase, "G") == 0 ||
-	       strcmp(phase, "CD") == 0 || strcmp(phase, "CDG") == 0;
+	       strcmp(phase, "CD") == 0 || strcmp(phase, "CDG") == 0 || strcmp(phase, "CB") == 0 ||
+	       strcmp(phase, "R") == 0 || strcmp(phase, "F") == 0;
+}
+
+// Round-two Track C / near-miss parents used as recovery seeds (R/F/CB).
+static void pushRecoveryParents(std::vector<SearchKnobs>& parents)
+{
+	SearchKnobs def = defaultKnobs();
+	auto add = [&](size_t mt, bool spatial, float fill, float split, size_t part = 16) {
+		SearchKnobs k = def;
+		k.max_triangles = mt;
+		k.cluster_spatial = spatial;
+		k.cluster_fill_weight = spatial ? fill : 0.f;
+		k.cluster_split_factor = split;
+		k.partition_size = part;
+		parents.push_back(k);
+	};
+	// Stock Track C speed frontier (~2928 cut tris @ thr2)
+	add(96, true, 0.5f, 2.0f);
+	add(64, true, 0.5f, 2.0f);
+	add(64, true, 0.9f, 2.0f);
+	// Stock near-miss Q1 (~3592): max_triangles=64, non-spatial
+	add(64, false, 0.f, 2.0f);
+	// DiffSimp Track C Q1/Q2 parents (~2924–2926)
+	add(128, true, 0.5f, 4.0f);
+	add(128, true, 0.5f, 2.0f);
+	add(64, true, 0.9f, 2.0f);
+	add(64, true, 0.5f, 2.0f);
+	add(96, true, 0.5f, 2.0f);
+}
+
+static void crossSimplifyError(const SearchKnobs& base, std::vector<SearchKnobs>& grid,
+    const float* ratios, size_t n_ratios, const float* merge_prev, size_t n_mp, const float* merge_add, size_t n_ma)
+{
+	for (size_t ri = 0; ri < n_ratios; ++ri)
+		for (size_t mpi = 0; mpi < n_mp; ++mpi)
+			for (size_t mai = 0; mai < n_ma; ++mai)
+			{
+				SearchKnobs k = base;
+				k.simplify_ratio = ratios[ri];
+				k.simplify_error_merge_previous = merge_prev[mpi];
+				k.simplify_error_merge_additive = merge_add[mai];
+				grid.push_back(k);
+			}
 }
 
 // Track C: alternative clustering (matched partition defaults).
 // Track D: group partitioning (matched cluster/simplify defaults).
 // Track G: local one-factor repair around defaults (matched controls for D1 parents).
+// Track CB: clustering parents × simplify/error recovery (matched triangle-budget axis via ratio).
+// Track R: recovery neighborhood around round-two Q1/Q2 Track C parents.
+// Track F: error-recalibration only on fixed structural parents (no dishonest metadata edits).
 static std::vector<SearchKnobs> generateGrid(const char* phase)
 {
 	const size_t part_sizes[] = {8, 16, 24};
@@ -688,9 +734,73 @@ static std::vector<SearchKnobs> generateGrid(const char* phase)
 	const bool doC = strcmp(phase, "C") == 0 || strcmp(phase, "CD") == 0 || strcmp(phase, "CDG") == 0;
 	const bool doD = strcmp(phase, "D") == 0 || strcmp(phase, "CD") == 0 || strcmp(phase, "CDG") == 0;
 	const bool doG = strcmp(phase, "G") == 0 || strcmp(phase, "CDG") == 0;
+	const bool doCB = strcmp(phase, "CB") == 0;
+	const bool doR = strcmp(phase, "R") == 0;
+	const bool doF = strcmp(phase, "F") == 0;
 
 	SearchKnobs def = defaultKnobs();
 	std::vector<SearchKnobs> grid;
+
+	if (doCB || doR || doF)
+	{
+		std::vector<SearchKnobs> parents;
+		pushRecoveryParents(parents);
+		if (doCB)
+		{
+			const float cb_ratios[] = {0.4f, 0.5f, 0.55f, 0.6f};
+			const float cb_mp[] = {1.0f, 1.15f, 1.25f, 1.5f, 2.0f};
+			const float cb_ma[] = {0.0f, 0.05f, 0.1f, 0.2f};
+			// Prefer aggressive clustering bases (spatial) for CB recovery.
+			for (const SearchKnobs& p : parents)
+			{
+				if (!p.cluster_spatial && p.max_triangles != 64)
+					continue;
+				crossSimplifyError(p, grid, cb_ratios, sizeof(cb_ratios) / sizeof(cb_ratios[0]), cb_mp,
+				    sizeof(cb_mp) / sizeof(cb_mp[0]), cb_ma, sizeof(cb_ma) / sizeof(cb_ma[0]));
+			}
+		}
+		if (doR)
+		{
+			const float r_ratios[] = {0.4f, 0.5f, 0.55f, 0.6f};
+			const float r_mp[] = {1.0f, 1.1f, 1.25f, 1.5f, 2.0f};
+			const float r_ma[] = {0.0f, 0.05f, 0.1f, 0.2f};
+			const size_t r_parts[] = {12, 16, 20, 24};
+			for (const SearchKnobs& p : parents)
+			{
+				crossSimplifyError(p, grid, r_ratios, sizeof(r_ratios) / sizeof(r_ratios[0]), r_mp,
+				    sizeof(r_mp) / sizeof(r_mp[0]), r_ma, sizeof(r_ma) / sizeof(r_ma[0]));
+				for (size_t ps : r_parts)
+				{
+					if (ps == p.partition_size)
+						continue;
+					SearchKnobs k = p;
+					k.partition_size = ps;
+					// Keep default simplify; partition-only local repair around parent.
+					grid.push_back(k);
+					k.simplify_error_merge_previous = 1.25f;
+					grid.push_back(k);
+					k.simplify_error_merge_previous = 1.5f;
+					k.simplify_error_merge_additive = 0.1f;
+					grid.push_back(k);
+				}
+			}
+		}
+		if (doF)
+		{
+			const float f_mp[] = {1.0f, 1.1f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f};
+			const float f_ma[] = {0.0f, 0.02f, 0.05f, 0.1f, 0.15f, 0.2f, 0.3f};
+			for (const SearchKnobs& p : parents)
+				for (float mp : f_mp)
+					for (float ma : f_ma)
+					{
+						SearchKnobs k = p;
+						k.simplify_error_merge_previous = mp;
+						k.simplify_error_merge_additive = ma;
+						grid.push_back(k);
+					}
+		}
+		return grid;
+	}
 
 	if (doC || doD || doG)
 	{
@@ -1561,6 +1671,8 @@ struct RefineChainJson
 {
 	bool enabled;
 	int steps;
+	int passes;
+	float lr_scale;
 	bool applied;
 	std::string skip_reason;
 	float L_before;
@@ -2034,12 +2146,15 @@ static bool refineChainOnBake(
     const MeshData& mesh,
     const SearchKnobs& knobs,
     int steps,
+    float lr_scale,
     float& L_before,
     float& L_after,
     Metrics after_thr[3])
 {
 	if (steps < 0)
 		steps = 0;
+	if (!(lr_scale > 0.f))
+		lr_scale = 1.f;
 
 	clodConfig cfg = knobsToConfig(knobs);
 	std::vector<diffsimp_History*> histories;
@@ -2158,8 +2273,8 @@ static bool refineChainOnBake(
 	lctx.ref_hits = &ref_hits;
 	lctx.vertex_count = nv;
 
-	clodChainOptimizeConfig ocfg = clodChainOptimizeDefaultConfig(steps, kRefineLrFrac * radius);
-	ocfg.max_vertex_step = 0.02f * radius;
+	clodChainOptimizeConfig ocfg = clodChainOptimizeDefaultConfig(steps, kRefineLrFrac * lr_scale * radius);
+	ocfg.max_vertex_step = 0.02f * lr_scale * radius;
 	ocfg.anchor_weight = 0.f;
 	ocfg.max_backtracks = 6;
 	ocfg.replay_parents = 1;
@@ -2280,17 +2395,116 @@ static void applyTimingsToCandidate(
 	}
 }
 
+static bool loadKnobsJson(const char* path, std::vector<SearchKnobs>& out, std::string& err)
+{
+	std::string text;
+	if (!readFileText(path, text, err))
+		return false;
+	JParser parser(text);
+	JVal root;
+	if (!parser.parse(root))
+	{
+		err = parser.err.empty() ? "knobs-json parse failed" : parser.err;
+		return false;
+	}
+	const JVal* arr = &root;
+	if (root.type == JType::Object)
+	{
+		if (const JVal* configs = root.get("configs"))
+			arr = configs;
+		else if (const JVal* knobs = root.get("knobs"))
+			arr = knobs;
+		else
+		{
+			err = "knobs-json object needs configs/knobs array";
+			return false;
+		}
+	}
+	if (arr->type != JType::Array)
+	{
+		err = "knobs-json must be an array or {configs:[...]}";
+		return false;
+	}
+	out.clear();
+	for (const JVal& item : arr->arr)
+	{
+		if (item.type != JType::Object)
+		{
+			err = "knobs-json entry must be object";
+			return false;
+		}
+		SearchKnobs k = defaultKnobs();
+		auto readNum = [&](const char* key, bool& present, double& dst) {
+			present = false;
+			if (const JVal* v = item.get(key))
+			{
+				double x;
+				if (jNumber(v, x))
+				{
+					present = true;
+					dst = x;
+				}
+			}
+		};
+		auto boolean = [&](const char* key, bool& dst) {
+			if (const JVal* v = item.get(key))
+			{
+				if (v->type == JType::Bool)
+					dst = v->b;
+				else
+				{
+					double x;
+					if (jNumber(v, x))
+						dst = x != 0.0;
+				}
+			}
+		};
+		bool present = false;
+		double tmp = 0;
+		readNum("partition_size", present, tmp);
+		if (present)
+			k.partition_size = size_t(tmp);
+		boolean("partition_spatial", k.partition_spatial);
+		boolean("partition_sort", k.partition_sort);
+		readNum("max_triangles", present, tmp);
+		if (present)
+			k.max_triangles = size_t(tmp);
+		boolean("cluster_spatial", k.cluster_spatial);
+		readNum("cluster_fill_weight", present, tmp);
+		if (present)
+			k.cluster_fill_weight = float(tmp);
+		readNum("cluster_split_factor", present, tmp);
+		if (present)
+			k.cluster_split_factor = float(tmp);
+		readNum("simplify_ratio", present, tmp);
+		if (present)
+			k.simplify_ratio = float(tmp);
+		readNum("simplify_threshold", present, tmp);
+		if (present)
+			k.simplify_threshold = float(tmp);
+		readNum("simplify_error_merge_previous", present, tmp);
+		if (present)
+			k.simplify_error_merge_previous = float(tmp);
+		readNum("simplify_error_merge_additive", present, tmp);
+		if (present)
+			k.simplify_error_merge_additive = float(tmp);
+		out.push_back(k);
+	}
+	return true;
+}
+
 static void usage()
 {
 	fprintf(stderr,
 	    "usage: clusterlod_hierarchy_search --obj path[,path...] [--obj path] --method stock|diffsimp|both\n"
-	    "       --phase A|B|AB|C|D|G|CD|CDG --floors-json path --out-json path [--max-candidates N] [--seed N]\n"
-	    "       [--export-cut-dir path] [--timings-json path] [--alpha A] [--beta B] [--timings-required]\n"
-	    "       [--refine-chain] [--refine-steps N] [--refine-on q0|q1|q2]\n"
+	    "       --phase A|B|AB|C|D|G|CD|CDG|CB|R|F --floors-json path --out-json path [--max-candidates N] [--seed N]\n"
+	    "       [--knobs-json path] [--export-cut-dir path] [--timings-json path] [--alpha A] [--beta B] [--timings-required]\n"
+	    "       [--refine-chain] [--refine-steps N] [--refine-passes N] [--refine-lr-scale S] [--refine-on q0|q1|q2]\n"
 	    "       [--q1-eps E] [--q2-eps E] [--q1-depth-slack-mult M] [--q1-normal-slack-mult M]\n"
 	    "\n"
 	    "Search method: nested cartesian grid truncated by --max-candidates.\n"
 	    "Candidate id 0 is always clodDefaultConfig(128). Optional --seed shuffles the remaining grid.\n"
+	    "--knobs-json replaces the phase grid with an explicit config list (default still prepended).\n"
 	    "\n"
 	    "Phase A (outer to inner): partition_size {8,16,24}, partition_spatial {true,false},\n"
 	    "  max_triangles {64,128} (max_vertices=max_triangles, min_triangles=max_triangles/3),\n"
@@ -2303,6 +2517,9 @@ static void usage()
 	    "Phase D (group partitioning, matched cluster/simplify defaults): partition_size {4..32},\n"
 	    "  partition_spatial, partition_sort.\n"
 	    "Phase G (local one-knob repair around defaults; use with DiffSimp --refine-on q1|q2 for D1).\n"
+	    "Phase CB: Track C parents × simplify/error recovery (matched-budget axis via simplify_ratio).\n"
+	    "Phase R: recovery neighborhood around round-two Q1/Q2 Track C / near-miss parents.\n"
+	    "Phase F: error-recalibration sweep on fixed structural parents (conservative merge knobs).\n"
 	    "CD / CDG combine structural tracks.\n"
 	    "\n"
 	    "Quality gates (reject_reason prefixes dagOk:/seamsUnmoved:/stuck_rate:/iou:/depth_mae:/normal_deg:/hausdorff:):\n"
@@ -2318,7 +2535,9 @@ static void usage()
 	    "  Q2 = hard-valid + mean IoU regression <= --q2-eps (default 0.030); tails 0.06/0.12.\n"
 	    "  beyond/invalid = outside envelopes or hard-fail.\n"
 	    "\n"
-	    "--timings-json / --refine-chain: see prior docs; --refine-on q0|q1|q2 picks DiffSimp parent.\n");
+	    "--timings-json / --refine-chain: see prior docs; --refine-on q0|q1|q2 picks DiffSimp parent.\n"
+	    "--refine-passes repeats Approach 1.5 with the same steps (schedule exploration).\n"
+	    "--refine-lr-scale scales step size / max vertex move (default 1.0; try 0.25–0.5 for gentler recovery).\n");
 }
 
 int main(int argc, char** argv)
@@ -2330,6 +2549,7 @@ int main(int argc, char** argv)
 	const char* out_json = NULL;
 	const char* export_cut_dir = NULL;
 	const char* timings_path = NULL;
+	const char* knobs_json_path = NULL;
 	int max_candidates = 0;
 	bool seed_set = false;
 	unsigned seed = 0;
@@ -2338,6 +2558,8 @@ int main(int argc, char** argv)
 	bool timings_required = false;
 	bool refine_chain = false;
 	int refine_steps = 10;
+	int refine_passes = 1;
+	float refine_lr_scale = 1.f;
 	const char* refine_on = "q0"; // q0|q1|q2
 	double q1_eps = 0.005;
 	double q2_eps = 0.030;
@@ -2363,6 +2585,8 @@ int main(int argc, char** argv)
 			seed = (unsigned)strtoul(argv[++i], NULL, 10);
 			seed_set = true;
 		}
+		else if (strcmp(argv[i], "--knobs-json") == 0 && i + 1 < argc)
+			knobs_json_path = argv[++i];
 		else if (strcmp(argv[i], "--export-cut-dir") == 0 && i + 1 < argc)
 			export_cut_dir = argv[++i];
 		else if (strcmp(argv[i], "--timings-json") == 0 && i + 1 < argc)
@@ -2377,6 +2601,10 @@ int main(int argc, char** argv)
 			refine_chain = true;
 		else if (strcmp(argv[i], "--refine-steps") == 0 && i + 1 < argc)
 			refine_steps = atoi(argv[++i]);
+		else if (strcmp(argv[i], "--refine-passes") == 0 && i + 1 < argc)
+			refine_passes = atoi(argv[++i]);
+		else if (strcmp(argv[i], "--refine-lr-scale") == 0 && i + 1 < argc)
+			refine_lr_scale = float(strtod(argv[++i], NULL));
 		else if (strcmp(argv[i], "--refine-on") == 0 && i + 1 < argc)
 			refine_on = argv[++i];
 		else if (strcmp(argv[i], "--q1-eps") == 0 && i + 1 < argc)
@@ -2406,7 +2634,7 @@ int main(int argc, char** argv)
 	}
 	if (!isPhaseAB(phase) && !isPhaseStructural(phase))
 	{
-		fprintf(stderr, "invalid --phase %s (want A|B|AB|C|D|G|CD|CDG)\n", phase);
+		fprintf(stderr, "invalid --phase %s (want A|B|AB|C|D|G|CD|CDG|CB|R|F)\n", phase);
 		return 1;
 	}
 	if (!(q1_depth_slack_mult > 0.0) || !(q1_normal_slack_mult > 0.0))
@@ -2493,7 +2721,31 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	std::vector<SearchKnobs> configs = generateCandidates(phase, max_candidates, seed_set, seed);
+	std::vector<SearchKnobs> configs;
+	if (knobs_json_path)
+	{
+		std::string knobs_err;
+		std::vector<SearchKnobs> loaded;
+		if (!loadKnobsJson(knobs_json_path, loaded, knobs_err))
+		{
+			fprintf(stderr, "%s\n", knobs_err.c_str());
+			return 1;
+		}
+		SearchKnobs def = defaultKnobs();
+		configs.push_back(def);
+		for (const SearchKnobs& k : loaded)
+		{
+			if (knobsEqual(k, def))
+				continue;
+			configs.push_back(k);
+			if (max_candidates > 0 && int(configs.size()) >= max_candidates)
+				break;
+		}
+		fprintf(stderr, "hierarchy search: loaded %zu knob config(s) from %s (phase %s ignored for grid)\n",
+		    configs.size(), knobs_json_path, phase);
+	}
+	else
+		configs = generateCandidates(phase, max_candidates, seed_set, seed);
 	fprintf(stderr, "hierarchy search: %zu config(s), %zu method(s), %zu mesh(es), phase %s\n",
 	    configs.size(), methods.size(), meshes.size(), phase);
 
@@ -2769,6 +3021,8 @@ int main(int argc, char** argv)
 	RefineChainJson refine = {};
 	refine.enabled = refine_chain;
 	refine.steps = refine_steps;
+	refine.passes = refine_passes;
+	refine.lr_scale = refine_lr_scale;
 	refine.applied = false;
 	refine.has_gates_ok = false;
 	refine.gates_ok = false;
@@ -2795,10 +3049,14 @@ int main(int argc, char** argv)
 			refine.skip_reason = "winner method is not diffsimp; refine-chain needs DiffSimp histories";
 		else if (refine_steps <= 0)
 			refine.skip_reason = "refine-steps <= 0";
+		else if (refine_passes <= 0)
+			refine.skip_reason = "refine-passes <= 0";
+		else if (!(refine_lr_scale > 0.f))
+			refine.skip_reason = "refine-lr-scale must be > 0";
 		else
 		{
-			fprintf(stderr, "refine-chain: refine-on=%s target id=%d track=%s\n",
-			    refine_on, refine_target_id, winner->quality.track.c_str());
+			fprintf(stderr, "refine-chain: refine-on=%s target id=%d track=%s steps=%d passes=%d lr_scale=%.3f\n",
+			    refine_on, refine_target_id, winner->quality.track.c_str(), refine_steps, refine_passes, refine_lr_scale);
 			double L_sum_before = 0, L_sum_after = 0;
 			int L_n = 0;
 			double metric_sum_before[3][4] = {};
@@ -2807,14 +3065,16 @@ int main(int argc, char** argv)
 			bool any = false;
 			refine.has_gates_ok = true;
 			refine.gates_ok = true;
+			const int total_steps = refine_steps * refine_passes;
 			for (size_t mi = 0; mi < meshes.size(); ++mi)
 			{
 				if (mi >= winner->meshes.size())
 					break;
 				float Lb = 0, La = 0;
 				Metrics after[3] = {};
-				fprintf(stderr, "refine-chain: mesh %s winner id=%d steps=%d\n", meshes[mi].name.c_str(), winner->id, refine_steps);
-				if (!refineChainOnBake(meshes[mi], winner->knobs, refine_steps, Lb, La, after))
+				fprintf(stderr, "refine-chain: mesh %s winner id=%d total_steps=%d (steps=%d x passes=%d) lr_scale=%.3f\n",
+				    meshes[mi].name.c_str(), winner->id, total_steps, refine_steps, refine_passes, refine_lr_scale);
+				if (!refineChainOnBake(meshes[mi], winner->knobs, total_steps, refine_lr_scale, Lb, La, after))
 					continue;
 				any = true;
 				L_sum_before += Lb;
@@ -3093,6 +3353,8 @@ int main(int argc, char** argv)
 	fprintf(out, "  \"refine_chain\": {\n");
 	fprintf(out, "    \"enabled\": %s,\n", refine.enabled ? "true" : "false");
 	fprintf(out, "    \"steps\": %d,\n", refine.steps);
+	fprintf(out, "    \"passes\": %d,\n", refine.passes);
+	fprintf(out, "    \"lr_scale\": %.4f,\n", refine.lr_scale);
 	fprintf(out, "    \"applied\": %s,\n", refine.applied ? "true" : "false");
 	if (refine.skip_reason.empty())
 		fprintf(out, "    \"skip_reason\": null,\n");
