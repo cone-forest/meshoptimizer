@@ -326,6 +326,21 @@ if(MESHOPT_BUILD_DIFFSIMP)
     target_include_directories(clusterlod_eval PRIVATE demo src research)
     target_link_libraries(clusterlod_eval PRIVATE clusterlod_diffsimp meshoptimizer)
 
+    add_executable(clusterlod_hierarchy_search
+        research/clusterlod_hierarchy_search.cpp
+        research/clusterlod_loss.cpp)
+    set_target_properties(clusterlod_hierarchy_search PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_hierarchy_search PRIVATE demo src research)
+    target_link_libraries(clusterlod_hierarchy_search PRIVATE clusterlod_diffsimp meshoptimizer)
+
+    add_custom_target(clusterlod_quality_gates
+        COMMAND ${CMAKE_COMMAND} -E env "BUILD_DIR=${CMAKE_BINARY_DIR}"
+            bash ${CMAKE_CURRENT_SOURCE_DIR}/research/run_quality_gates.sh
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        DEPENDS clusterlod_diffsimp_test clusterlod_bake clusterlod_hierarchy_search
+        COMMENT "Run clusterlod quality gates (spot smoke)"
+        VERBATIM)
+
     set_target_properties(meshoptimizer diffsimp clusterlod_diffsimp PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     add_library(diffsimp_py SHARED

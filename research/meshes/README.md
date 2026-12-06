@@ -29,10 +29,32 @@ The Stanford `_res*` files are decimated by a crude algorithm that does not pres
 
 Verified on the committed files with an independent edge/vertex check (not the repair library): 0 boundary edges, 0 non-manifold edges, 0 non-manifold vertices, consistently oriented (no directed edge used twice), 1 connected component. Euler characteristic gives the genus column: the repaired dragon decimation has genus 1 (the full-resolution Stanford dragon has no holes, but this decimated version does), and the teapot has genus 1 from its handle. Self-intersections were not checked.
 
+## 10k–1M ladder
+
+In-repo files stay under ~45k tris. Larger meshes are **not committed**; fetch them into gitignored `research/meshes/large/`.
+
+| Mesh | Tris (approx) | Location | How to get |
+|------|--------------:|----------|------------|
+| `spot.obj` | 6k | in-repo | committed |
+| `teapot.obj` | 7k | in-repo | committed |
+| `bunny.obj` | 16k | in-repo | committed |
+| `dragon.obj` (res3) | 45k | in-repo | committed |
+| `armadillo.obj` | 100k | `large/` | `fetch_large_meshes.py --armadillo` — alecjacobson common-3d-test-models OBJ (~4.6 MB). Same Stanford terms as bunny/dragon. |
+| `dragon_full.obj` | 871k | `large/` | `fetch_large_meshes.py --dragon` — Stanford `dragon_recon.tar.gz` (~34MB+), `dragon_vrip.ply` converted to position-only OBJ. |
+| `hakone_1M.glb` | 1M | `large/` (optional) | `fetch_large_meshes.py --hakone` — CuRast README URL. **GLB ≠ OBJ**; `clusterlod_hierarchy_search --obj` does not load GLB. Convert with trimesh/Blender if you need OBJ. |
+
+```
+python3 research/meshes/fetch_large_meshes.py            # armadillo + full dragon
+python3 research/meshes/fetch_large_meshes.py --all      # include Hakone GLB
+python3 research/meshes/fetch_large_meshes.py --dry-run  # URLs only
+```
+
+Default output directory: `research/meshes/large/` (gitignored). Do not commit those binaries.
+
 ## Other candidates (not committed)
 
-- Armadillo (Stanford, 99976 tris, watertight genus 0, 4.6 MB): <https://raw.githubusercontent.com/alecjacobson/common-3d-test-models/master/data/armadillo.obj>. Same Stanford terms; omitted for repository size.
-- Full-resolution Stanford bunny (`bun_zipper.ply`, 69k tris) and dragon (`dragon_vrip.ply`, 871k tris, 34 MB): too large for in-repo; `prepare_meshes.py` can be pointed at them.
+- Armadillo (Stanford, ~100k tris, watertight genus 0, ~4.6 MB): <https://raw.githubusercontent.com/alecjacobson/common-3d-test-models/master/data/armadillo.obj>. Same Stanford terms; omitted for repository size — use `fetch_large_meshes.py`.
+- Full-resolution Stanford bunny (`bun_zipper.ply`, 69k tris) and dragon (`dragon_vrip.ply`, 871k tris, 34 MB): too large for in-repo; `fetch_large_meshes.py --dragon` pulls the dragon tar. `prepare_meshes.py` can be pointed at the bunny archive.
 
 ## Regenerating
 
