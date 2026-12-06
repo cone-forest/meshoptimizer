@@ -118,6 +118,53 @@ inline bool qualityGateNormalDegOk(double value, double floor_normal)
 	return value <= floor_normal + kQualityGateNormalSlack;
 }
 
+// Discovery-only Q1 depth/normal axes (official Q0 helpers above stay at 1× floors).
+// Spec §03: grid of original tolerance, 2× and 4×. Primary interpretation is
+// floor-relative: cand <= floor * mult + additive_gate_slack.
+// mult=1 matches the official floor (+ numeric slack); mult=2/4 widen discovery.
+inline bool qualityGateDepthMaeOkMult(double value, double floor_depth, double slack_mult)
+{
+	double m = slack_mult > 0.0 ? slack_mult : 1.0;
+	return value <= floor_depth * m + kQualityGateDepthSlack;
+}
+
+inline bool qualityGateNormalDegOkMult(double value, double floor_normal, double slack_mult)
+{
+	double m = slack_mult > 0.0 ? slack_mult : 1.0;
+	return value <= floor_normal * m + kQualityGateNormalSlack;
+}
+
+// Minimum floor-relative multiplier for cand <= floor*m + base_slack.
+// Returns 1 when already within the official floor+slack; <1 if under floor.
+inline double qualityGateMinFloorMult(double value, double floor, double base_slack)
+{
+	if (!(floor > 0.0))
+	{
+		// Zero floors (e.g. some normal floors): fall back to additive mult of base_slack.
+		double excess = value - floor;
+		if (excess <= base_slack)
+			return excess <= 0.0 ? 0.0 : 1.0;
+		if (!(base_slack > 0.0))
+			return 1e9;
+		return excess / base_slack;
+	}
+	double numer = value - base_slack;
+	if (numer <= floor)
+		return numer <= 0.0 ? 0.0 : (numer / floor);
+	return numer / floor;
+}
+
+// Legacy additive-only mult (cand <= floor + m*slack); kept for calibration diagnostics.
+inline double qualityGateMinSlackMult(double value, double floor, double base_slack)
+{
+	double excess = value - floor;
+	if (excess <= 0.0)
+		return 0.0;
+	if (!(base_slack > 0.0))
+		return excess > 0.0 ? 1e9 : 0.0;
+	return excess / base_slack;
+}
+
 inline double qualityGateHausdorffSlack(double floor_h)
 {
 	double rel = kQualityGateHausdorffRelSlack * (floor_h < 0.0 ? -floor_h : floor_h);

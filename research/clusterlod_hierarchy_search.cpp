@@ -601,9 +601,11 @@ struct SearchKnobs
 {
 	size_t partition_size;
 	bool partition_spatial;
+	bool partition_sort;
 	size_t max_triangles;
 	bool cluster_spatial;
 	float cluster_fill_weight;
+	float cluster_split_factor;
 	float simplify_ratio;
 	float simplify_threshold;
 	float simplify_error_merge_previous;
@@ -616,9 +618,11 @@ static SearchKnobs defaultKnobs()
 	SearchKnobs k = {};
 	k.partition_size = c.partition_size;
 	k.partition_spatial = c.partition_spatial;
+	k.partition_sort = c.partition_sort;
 	k.max_triangles = c.max_triangles;
 	k.cluster_spatial = c.cluster_spatial;
 	k.cluster_fill_weight = c.cluster_fill_weight;
+	k.cluster_split_factor = c.cluster_split_factor;
 	k.simplify_ratio = c.simplify_ratio;
 	k.simplify_threshold = c.simplify_threshold;
 	k.simplify_error_merge_previous = c.simplify_error_merge_previous;
@@ -631,8 +635,10 @@ static clodConfig knobsToConfig(const SearchKnobs& k)
 	clodConfig c = clodDefaultConfig(k.max_triangles);
 	c.partition_size = k.partition_size;
 	c.partition_spatial = k.partition_spatial;
+	c.partition_sort = k.partition_sort;
 	c.cluster_spatial = k.cluster_spatial;
 	c.cluster_fill_weight = k.cluster_fill_weight;
+	c.cluster_split_factor = k.cluster_split_factor;
 	c.simplify_ratio = k.simplify_ratio;
 	c.simplify_threshold = k.simplify_threshold;
 	c.simplify_error_merge_previous = k.simplify_error_merge_previous;
@@ -644,13 +650,28 @@ static bool knobsEqual(const SearchKnobs& a, const SearchKnobs& b)
 {
 	auto feq = [](float x, float y) { return fabsf(x - y) < 1e-6f; };
 	return a.partition_size == b.partition_size && a.partition_spatial == b.partition_spatial &&
-	       a.max_triangles == b.max_triangles && a.cluster_spatial == b.cluster_spatial &&
-	       feq(a.cluster_fill_weight, b.cluster_fill_weight) && feq(a.simplify_ratio, b.simplify_ratio) &&
+	       a.partition_sort == b.partition_sort && a.max_triangles == b.max_triangles &&
+	       a.cluster_spatial == b.cluster_spatial && feq(a.cluster_fill_weight, b.cluster_fill_weight) &&
+	       feq(a.cluster_split_factor, b.cluster_split_factor) && feq(a.simplify_ratio, b.simplify_ratio) &&
 	       feq(a.simplify_threshold, b.simplify_threshold) &&
 	       feq(a.simplify_error_merge_previous, b.simplify_error_merge_previous) &&
 	       feq(a.simplify_error_merge_additive, b.simplify_error_merge_additive);
 }
 
+static bool isPhaseAB(const char* phase)
+{
+	return strcmp(phase, "A") == 0 || strcmp(phase, "B") == 0 || strcmp(phase, "AB") == 0;
+}
+
+static bool isPhaseStructural(const char* phase)
+{
+	return strcmp(phase, "C") == 0 || strcmp(phase, "D") == 0 || strcmp(phase, "G") == 0 ||
+	       strcmp(phase, "CD") == 0 || strcmp(phase, "CDG") == 0;
+}
+
+// Track C: alternative clustering (matched partition defaults).
+// Track D: group partitioning (matched cluster/simplify defaults).
+// Track G: local one-factor repair around defaults (matched controls for D1 parents).
 static std::vector<SearchKnobs> generateGrid(const char* phase)
 {
 	const size_t part_sizes[] = {8, 16, 24};
@@ -664,10 +685,125 @@ static std::vector<SearchKnobs> generateGrid(const char* phase)
 
 	const bool doA = strcmp(phase, "A") == 0 || strcmp(phase, "AB") == 0;
 	const bool doB = strcmp(phase, "B") == 0 || strcmp(phase, "AB") == 0;
+	const bool doC = strcmp(phase, "C") == 0 || strcmp(phase, "CD") == 0 || strcmp(phase, "CDG") == 0;
+	const bool doD = strcmp(phase, "D") == 0 || strcmp(phase, "CD") == 0 || strcmp(phase, "CDG") == 0;
+	const bool doG = strcmp(phase, "G") == 0 || strcmp(phase, "CDG") == 0;
 
 	SearchKnobs def = defaultKnobs();
-	std::vector<SearchKnobs> a_cfgs;
+	std::vector<SearchKnobs> grid;
 
+	if (doC || doD || doG)
+	{
+		if (doC)
+		{
+			const size_t c_max_tris[] = {64, 96, 128};
+			const float c_fill[] = {0.f, 0.3f, 0.5f, 0.9f};
+			const float c_split[] = {1.0f, 2.0f, 4.0f};
+			for (size_t mt : c_max_tris)
+				for (int cs = 0; cs < 2; ++cs)
+				{
+					bool spatial = cs != 0;
+					for (float fill : c_fill)
+					{
+						if (!spatial && fill != 0.f)
+							continue;
+						for (float split : c_split)
+						{
+							SearchKnobs k = def;
+							k.max_triangles = mt;
+							k.cluster_spatial = spatial;
+							k.cluster_fill_weight = spatial ? fill : 0.f;
+							k.cluster_split_factor = split;
+							grid.push_back(k);
+						}
+					}
+				}
+		}
+		if (doD)
+		{
+			const size_t d_part[] = {4, 8, 12, 16, 24, 32};
+			for (size_t ps : d_part)
+				for (int psp = 0; psp < 2; ++psp)
+					for (int psort = 0; psort < 2; ++psort)
+					{
+						SearchKnobs k = def;
+						k.partition_size = ps;
+						k.partition_spatial = psp != 0;
+						k.partition_sort = psort != 0;
+						grid.push_back(k);
+					}
+		}
+		if (doG)
+		{
+			// Local one-knob repairs around stock defaults (matched control = id0 default).
+			const size_t g_part[] = {8, 12, 16, 20, 24};
+			for (size_t ps : g_part)
+			{
+				SearchKnobs k = def;
+				k.partition_size = ps;
+				grid.push_back(k);
+			}
+			for (int psp = 0; psp < 2; ++psp)
+			{
+				SearchKnobs k = def;
+				k.partition_spatial = psp != 0;
+				grid.push_back(k);
+			}
+			for (int psort = 0; psort < 2; ++psort)
+			{
+				SearchKnobs k = def;
+				k.partition_sort = psort != 0;
+				grid.push_back(k);
+			}
+			for (size_t mt : {size_t(64), size_t(96), size_t(128)})
+			{
+				SearchKnobs k = def;
+				k.max_triangles = mt;
+				grid.push_back(k);
+			}
+			for (int cs = 0; cs < 2; ++cs)
+			{
+				SearchKnobs k = def;
+				k.cluster_spatial = cs != 0;
+				k.cluster_fill_weight = cs ? 0.5f : 0.f;
+				grid.push_back(k);
+			}
+			for (float fill : {0.f, 0.3f, 0.5f, 0.9f})
+			{
+				SearchKnobs k = def;
+				k.cluster_spatial = true;
+				k.cluster_fill_weight = fill;
+				grid.push_back(k);
+			}
+			for (float split : {1.0f, 2.0f, 4.0f})
+			{
+				SearchKnobs k = def;
+				k.cluster_split_factor = split;
+				grid.push_back(k);
+			}
+			for (float r : {0.4f, 0.5f, 0.6f})
+			{
+				SearchKnobs k = def;
+				k.simplify_ratio = r;
+				grid.push_back(k);
+			}
+			for (float mp : {1.0f, 1.25f, 1.5f})
+			{
+				SearchKnobs k = def;
+				k.simplify_error_merge_previous = mp;
+				grid.push_back(k);
+			}
+			for (float ma : {0.0f, 0.05f, 0.1f})
+			{
+				SearchKnobs k = def;
+				k.simplify_error_merge_additive = ma;
+				grid.push_back(k);
+			}
+		}
+		return grid;
+	}
+
+	std::vector<SearchKnobs> a_cfgs;
 	if (doA)
 	{
 		for (size_t ps : part_sizes)
@@ -692,7 +828,6 @@ static std::vector<SearchKnobs> generateGrid(const char* phase)
 	else
 		a_cfgs.push_back(def);
 
-	std::vector<SearchKnobs> grid;
 	if (doB)
 	{
 		for (const SearchKnobs& base : a_cfgs)
@@ -1385,11 +1520,18 @@ struct QualityTrackInfo
 	std::string track; // Q0 | Q1 | Q2 | beyond | invalid
 	bool hard_valid;   // dag/seams/stuck/finite
 	bool q0;           // == accepted (strict appearance)
-	bool q1;           // within q1_eps IoU + original depth/normal + tails
+	bool q1;           // within q1_eps IoU + depth/normal slack_mult + tails
 	bool q2;           // within q2_eps IoU envelope (+ Q2 tails); may fail depth/normal
 	double max_d_iou;  // worst mean-view IoU regression across mesh×thr
 	double max_view_d_iou; // worst single-view IoU regression (thr=2 when available)
 	double p95_view_d_iou; // approx 95th pct paired view regression (thr=2)
+	double q1_depth_slack_mult;  // discovery axis (1/2/4); does not affect Q0
+	double q1_normal_slack_mult;
+	double max_depth_slack_mult_needed;  // max over mesh×thr of excess/base_slack
+	double max_normal_slack_mult_needed;
+	bool q1_at_1x;
+	bool q1_at_2x;
+	bool q1_at_4x;
 	std::string note;
 };
 
@@ -1587,9 +1729,10 @@ static double percentileSorted(std::vector<double>& vals, double p)
 }
 
 // Classify Q0/Q1/Q2 without mutating the official accepted (Q0) gate.
-// Spec §03: Q1 default ε-IoU absolute; other metrics keep original tolerances for Q1 parents.
+// Spec §03: Q1 default ε-IoU absolute; depth/normal use explicit slack multipliers (1/2/4×).
 // Q2 allows larger IoU envelope; depth/normal violations stay diagnostic but can sit in Q2 archive.
-static void classifyQualityTracks(CandidateResult& cand, const Floors& floors, double q1_eps, double q2_eps)
+static void classifyQualityTracks(CandidateResult& cand, const Floors& floors, double q1_eps, double q2_eps,
+    double q1_depth_slack_mult, double q1_normal_slack_mult)
 {
 	cand.quality = {};
 	cand.quality.hard_valid = cand.gates.dagOk && cand.gates.seamsUnmoved && cand.gates.stuck_rate;
@@ -1597,6 +1740,13 @@ static void classifyQualityTracks(CandidateResult& cand, const Floors& floors, d
 	cand.quality.max_d_iou = 0.0;
 	cand.quality.max_view_d_iou = 0.0;
 	cand.quality.p95_view_d_iou = 0.0;
+	cand.quality.q1_depth_slack_mult = q1_depth_slack_mult;
+	cand.quality.q1_normal_slack_mult = q1_normal_slack_mult;
+	cand.quality.max_depth_slack_mult_needed = 0.0;
+	cand.quality.max_normal_slack_mult_needed = 0.0;
+	cand.quality.q1_at_1x = false;
+	cand.quality.q1_at_2x = false;
+	cand.quality.q1_at_4x = false;
 
 	if (!cand.quality.hard_valid)
 	{
@@ -1605,11 +1755,16 @@ static void classifyQualityTracks(CandidateResult& cand, const Floors& floors, d
 		return;
 	}
 
-	bool depth_normal_ok = true;
+	bool depth_normal_ok_1x = true;
+	bool depth_normal_ok_2x = true;
+	bool depth_normal_ok_4x = true;
+	bool depth_normal_ok_req = true;
 	bool appearance_present = true;
 	std::vector<double> view_regressions;
 	double max_d_iou = 0.0;
 	double max_view = 0.0;
+	double max_depth_mult = 0.0;
+	double max_normal_mult = 0.0;
 
 	for (const MeshResult& mr : cand.meshes)
 	{
@@ -1626,9 +1781,26 @@ static void classifyQualityTracks(CandidateResult& cand, const Floors& floors, d
 			double d_iou = floor.iou - tm.m.iou;
 			if (d_iou > max_d_iou)
 				max_d_iou = d_iou;
-			if (!qualityGateDepthMaeOk(tm.m.depth_mae, floor.depth_mae) ||
-			    !qualityGateNormalDegOk(tm.m.normal_deg, floor.normal_deg))
-				depth_normal_ok = false;
+
+			double d_mult = qualityGateMinFloorMult(tm.m.depth_mae, floor.depth_mae, kQualityGateDepthSlack);
+			double n_mult = qualityGateMinFloorMult(tm.m.normal_deg, floor.normal_deg, kQualityGateNormalSlack);
+			if (d_mult > max_depth_mult)
+				max_depth_mult = d_mult;
+			if (n_mult > max_normal_mult)
+				max_normal_mult = n_mult;
+
+			if (!qualityGateDepthMaeOkMult(tm.m.depth_mae, floor.depth_mae, 1.0) ||
+			    !qualityGateNormalDegOkMult(tm.m.normal_deg, floor.normal_deg, 1.0))
+				depth_normal_ok_1x = false;
+			if (!qualityGateDepthMaeOkMult(tm.m.depth_mae, floor.depth_mae, 2.0) ||
+			    !qualityGateNormalDegOkMult(tm.m.normal_deg, floor.normal_deg, 2.0))
+				depth_normal_ok_2x = false;
+			if (!qualityGateDepthMaeOkMult(tm.m.depth_mae, floor.depth_mae, 4.0) ||
+			    !qualityGateNormalDegOkMult(tm.m.normal_deg, floor.normal_deg, 4.0))
+				depth_normal_ok_4x = false;
+			if (!qualityGateDepthMaeOkMult(tm.m.depth_mae, floor.depth_mae, q1_depth_slack_mult) ||
+			    !qualityGateNormalDegOkMult(tm.m.normal_deg, floor.normal_deg, q1_normal_slack_mult))
+				depth_normal_ok_req = false;
 
 			if (thr == 2 && tm.has_view_iou)
 			{
@@ -1647,6 +1819,8 @@ static void classifyQualityTracks(CandidateResult& cand, const Floors& floors, d
 
 	cand.quality.max_d_iou = max_d_iou;
 	cand.quality.max_view_d_iou = max_view;
+	cand.quality.max_depth_slack_mult_needed = max_depth_mult;
+	cand.quality.max_normal_slack_mult_needed = max_normal_mult;
 	if (!view_regressions.empty())
 		cand.quality.p95_view_d_iou = percentileSorted(view_regressions, 0.95);
 
@@ -1662,8 +1836,12 @@ static void classifyQualityTracks(CandidateResult& cand, const Floors& floors, d
 	    (cand.quality.p95_view_d_iou <= 2.0 * q1_eps && cand.quality.max_view_d_iou <= 4.0 * q1_eps);
 	const bool q2_tail_ok = view_regressions.empty() ||
 	    (cand.quality.p95_view_d_iou <= 0.06 && cand.quality.max_view_d_iou <= 0.12);
+	const bool iou_q1_ok = (max_d_iou <= q1_eps + 1e-12) && q1_tail_ok;
 
-	cand.quality.q1 = (max_d_iou <= q1_eps + 1e-12) && depth_normal_ok && q1_tail_ok;
+	cand.quality.q1_at_1x = iou_q1_ok && depth_normal_ok_1x;
+	cand.quality.q1_at_2x = iou_q1_ok && depth_normal_ok_2x;
+	cand.quality.q1_at_4x = iou_q1_ok && depth_normal_ok_4x;
+	cand.quality.q1 = iou_q1_ok && depth_normal_ok_req;
 	// Q2: IoU envelope + tails; depth/normal may fail (diagnostic still reported via gates).
 	cand.quality.q2 = (max_d_iou <= q2_eps + 1e-12) && q2_tail_ok;
 
@@ -1672,18 +1850,24 @@ static void classifyQualityTracks(CandidateResult& cand, const Floors& floors, d
 		cand.quality.track = "Q0";
 		cand.quality.q1 = true;
 		cand.quality.q2 = true;
+		cand.quality.q1_at_1x = true;
+		cand.quality.q1_at_2x = true;
+		cand.quality.q1_at_4x = true;
 		cand.quality.note = "strict gate pass";
 	}
 	else if (cand.quality.q1)
 	{
 		cand.quality.track = "Q1";
 		cand.quality.q2 = true;
-		cand.quality.note = "discovery envelope";
+		char note[160];
+		snprintf(note, sizeof(note), "discovery envelope (depth×%.3g normal×%.3g)",
+		    q1_depth_slack_mult, q1_normal_slack_mult);
+		cand.quality.note = note;
 	}
 	else if (cand.quality.q2)
 	{
 		cand.quality.track = "Q2";
-		cand.quality.note = depth_normal_ok ? "broad IoU envelope" : "broad IoU envelope; depth/normal diagnostic fail";
+		cand.quality.note = depth_normal_ok_req ? "broad IoU envelope" : "broad IoU envelope; depth/normal diagnostic fail";
 	}
 	else
 	{
@@ -2100,10 +2284,10 @@ static void usage()
 {
 	fprintf(stderr,
 	    "usage: clusterlod_hierarchy_search --obj path[,path...] [--obj path] --method stock|diffsimp|both\n"
-	    "       --phase A|B|AB --floors-json path --out-json path [--max-candidates N] [--seed N]\n"
+	    "       --phase A|B|AB|C|D|G|CD|CDG --floors-json path --out-json path [--max-candidates N] [--seed N]\n"
 	    "       [--export-cut-dir path] [--timings-json path] [--alpha A] [--beta B] [--timings-required]\n"
 	    "       [--refine-chain] [--refine-steps N] [--refine-on q0|q1|q2]\n"
-	    "       [--q1-eps E] [--q2-eps E]\n"
+	    "       [--q1-eps E] [--q2-eps E] [--q1-depth-slack-mult M] [--q1-normal-slack-mult M]\n"
 	    "\n"
 	    "Search method: nested cartesian grid truncated by --max-candidates.\n"
 	    "Candidate id 0 is always clodDefaultConfig(128). Optional --seed shuffles the remaining grid.\n"
@@ -2114,38 +2298,27 @@ static void usage()
 	    "Phase B: simplify_ratio {0.4,0.5,0.6}, simplify_threshold {0.85},\n"
 	    "  simplify_error_merge_previous {1.0,1.25}, simplify_error_merge_additive {0.0,0.1}.\n"
 	    "AB = A x B (A outer). Default --method both, --phase AB.\n"
+	    "Phase C (alt clustering, matched partition/simplify defaults): max_triangles {64,96,128},\n"
+	    "  cluster_spatial, cluster_fill_weight {0,0.3,0.5,0.9}, cluster_split_factor {1,2,4}.\n"
+	    "Phase D (group partitioning, matched cluster/simplify defaults): partition_size {4..32},\n"
+	    "  partition_spatial, partition_sort.\n"
+	    "Phase G (local one-knob repair around defaults; use with DiffSimp --refine-on q1|q2 for D1).\n"
+	    "CD / CDG combine structural tracks.\n"
 	    "\n"
 	    "Quality gates (reject_reason prefixes dagOk:/seamsUnmoved:/stuck_rate:/iou:/depth_mae:/normal_deg:/hausdorff:):\n"
-	    "  dagOk: parent simplified.error >= children; finite errors; terminal and non-terminal groups exist.\n"
-	    "  seamsUnmoved: DiffSimp/hook only; locked/seam vertices stay fixed (same as clusterlod_bake).\n"
-	    "  stuck_rate: FLT_MAX groups excluding the final root terminal vs default clodDefaultConfig(128)\n"
-	    "    for the same mesh/method in this run. rate = stuck / max(1, nonroot_groups).\n"
-	    "    Reject if stuck_rate > default + 0.05 AND stuck_count > default + 2.\n"
-	    "  appearance @ thr 1/2/4 vs floors: iou >= floor - 1e-4, depth_mae <= floor + 1e-5,\n"
-	    "    normal_deg <= floor + 1e-3. Missing floor rejects with appearance:.\n"
-	    "  hausdorff: at thr=2 compute one depth-matched (mid DAG depth) Hausdorff. If floors JSON\n"
-	    "    has hausdorff on that thr (or method.depth_matched.hausdorff), reject when value exceeds\n"
-	    "    floor + max(1e-4, 1%% of floor). If floors omit hausdorff, skip this gate (still report).\n"
+	    "  Official Q0 appearance @ thr 1/2/4 vs floors: iou >= floor - 1e-4, depth_mae <= floor + 1e-5,\n"
+	    "    normal_deg <= floor + 1e-3. Missing floor rejects with appearance:. Q0 never uses slack mults.\n"
 	    "Reject candidate if any gate fails on any requested mesh/thr. Official accepted == Q0 only.\n"
 	    "Proxy score: mean cut_tris at thr=2 (always). Rank accepted by ascending proxy as best_proxy.\n"
 	    "\n"
 	    "Quality tracks (CLOD Autoresearch §03; do not replace Q0):\n"
 	    "  Q0 = accepted (strict floors). Q1 = hard-valid + mean IoU regression <= --q1-eps (default 0.005)\n"
-	    "    with original depth/normal tolerances and provisional view-tail caps (p95<=2ε, worst<=4ε).\n"
+	    "    + depth/normal <= floor * --q1-*-slack-mult + numeric gate slack; tails p95<=2ε / worst<=4ε.\n"
+	    "    Slack mults default 1.0 (= official floors); probe 1 / 2 / 4. JSON reports q1_at_1x/2x/4x.\n"
 	    "  Q2 = hard-valid + mean IoU regression <= --q2-eps (default 0.030); tails 0.06/0.12.\n"
-	    "  beyond/invalid = outside envelopes or hard-fail. Probe ε with --q1-eps 0.0025|0.005|0.010.\n"
+	    "  beyond/invalid = outside envelopes or hard-fail.\n"
 	    "\n"
-	    "--timings-json path: ingest curast_timings_batch/v1 or a directory of curast_frame_timing/v1\n"
-	    "  (also accepts nested timing objects from cut-export JSON). Match cut_id via curastMakeCutId\n"
-	    "  ({mesh}_{method}_cfg{id}_thr{px}). Joint score = alpha * mean(full_frame_ms) + beta * mean(cut_tris)\n"
-	    "  over thr=2 cuts. Defaults: alpha=1.0 beta=0.0 (frame time primary). Without --timings-json,\n"
-	    "  alpha/beta are ignored and ranking stays proxy-only. best_joint is the accepted candidate with\n"
-	    "  full thr=2 timing coverage and lowest joint score; candidates without full coverage are skipped\n"
-	    "  for joint best (proxy score is still reported). --timings-required fails if timings are missing.\n"
-	    "\n"
-	    "--refine-chain: Approach 1.5 (clodChainOptimize) on a DiffSimp candidate. Default --refine-on q0\n"
-	    "  picks best accepted (joint if available else proxy). --refine-on q1|q2 picks best discovery\n"
-	    "  envelope candidate by proxy cut_tris (may fail Q0). --refine-steps N (default 10).\n");
+	    "--timings-json / --refine-chain: see prior docs; --refine-on q0|q1|q2 picks DiffSimp parent.\n");
 }
 
 int main(int argc, char** argv)
@@ -2168,6 +2341,8 @@ int main(int argc, char** argv)
 	const char* refine_on = "q0"; // q0|q1|q2
 	double q1_eps = 0.005;
 	double q2_eps = 0.030;
+	double q1_depth_slack_mult = 1.0;
+	double q1_normal_slack_mult = 1.0;
 
 	for (int i = 1; i < argc; ++i)
 	{
@@ -2208,6 +2383,10 @@ int main(int argc, char** argv)
 			q1_eps = strtod(argv[++i], NULL);
 		else if (strcmp(argv[i], "--q2-eps") == 0 && i + 1 < argc)
 			q2_eps = strtod(argv[++i], NULL);
+		else if (strcmp(argv[i], "--q1-depth-slack-mult") == 0 && i + 1 < argc)
+			q1_depth_slack_mult = strtod(argv[++i], NULL);
+		else if (strcmp(argv[i], "--q1-normal-slack-mult") == 0 && i + 1 < argc)
+			q1_normal_slack_mult = strtod(argv[++i], NULL);
 		else if (strcmp(argv[i], "--help") == 0)
 		{
 			usage();
@@ -2225,9 +2404,14 @@ int main(int argc, char** argv)
 		usage();
 		return 1;
 	}
-	if (strcmp(phase, "A") != 0 && strcmp(phase, "B") != 0 && strcmp(phase, "AB") != 0)
+	if (!isPhaseAB(phase) && !isPhaseStructural(phase))
 	{
-		fprintf(stderr, "invalid --phase %s (want A|B|AB)\n", phase);
+		fprintf(stderr, "invalid --phase %s (want A|B|AB|C|D|G|CD|CDG)\n", phase);
+		return 1;
+	}
+	if (!(q1_depth_slack_mult > 0.0) || !(q1_normal_slack_mult > 0.0))
+	{
+		fprintf(stderr, "--q1-depth-slack-mult / --q1-normal-slack-mult must be > 0\n");
 		return 1;
 	}
 	if (strcmp(method_arg, "stock") != 0 && strcmp(method_arg, "diffsimp") != 0 && strcmp(method_arg, "both") != 0)
@@ -2519,7 +2703,7 @@ int main(int argc, char** argv)
 
 			cand.score_mean_cut_tris_thr2 = cut_n ? cut_sum / double(cut_n) : 0.0;
 			applyTimingsToCandidate(cand, meshes, timings, alpha, beta, timings_present);
-			classifyQualityTracks(cand, floors, q1_eps, q2_eps);
+			classifyQualityTracks(cand, floors, q1_eps, q2_eps, q1_depth_slack_mult, q1_normal_slack_mult);
 			fprintf(stderr, "  candidate %d method=%s accepted=%s track=%s d_iou=%.5f score_thr2=%.1f coverage=%s%s%s\n",
 			    cand.id, cand.method.c_str(), cand.accepted ? "true" : "false", cand.quality.track.c_str(),
 			    cand.quality.max_d_iou, cand.score_mean_cut_tris_thr2, cand.timing_coverage.c_str(),
@@ -2723,7 +2907,7 @@ int main(int argc, char** argv)
 	std::string git = tryGitSha();
 	fprintf(out, "{\n");
 	fprintf(out, "  \"schema\": \"clusterlod_hierarchy_search/v2\",\n");
-	fprintf(out, "  \"evaluator_version\": \"clod_autoresearch_qtracks_v1\",\n");
+	fprintf(out, "  \"evaluator_version\": \"clod_autoresearch_qtracks_v2\",\n");
 	if (git.empty())
 		fprintf(out, "  \"git\": null,\n");
 	else
@@ -2736,11 +2920,15 @@ int main(int argc, char** argv)
 	fprintf(out, "    \"q0\": \"strict floors unchanged; accepted flag\",\n");
 	fprintf(out, "    \"q1_eps\": %.6g,\n", q1_eps);
 	fprintf(out, "    \"q2_eps\": %.6g,\n", q2_eps);
+	fprintf(out, "    \"q1_depth_slack_mult\": %.6g,\n", q1_depth_slack_mult);
+	fprintf(out, "    \"q1_normal_slack_mult\": %.6g,\n", q1_normal_slack_mult);
+	fprintf(out, "    \"q1_depth_base_slack\": %.6g,\n", kQualityGateDepthSlack);
+	fprintf(out, "    \"q1_normal_base_slack\": %.6g,\n", kQualityGateNormalSlack);
 	fprintf(out, "    \"q1_tail_p95_mult\": 2.0,\n");
 	fprintf(out, "    \"q1_tail_worst_mult\": 4.0,\n");
 	fprintf(out, "    \"q2_tail_p95\": 0.06,\n");
 	fprintf(out, "    \"q2_tail_worst\": 0.12,\n");
-	fprintf(out, "    \"note\": \"Q1/Q2 never replace official Q0 gate\"\n");
+	fprintf(out, "    \"note\": \"Q1/Q2 never replace Q0; depth/normal mults are floor-relative discovery axes (cand<=floor*m+slack)\"\n");
 	fprintf(out, "  },\n");
 	fprintf(out, "  \"candidates\": [\n");
 
@@ -2754,11 +2942,13 @@ int main(int argc, char** argv)
 		fprintf(out, "      \"config\": {\n");
 		fprintf(out, "        \"partition_size\": %zu,\n", k.partition_size);
 		fprintf(out, "        \"partition_spatial\": %s,\n", k.partition_spatial ? "true" : "false");
+		fprintf(out, "        \"partition_sort\": %s,\n", k.partition_sort ? "true" : "false");
 		fprintf(out, "        \"max_triangles\": %zu,\n", k.max_triangles);
 		fprintf(out, "        \"max_vertices\": %zu,\n", cfg.max_vertices);
 		fprintf(out, "        \"min_triangles\": %zu,\n", cfg.min_triangles);
 		fprintf(out, "        \"cluster_spatial\": %s,\n", k.cluster_spatial ? "true" : "false");
 		fprintf(out, "        \"cluster_fill_weight\": %.6g,\n", k.cluster_fill_weight);
+		fprintf(out, "        \"cluster_split_factor\": %.6g,\n", k.cluster_split_factor);
 		fprintf(out, "        \"simplify_ratio\": %.6g,\n", k.simplify_ratio);
 		fprintf(out, "        \"simplify_threshold\": %.6g,\n", k.simplify_threshold);
 		fprintf(out, "        \"simplify_error_merge_previous\": %.6g,\n", k.simplify_error_merge_previous);
@@ -2787,6 +2977,13 @@ int main(int argc, char** argv)
 		fprintf(out, "        \"max_d_iou\": %.8f,\n", c.quality.max_d_iou);
 		fprintf(out, "        \"max_view_d_iou\": %.8f,\n", c.quality.max_view_d_iou);
 		fprintf(out, "        \"p95_view_d_iou\": %.8f,\n", c.quality.p95_view_d_iou);
+		fprintf(out, "        \"q1_depth_slack_mult\": %.6g,\n", c.quality.q1_depth_slack_mult);
+		fprintf(out, "        \"q1_normal_slack_mult\": %.6g,\n", c.quality.q1_normal_slack_mult);
+		fprintf(out, "        \"max_depth_slack_mult_needed\": %.6g,\n", c.quality.max_depth_slack_mult_needed);
+		fprintf(out, "        \"max_normal_slack_mult_needed\": %.6g,\n", c.quality.max_normal_slack_mult_needed);
+		fprintf(out, "        \"q1_at_1x\": %s,\n", c.quality.q1_at_1x ? "true" : "false");
+		fprintf(out, "        \"q1_at_2x\": %s,\n", c.quality.q1_at_2x ? "true" : "false");
+		fprintf(out, "        \"q1_at_4x\": %s,\n", c.quality.q1_at_4x ? "true" : "false");
 		fprintf(out, "        \"note\": \"%s\"\n", jsonEscape(c.quality.note).c_str());
 		fprintf(out, "      },\n");
 		fprintf(out, "      \"score_mean_cut_tris_thr2\": %.4f,\n", c.score_mean_cut_tris_thr2);
