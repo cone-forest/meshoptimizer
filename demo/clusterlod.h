@@ -40,6 +40,11 @@ struct clodConfig
 	bool partition_sort;
 	size_t partition_size;
 
+	// Research-only: after partitioning, try a few cluster↔group membership swaps on adjacent
+	// groups to reduce shared-boundary lock density (Track G / D2 style local repair).
+	// 0 keeps stock partition membership unchanged (matched control).
+	int partition_repair_passes;
+
 	// clusterization setup; maps to meshopt_buildMeshletsSpatial / meshopt_buildMeshletsFlex
 	bool cluster_spatial;
 	float cluster_fill_weight;
@@ -390,6 +395,135 @@ static std::vector<unsigned int> partition(std::vector<Cluster>& clusters, const
 
 	clusters.swap(result);
 	return partition_offsets;
+}
+
+// True local membership repair (Track G / D2): move a cluster across an adjacent group cut
+// when that reduces the number of remapped vertices shared by ≥2 groups (proxy for lockBoundary
+// density). Outer geometry is unchanged; only group membership of existing clusters moves.
+// Matched control = partition_repair_passes == 0.
+static void partitionRepairMembership(std::vector<Cluster>& clusters, std::vector<unsigned int>& group_offsets, const clodConfig& config, const std::vector<unsigned int>& cluster_indices, const std::vector<unsigned int>& remap)
+{
+	if (config.partition_repair_passes <= 0 || group_offsets.size() < 3)
+		return;
+
+	const size_t group_count = group_offsets.size() - 1;
+	const size_t cluster_count = clusters.size();
+	const size_t max_group = config.partition_size + config.partition_size / 3;
+	if (max_group < 2 || cluster_count == 0)
+		return;
+
+	// Snapshot clusters so membership trials never depend on live reordering.
+	std::vector<Cluster> snap = clusters;
+	std::vector<unsigned int> part(cluster_count);
+	std::vector<size_t> gsize(group_count, 0);
+	for (size_t g = 0; g < group_count; ++g)
+	{
+		for (unsigned int ci = group_offsets[g]; ci < group_offsets[g + 1]; ++ci)
+		{
+			part[ci] = unsigned(g);
+			gsize[g]++;
+		}
+	}
+
+	auto boundaryCost = [&](const std::vector<unsigned int>& p) -> size_t {
+		// First group stamp per remapped vertex; second distinct group increments cost.
+		std::vector<int> first(remap.size(), -1);
+		std::vector<unsigned char> multi(remap.size(), 0);
+		size_t cost = 0;
+		for (size_t i = 0; i < cluster_count; ++i)
+		{
+			const Cluster& c = snap[i];
+			int g = int(p[i]);
+			for (size_t k = 0; k < c.index_count; ++k)
+			{
+				unsigned int r = remap[cluster_indices[c.index_offset + k]];
+				if (first[r] < 0)
+					first[r] = g;
+				else if (first[r] != g && !multi[r])
+				{
+					multi[r] = 1;
+					++cost;
+				}
+			}
+		}
+		return cost;
+	};
+
+	auto applyParts = [&](const std::vector<unsigned int>& p) {
+		std::vector<unsigned int> offsets(group_count + 1, 0);
+		for (size_t i = 0; i < cluster_count; ++i)
+			offsets[p[i] + 1]++;
+		for (size_t i = 1; i <= group_count; ++i)
+			offsets[i] += offsets[i - 1];
+		std::vector<unsigned int> write = offsets;
+		std::vector<Cluster> result(cluster_count);
+		for (size_t i = 0; i < cluster_count; ++i)
+			result[write[p[i]]++] = snap[i];
+		clusters.swap(result);
+		group_offsets.swap(offsets);
+	};
+
+	size_t best_cost = boundaryCost(part);
+
+	for (int pass = 0; pass < config.partition_repair_passes; ++pass)
+	{
+		bool improved = false;
+
+		// Adjacent groups: share at least one remapped vertex under current membership.
+		std::vector<char> adj(group_count * group_count, 0);
+		{
+			std::vector<int> owner(remap.size(), -1);
+			for (size_t i = 0; i < cluster_count; ++i)
+			{
+				const Cluster& c = snap[i];
+				int g = int(part[i]);
+				for (size_t k = 0; k < c.index_count; ++k)
+				{
+					unsigned int r = remap[cluster_indices[c.index_offset + k]];
+					int prev = owner[r];
+					if (prev < 0)
+						owner[r] = g;
+					else if (prev != g)
+					{
+						adj[size_t(prev) * group_count + size_t(g)] = 1;
+						adj[size_t(g) * group_count + size_t(prev)] = 1;
+					}
+				}
+			}
+		}
+
+		// Greedy: try each cluster move to an adjacent group; accept first cost reduction.
+		for (size_t i = 0; i < cluster_count; ++i)
+		{
+			size_t src = part[i];
+			if (gsize[src] <= 1)
+				continue;
+			for (size_t dst = 0; dst < group_count; ++dst)
+			{
+				if (dst == src || !adj[src * group_count + dst] || gsize[dst] >= max_group)
+					continue;
+				std::vector<unsigned int> trial = part;
+				trial[i] = unsigned(dst);
+				size_t cost = boundaryCost(trial);
+				if (cost < best_cost)
+				{
+					best_cost = cost;
+					part.swap(trial);
+					gsize[src]--;
+					gsize[dst]++;
+					improved = true;
+					break; // restart adjacency after accepting a move
+				}
+			}
+			if (improved)
+				break;
+		}
+
+		if (!improved)
+			break;
+	}
+
+	applyParts(part);
 }
 
 static void lockBoundary(std::vector<unsigned char>& locks, const Cluster* clusters, const unsigned int* group_offsets, size_t group_count, const std::vector<unsigned int>& cluster_indices, const std::vector<unsigned int>& remap, const unsigned char* vertex_lock)
@@ -760,6 +894,7 @@ clodConfig clodDefaultConfig(size_t max_triangles)
 
 	config.partition_spatial = true;
 	config.partition_size = 16;
+	config.partition_repair_passes = 0;
 
 	config.cluster_spatial = false;
 	config.cluster_split_factor = 2.0f;
@@ -989,6 +1124,7 @@ void clodBuild(clodConfig config, clodMesh mesh, void* output_context, clodOutpu
 	while (clusters.size() > 1)
 	{
 		std::vector<unsigned int> group_offsets = partition(clusters, config, build_mesh, cluster_indices, remap);
+		partitionRepairMembership(clusters, group_offsets, config, cluster_indices, remap);
 
 		pending.clear();
 		pending_indices.clear();

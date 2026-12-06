@@ -602,6 +602,7 @@ struct SearchKnobs
 	size_t partition_size;
 	bool partition_spatial;
 	bool partition_sort;
+	int partition_repair_passes;
 	size_t max_triangles;
 	bool cluster_spatial;
 	float cluster_fill_weight;
@@ -619,6 +620,7 @@ static SearchKnobs defaultKnobs()
 	k.partition_size = c.partition_size;
 	k.partition_spatial = c.partition_spatial;
 	k.partition_sort = c.partition_sort;
+	k.partition_repair_passes = c.partition_repair_passes;
 	k.max_triangles = c.max_triangles;
 	k.cluster_spatial = c.cluster_spatial;
 	k.cluster_fill_weight = c.cluster_fill_weight;
@@ -636,6 +638,7 @@ static clodConfig knobsToConfig(const SearchKnobs& k)
 	c.partition_size = k.partition_size;
 	c.partition_spatial = k.partition_spatial;
 	c.partition_sort = k.partition_sort;
+	c.partition_repair_passes = k.partition_repair_passes;
 	c.cluster_spatial = k.cluster_spatial;
 	c.cluster_fill_weight = k.cluster_fill_weight;
 	c.cluster_split_factor = k.cluster_split_factor;
@@ -650,8 +653,9 @@ static bool knobsEqual(const SearchKnobs& a, const SearchKnobs& b)
 {
 	auto feq = [](float x, float y) { return fabsf(x - y) < 1e-6f; };
 	return a.partition_size == b.partition_size && a.partition_spatial == b.partition_spatial &&
-	       a.partition_sort == b.partition_sort && a.max_triangles == b.max_triangles &&
-	       a.cluster_spatial == b.cluster_spatial && feq(a.cluster_fill_weight, b.cluster_fill_weight) &&
+	       a.partition_sort == b.partition_sort && a.partition_repair_passes == b.partition_repair_passes &&
+	       a.max_triangles == b.max_triangles && a.cluster_spatial == b.cluster_spatial &&
+	       feq(a.cluster_fill_weight, b.cluster_fill_weight) &&
 	       feq(a.cluster_split_factor, b.cluster_split_factor) && feq(a.simplify_ratio, b.simplify_ratio) &&
 	       feq(a.simplify_threshold, b.simplify_threshold) &&
 	       feq(a.simplify_error_merge_previous, b.simplify_error_merge_previous) &&
@@ -2488,6 +2492,9 @@ static bool loadKnobsJson(const char* path, std::vector<SearchKnobs>& out, std::
 		readNum("simplify_error_merge_additive", present, tmp);
 		if (present)
 			k.simplify_error_merge_additive = float(tmp);
+		readNum("partition_repair_passes", present, tmp);
+		if (present)
+			k.partition_repair_passes = int(tmp);
 		out.push_back(k);
 	}
 	return true;
@@ -3203,6 +3210,7 @@ int main(int argc, char** argv)
 		fprintf(out, "        \"partition_size\": %zu,\n", k.partition_size);
 		fprintf(out, "        \"partition_spatial\": %s,\n", k.partition_spatial ? "true" : "false");
 		fprintf(out, "        \"partition_sort\": %s,\n", k.partition_sort ? "true" : "false");
+		fprintf(out, "        \"partition_repair_passes\": %d,\n", k.partition_repair_passes);
 		fprintf(out, "        \"max_triangles\": %zu,\n", k.max_triangles);
 		fprintf(out, "        \"max_vertices\": %zu,\n", cfg.max_vertices);
 		fprintf(out, "        \"min_triangles\": %zu,\n", cfg.min_triangles);

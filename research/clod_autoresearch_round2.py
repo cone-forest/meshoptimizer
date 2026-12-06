@@ -59,6 +59,7 @@ def run_search(
     q1_depth_slack_mult: float = 1.0,
     q1_normal_slack_mult: float = 1.0,
     timings_json: Path | None = None,
+    knobs_json: Path | None = None,
 ) -> dict:
     out_json.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
@@ -93,6 +94,8 @@ def run_search(
         cmd += ["--export-cut-dir", str(export_cut_dir)]
     if timings_json is not None:
         cmd += ["--timings-json", str(timings_json), "--alpha", "1.0", "--beta", "0.0"]
+    if knobs_json is not None:
+        cmd += ["--knobs-json", str(knobs_json)]
     t0 = time.time()
     proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
     elapsed = time.time() - t0
