@@ -1,0 +1,670 @@
+{
+  "schema": "visual_timing_honesty/v1",
+  "source": "curast_timings_visual_rtx3060.json",
+  "pipeline_impl": "standalone_atomic_depth",
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "caveats": [
+    "full_frame_ms = single exported CPU cut_assemble_ms + median GPU standalone_atomic_depth over 30 repeats (5 warmup). CPU assemble is NOT resampled by GPU repeats.",
+    "upload_h2d_ms is recorded but NOT included in full_frame_ms on the published path.",
+    "standalone_atomic_depth is NOT the full 3-stage CuRast visbuffer; not end-to-end renderer frame time.",
+    "Distance suite is mid-distance d04 only for GPU timings; one camera orientation."
+  ],
+  "converge_over_stock": {
+    "full_frame": {
+      "n": 20,
+      "geomean": 0.9763768244381273,
+      "median": 1.0212629904599164,
+      "mean": 1.0391885042912898,
+      "wins_lt_1": 8,
+      "ties_eq_1": 0,
+      "losses_gt_1": 12,
+      "min": 0.3660544895154695,
+      "max": 1.8426099548855426
+    },
+    "gpu_only": {
+      "n": 20,
+      "geomean": 0.7168610396362823,
+      "median": 0.85447063224841,
+      "mean": 0.7963407574317926,
+      "wins_lt_1": 13,
+      "ties_eq_1": 0,
+      "losses_gt_1": 7,
+      "min": 0.19601984624611526,
+      "max": 1.2835705907257924
+    },
+    "cpu_assemble_only": {
+      "n": 20,
+      "geomean": 1.3758799421663261,
+      "median": 1.3991860007482153,
+      "mean": 1.4472829211997795,
+      "wins_lt_1": 5,
+      "ties_eq_1": 0,
+      "losses_gt_1": 15,
+      "min": 0.8172376759490586,
+      "max": 2.2789708638609647
+    },
+    "leave_one_out_full_frame_geomean": {
+      "antique_camera": 0.9630520332893864,
+      "armadillo": 0.9700208266108311,
+      "beetle": 0.9681224013972252,
+      "bob": 0.9739105235756609,
+      "bunny": 0.9610222874386595,
+      "bunny_full": 0.9859601043896247,
+      "cow": 0.974384724466533,
+      "damaged_helmet": 0.9764346935126436,
+      "dragon": 0.9660619337202312,
+      "dragon_full": 0.9442800912765742,
+      "fandisk": 1.01692366750244,
+      "hakone": 0.9579363365608475,
+      "happy_buddha": 0.9521360035050748,
+      "homer": 0.9742296362518115,
+      "horse": 0.9932886302602189,
+      "maxplanck": 0.9870456210753206,
+      "nefertiti": 1.028116407310437,
+      "sheen_chair": 0.9847522254977253,
+      "spot": 0.9733908868694953,
+      "teapot": 0.9802622532206652
+    },
+    "without_fandisk_full_frame_geomean": 1.01692366750244,
+    "without_nefertiti_full_frame_geomean": 1.028116407310437
+  },
+  "diffsimp_over_stock": {
+    "n": 17,
+    "full_frame": {
+      "n": 17,
+      "geomean": 1.000561215597823,
+      "median": 1.0598550828667592,
+      "mean": 1.3195443425597855,
+      "wins_lt_1": 4,
+      "ties_eq_1": 0,
+      "losses_gt_1": 13,
+      "min": 0.029793694850656614,
+      "max": 3.206121825445878
+    },
+    "without_fandisk_full_frame_geomean": 1.246310117615563
+  },
+  "rows": [
+    {
+      "mesh": "nefertiti",
+      "stock_full_frame_ms": 1.79741,
+      "converge_full_frame_ms": 0.65795,
+      "ff_ratio": 0.3660544895154695,
+      "stock_gpu_ms": 1.65069,
+      "converge_gpu_ms": 0.323568,
+      "gpu_ratio": 0.19601984624611526,
+      "stock_cpu_assemble_ms": 0.146725,
+      "converge_cpu_assemble_ms": 0.334382,
+      "cpu_ratio": 2.2789708638609647,
+      "stock_upload_ms": 0.11831,
+      "converge_upload_ms": 0.275549,
+      "stock_visible_tris": 2055,
+      "converge_visible_tris": 8178,
+      "stock_stages": {
+        "numSmall": 1276,
+        "numLarge": 740,
+        "numMassive": 39
+      },
+      "converge_stages": {
+        "numSmall": 6467,
+        "numLarge": 1711,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "fandisk",
+      "stock_full_frame_ms": 12.0695,
+      "converge_full_frame_ms": 5.43951,
+      "ff_ratio": 0.45068229835535856,
+      "stock_gpu_ms": 12.0479,
+      "converge_gpu_ms": 5.40774,
+      "gpu_ratio": 0.4488533271358494,
+      "stock_cpu_assemble_ms": 0.021625,
+      "converge_cpu_assemble_ms": 0.031761,
+      "cpu_ratio": 1.4687167630057802,
+      "stock_upload_ms": 0.077308,
+      "converge_upload_ms": 0.107534,
+      "stock_visible_tris": 215,
+      "converge_visible_tris": 458,
+      "stock_stages": {
+        "numSmall": 12,
+        "numLarge": 158,
+        "numMassive": 45
+      },
+      "converge_stages": {
+        "numSmall": 108,
+        "numLarge": 286,
+        "numMassive": 64
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "horse",
+      "stock_full_frame_ms": 0.5685,
+      "converge_full_frame_ms": 0.40054,
+      "ff_ratio": 0.7045558487247142,
+      "stock_gpu_ms": 0.44544,
+      "converge_gpu_ms": 0.137216,
+      "gpu_ratio": 0.3080459770114943,
+      "stock_cpu_assemble_ms": 0.12306,
+      "converge_cpu_assemble_ms": 0.263324,
+      "cpu_ratio": 2.1398017227368764,
+      "stock_upload_ms": 0.14274,
+      "converge_upload_ms": 0.273899,
+      "stock_visible_tris": 2424,
+      "converge_visible_tris": 8194,
+      "stock_stages": {
+        "numSmall": 1374,
+        "numLarge": 1048,
+        "numMassive": 2
+      },
+      "converge_stages": {
+        "numSmall": 7299,
+        "numLarge": 895,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "maxplanck",
+      "stock_full_frame_ms": 0.740784,
+      "converge_full_frame_ms": 0.588347,
+      "ff_ratio": 0.794222067431262,
+      "stock_gpu_ms": 0.478208,
+      "converge_gpu_ms": 0.37376,
+      "gpu_ratio": 0.7815845824411134,
+      "stock_cpu_assemble_ms": 0.262576,
+      "converge_cpu_assemble_ms": 0.214587,
+      "cpu_ratio": 0.8172376759490586,
+      "stock_upload_ms": 0.156505,
+      "converge_upload_ms": 0.174266,
+      "stock_visible_tris": 2315,
+      "converge_visible_tris": 4649,
+      "stock_stages": {
+        "numSmall": 731,
+        "numLarge": 1584,
+        "numMassive": 0
+      },
+      "converge_stages": {
+        "numSmall": 2547,
+        "numLarge": 2102,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "bunny_full",
+      "stock_full_frame_ms": 0.613598,
+      "converge_full_frame_ms": 0.497629,
+      "ff_ratio": 0.8110016655856115,
+      "stock_gpu_ms": 0.413696,
+      "converge_gpu_ms": 0.18328,
+      "gpu_ratio": 0.4430306311881188,
+      "stock_cpu_assemble_ms": 0.199902,
+      "converge_cpu_assemble_ms": 0.314349,
+      "cpu_ratio": 1.5725155326109794,
+      "stock_upload_ms": 0.183357,
+      "converge_upload_ms": 0.23282,
+      "stock_visible_tris": 3772,
+      "converge_visible_tris": 7602,
+      "stock_stages": {
+        "numSmall": 1488,
+        "numLarge": 2284,
+        "numMassive": 0
+      },
+      "converge_stages": {
+        "numSmall": 5413,
+        "numLarge": 2189,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "sheen_chair",
+      "stock_full_frame_ms": 1.69247,
+      "converge_full_frame_ms": 1.40494,
+      "ff_ratio": 0.830112202875088,
+      "stock_gpu_ms": 1.59846,
+      "converge_gpu_ms": 1.23133,
+      "gpu_ratio": 0.7703226855848755,
+      "stock_cpu_assemble_ms": 0.094006,
+      "converge_cpu_assemble_ms": 0.173615,
+      "cpu_ratio": 1.8468502010509966,
+      "stock_upload_ms": 0.122919,
+      "converge_upload_ms": 0.280295,
+      "stock_visible_tris": 2347,
+      "converge_visible_tris": 4427,
+      "stock_stages": {
+        "numSmall": 1083,
+        "numLarge": 1184,
+        "numMassive": 80
+      },
+      "converge_stages": {
+        "numSmall": 2668,
+        "numLarge": 1681,
+        "numMassive": 78
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "teapot",
+      "stock_full_frame_ms": 0.618626,
+      "converge_full_frame_ms": 0.560111,
+      "ff_ratio": 0.9054113470820819,
+      "stock_gpu_ms": 0.575472,
+      "converge_gpu_ms": 0.518144,
+      "gpu_ratio": 0.9003809047182141,
+      "stock_cpu_assemble_ms": 0.043154,
+      "converge_cpu_assemble_ms": 0.041967,
+      "cpu_ratio": 0.972493859201928,
+      "stock_upload_ms": 0.107068,
+      "converge_upload_ms": 0.091622,
+      "stock_visible_tris": 1661,
+      "converge_visible_tris": 1640,
+      "stock_stages": {
+        "numSmall": 641,
+        "numLarge": 1018,
+        "numMassive": 2
+      },
+      "converge_stages": {
+        "numSmall": 617,
+        "numLarge": 1021,
+        "numMassive": 2
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "damaged_helmet",
+      "stock_full_frame_ms": 1.6459,
+      "converge_full_frame_ms": 1.60521,
+      "ff_ratio": 0.9752779634242664,
+      "stock_gpu_ms": 1.48378,
+      "converge_gpu_ms": 1.42328,
+      "gpu_ratio": 0.9592257612314494,
+      "stock_cpu_assemble_ms": 0.162126,
+      "converge_cpu_assemble_ms": 0.181926,
+      "cpu_ratio": 1.1221272343732653,
+      "stock_upload_ms": 0.227653,
+      "converge_upload_ms": 0.360963,
+      "stock_visible_tris": 5019,
+      "converge_visible_tris": 5184,
+      "stock_stages": {
+        "numSmall": 2999,
+        "numLarge": 1930,
+        "numMassive": 90
+      },
+      "converge_stages": {
+        "numSmall": 3086,
+        "numLarge": 2018,
+        "numMassive": 80
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "cow",
+      "stock_full_frame_ms": 0.501528,
+      "converge_full_frame_ms": 0.509056,
+      "ff_ratio": 1.0150101290456366,
+      "stock_gpu_ms": 0.446368,
+      "converge_gpu_ms": 0.454656,
+      "gpu_ratio": 1.0185676392572944,
+      "stock_cpu_assemble_ms": 0.05516,
+      "converge_cpu_assemble_ms": 0.0544,
+      "cpu_ratio": 0.9862218999274837,
+      "stock_upload_ms": 0.194785,
+      "converge_upload_ms": 0.117174,
+      "stock_visible_tris": 2174,
+      "converge_visible_tris": 2183,
+      "stock_stages": {
+        "numSmall": 980,
+        "numLarge": 1194,
+        "numMassive": 0
+      },
+      "converge_stages": {
+        "numSmall": 981,
+        "numLarge": 1202,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "homer",
+      "stock_full_frame_ms": 0.382647,
+      "converge_full_frame_ms": 0.389567,
+      "ff_ratio": 1.0180845531259881,
+      "stock_gpu_ms": 0.308224,
+      "converge_gpu_ms": 0.316416,
+      "gpu_ratio": 1.026578073089701,
+      "stock_cpu_assemble_ms": 0.074423,
+      "converge_cpu_assemble_ms": 0.073151,
+      "cpu_ratio": 0.9829085094661595,
+      "stock_upload_ms": 0.112401,
+      "converge_upload_ms": 0.134326,
+      "stock_visible_tris": 2481,
+      "converge_visible_tris": 3377,
+      "stock_stages": {
+        "numSmall": 1273,
+        "numLarge": 1208,
+        "numMassive": 0
+      },
+      "converge_stages": {
+        "numSmall": 2126,
+        "numLarge": 1251,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "bob",
+      "stock_full_frame_ms": 1.52487,
+      "converge_full_frame_ms": 1.56214,
+      "ff_ratio": 1.0244414277938447,
+      "stock_gpu_ms": 1.51654,
+      "converge_gpu_ms": 1.55238,
+      "gpu_ratio": 1.0236327429543568,
+      "stock_cpu_assemble_ms": 0.008321,
+      "converge_cpu_assemble_ms": 0.009752,
+      "cpu_ratio": 1.1719745222929936,
+      "stock_upload_ms": 0.085937,
+      "converge_upload_ms": 0.069535,
+      "stock_visible_tris": 318,
+      "converge_visible_tris": 318,
+      "stock_stages": {
+        "numSmall": 7,
+        "numLarge": 269,
+        "numMassive": 42
+      },
+      "converge_stages": {
+        "numSmall": 7,
+        "numLarge": 269,
+        "numMassive": 42
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "spot",
+      "stock_full_frame_ms": 0.415539,
+      "converge_full_frame_ms": 0.430034,
+      "ff_ratio": 1.0348824057429027,
+      "stock_gpu_ms": 0.354304,
+      "converge_gpu_ms": 0.36864,
+      "gpu_ratio": 1.0404624277456649,
+      "stock_cpu_assemble_ms": 0.061235,
+      "converge_cpu_assemble_ms": 0.061394,
+      "cpu_ratio": 1.0025965542581856,
+      "stock_upload_ms": 0.133799,
+      "converge_upload_ms": 0.138611,
+      "stock_visible_tris": 2203,
+      "converge_visible_tris": 2450,
+      "stock_stages": {
+        "numSmall": 822,
+        "numLarge": 1381,
+        "numMassive": 0
+      },
+      "converge_stages": {
+        "numSmall": 703,
+        "numLarge": 1747,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "armadillo",
+      "stock_full_frame_ms": 0.453244,
+      "converge_full_frame_ms": 0.501004,
+      "ff_ratio": 1.105373705995005,
+      "stock_gpu_ms": 0.202752,
+      "converge_gpu_ms": 0.167936,
+      "gpu_ratio": 0.8282828282828283,
+      "stock_cpu_assemble_ms": 0.250492,
+      "converge_cpu_assemble_ms": 0.333068,
+      "cpu_ratio": 1.3296552384906504,
+      "stock_upload_ms": 0.202808,
+      "converge_upload_ms": 0.363928,
+      "stock_visible_tris": 5445,
+      "converge_visible_tris": 10715,
+      "stock_stages": {
+        "numSmall": 3763,
+        "numLarge": 1682,
+        "numMassive": 0
+      },
+      "converge_stages": {
+        "numSmall": 9681,
+        "numLarge": 1034,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "beetle",
+      "stock_full_frame_ms": 0.61642,
+      "converge_full_frame_ms": 0.707214,
+      "ff_ratio": 1.147292430485708,
+      "stock_gpu_ms": 0.587776,
+      "converge_gpu_ms": 0.677888,
+      "gpu_ratio": 1.1533101045296168,
+      "stock_cpu_assemble_ms": 0.028644,
+      "converge_cpu_assemble_ms": 0.029326,
+      "cpu_ratio": 1.023809523809524,
+      "stock_upload_ms": 0.083588,
+      "converge_upload_ms": 0.08015,
+      "stock_visible_tris": 1167,
+      "converge_visible_tris": 1167,
+      "stock_stages": {
+        "numSmall": 324,
+        "numLarge": 833,
+        "numMassive": 10
+      },
+      "converge_stages": {
+        "numSmall": 324,
+        "numLarge": 833,
+        "numMassive": 10
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "dragon",
+      "stock_full_frame_ms": 0.428761,
+      "converge_full_frame_ms": 0.512236,
+      "ff_ratio": 1.1946888826175888,
+      "stock_gpu_ms": 0.248832,
+      "converge_gpu_ms": 0.219136,
+      "gpu_ratio": 0.8806584362139918,
+      "stock_cpu_assemble_ms": 0.179929,
+      "converge_cpu_assemble_ms": 0.2931,
+      "cpu_ratio": 1.6289758738168945,
+      "stock_upload_ms": 0.181635,
+      "converge_upload_ms": 0.38733,
+      "stock_visible_tris": 5022,
+      "converge_visible_tris": 10067,
+      "stock_stages": {
+        "numSmall": 2675,
+        "numLarge": 2347,
+        "numMassive": 0
+      },
+      "converge_stages": {
+        "numSmall": 8209,
+        "numLarge": 1858,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "antique_camera",
+      "stock_full_frame_ms": 3.03594,
+      "converge_full_frame_ms": 3.84855,
+      "ff_ratio": 1.2676633925571652,
+      "stock_gpu_ms": 2.88154,
+      "converge_gpu_ms": 3.69866,
+      "gpu_ratio": 1.2835705907257924,
+      "stock_cpu_assemble_ms": 0.154409,
+      "converge_cpu_assemble_ms": 0.149893,
+      "cpu_ratio": 0.970753000148955,
+      "stock_upload_ms": 0.181224,
+      "converge_upload_ms": 0.386886,
+      "stock_visible_tris": 2572,
+      "converge_visible_tris": 3498,
+      "stock_stages": {
+        "numSmall": 1885,
+        "numLarge": 591,
+        "numMassive": 96
+      },
+      "converge_stages": {
+        "numSmall": 2714,
+        "numLarge": 685,
+        "numMassive": 99
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "bunny",
+      "stock_full_frame_ms": 0.369322,
+      "converge_full_frame_ms": 0.487325,
+      "ff_ratio": 1.3195125121167979,
+      "stock_gpu_ms": 0.254928,
+      "converge_gpu_ms": 0.297472,
+      "gpu_ratio": 1.1668863365342372,
+      "stock_cpu_assemble_ms": 0.114394,
+      "converge_cpu_assemble_ms": 0.189853,
+      "cpu_ratio": 1.659641239925171,
+      "stock_upload_ms": 0.189388,
+      "converge_upload_ms": 0.145733,
+      "stock_visible_tris": 3569,
+      "converge_visible_tris": 3551,
+      "stock_stages": {
+        "numSmall": 1242,
+        "numLarge": 2327,
+        "numMassive": 0
+      },
+      "converge_stages": {
+        "numSmall": 1260,
+        "numLarge": 2291,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "hakone",
+      "stock_full_frame_ms": 3.83585,
+      "converge_full_frame_ms": 5.3804,
+      "ff_ratio": 1.4026617307767508,
+      "stock_gpu_ms": 1.23802,
+      "converge_gpu_ms": 0.37376,
+      "gpu_ratio": 0.30190142324033536,
+      "stock_cpu_assemble_ms": 2.59784,
+      "converge_cpu_assemble_ms": 5.00664,
+      "cpu_ratio": 1.92723185415576,
+      "stock_upload_ms": 0.211297,
+      "converge_upload_ms": 2.38373,
+      "stock_visible_tris": 5950,
+      "converge_visible_tris": 36633,
+      "stock_stages": {
+        "numSmall": 4810,
+        "numLarge": 1105,
+        "numMassive": 35
+      },
+      "converge_stages": {
+        "numSmall": 34934,
+        "numLarge": 1699,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "happy_buddha",
+      "stock_full_frame_ms": 1.92022,
+      "converge_full_frame_ms": 3.02287,
+      "ff_ratio": 1.574231077689015,
+      "stock_gpu_ms": 0.464896,
+      "converge_gpu_ms": 0.307712,
+      "gpu_ratio": 0.6618942731277533,
+      "stock_cpu_assemble_ms": 1.45532,
+      "converge_cpu_assemble_ms": 2.71516,
+      "cpu_ratio": 1.8656790259186984,
+      "stock_upload_ms": 0.254151,
+      "converge_upload_ms": 0.697435,
+      "stock_visible_tris": 8134,
+      "converge_visible_tris": 30292,
+      "stock_stages": {
+        "numSmall": 5704,
+        "numLarge": 2430,
+        "numMassive": 0
+      },
+      "converge_stages": {
+        "numSmall": 29411,
+        "numLarge": 881,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    },
+    {
+      "mesh": "dragon_full",
+      "stock_full_frame_ms": 1.07726,
+      "converge_full_frame_ms": 1.98497,
+      "ff_ratio": 1.8426099548855426,
+      "stock_gpu_ms": 0.249856,
+      "converge_gpu_ms": 0.183296,
+      "gpu_ratio": 0.7336065573770492,
+      "stock_cpu_assemble_ms": 0.827404,
+      "converge_cpu_assemble_ms": 1.80167,
+      "cpu_ratio": 2.1774973289952673,
+      "stock_upload_ms": 0.232211,
+      "converge_upload_ms": 0.993701,
+      "stock_visible_tris": 6168,
+      "converge_visible_tris": 24324,
+      "stock_stages": {
+        "numSmall": 3466,
+        "numLarge": 2702,
+        "numMassive": 0
+      },
+      "converge_stages": {
+        "numSmall": 23158,
+        "numLarge": 1166,
+        "numMassive": 0
+      },
+      "cut_assemble_from_export": true,
+      "gpu_repeats": 30,
+      "gpu_warmup": 5
+    }
+  ],
+  "fandisk_note": "Stock fandisk d04 is pathological in this suite: 215 visible tris but many massive bins \u2192 12.05 ms GPU. Converge 458 tris / 5.41 ms GPU. DiffSimp 5522 tris / 0.18 ms GPU with zero massive. The headline 0.976\u00d7 geomean flips to 1.017\u00d7 without fandisk.",
+  "large_mesh_note": "On dragon_full/hakone/happy_buddha, Converge GPU is often faster than stock, but CPU assemble is much slower because the cut is denser (more visible tris). Combined full_frame therefore looks like a regression even when raster is improved."
+}

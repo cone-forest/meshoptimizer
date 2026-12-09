@@ -1,0 +1,4195 @@
+{
+  "schema": "visual_image_quality/v2",
+  "note": "Frame-vs-stock JPG compare. coverage_iou = clear-color-aware (RGB 20,22,28 \u00b12). broken_nonblack_iou kept for audit only. RGB diffs are visual preview only (planar UVs recomputed per-cut bounds) \u2014 NOT a Q0 appearance gate.",
+  "clear_rgb": [
+    20,
+    22,
+    28
+  ],
+  "meshes": {
+    "antique_camera": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.1532648801803589,
+            "mse": 87.38790893554688,
+            "psnr": 28.71629013426044,
+            "changed_frac": 0.02328559027777778,
+            "coverage_iou": 0.9689972815265008,
+            "coverage_frac_ref": 0.1663893711419753,
+            "coverage_frac_cand": 0.1626485339506173,
+            "broken_nonblack_iou": 0.9999551491651958
+          },
+          "d01": {
+            "mae": 1.0789598226547241,
+            "mse": 75.37811279296875,
+            "psnr": 29.358351008487766,
+            "changed_frac": 0.025267168209876543,
+            "coverage_iou": 0.9680570125047872,
+            "coverage_frac_ref": 0.14369502314814814,
+            "coverage_frac_cand": 0.14130594135802468,
+            "broken_nonblack_iou": 0.999924284330184
+          },
+          "d02": {
+            "mae": 0.9398629069328308,
+            "mse": 63.74403381347656,
+            "psnr": 30.086408180856633,
+            "changed_frac": 0.02285059799382716,
+            "coverage_iou": 0.974027429445885,
+            "coverage_frac_ref": 0.12384741512345679,
+            "coverage_frac_cand": 0.12249951774691357,
+            "broken_nonblack_iou": 0.9999223558676539
+          },
+          "d03": {
+            "mae": 0.8701480627059937,
+            "mse": 54.428611755371094,
+            "psnr": 30.772531034325308,
+            "changed_frac": 0.023383969907407407,
+            "coverage_iou": 0.9681350981970681,
+            "coverage_frac_ref": 0.10166329089506172,
+            "coverage_frac_cand": 0.10112220293209877,
+            "broken_nonblack_iou": 0.9999189808172617
+          },
+          "d04": {
+            "mae": 0.6467174887657166,
+            "mse": 40.704246520996094,
+            "psnr": 32.03440640968705,
+            "changed_frac": 0.018136574074074076,
+            "coverage_iou": 0.9647467793606435,
+            "coverage_frac_ref": 0.06968412422839507,
+            "coverage_frac_cand": 0.06932436342592592,
+            "broken_nonblack_iou": 0.999934895519365
+          },
+          "d05": {
+            "mae": 0.47631174325942993,
+            "mse": 29.664058685302734,
+            "psnr": 33.408497892247745,
+            "changed_frac": 0.014142554012345678,
+            "coverage_iou": 0.9503934097269895,
+            "coverage_frac_ref": 0.04466676311728395,
+            "coverage_frac_cand": 0.04439236111111111,
+            "broken_nonblack_iou": 0.9999556325234822
+          },
+          "d06": {
+            "mae": 0.4433307647705078,
+            "mse": 29.185314178466797,
+            "psnr": 33.47915988037903,
+            "changed_frac": 0.013026138117283951,
+            "coverage_iou": 0.93047570965588,
+            "coverage_frac_ref": 0.028626060956790125,
+            "coverage_frac_cand": 0.028538773148148146,
+            "broken_nonblack_iou": 0.9999561149056446
+          },
+          "d07": {
+            "mae": 0.3310476243495941,
+            "mse": 24.2899227142334,
+            "psnr": 34.27654227900382,
+            "changed_frac": 0.008967978395061728,
+            "coverage_iou": 0.8993812919463087,
+            "coverage_frac_ref": 0.017546296296296296,
+            "coverage_frac_cand": 0.017392939814814816,
+            "broken_nonblack_iou": 0.9999763695645779
+          },
+          "d08": {
+            "mae": 0.16517779231071472,
+            "mse": 12.055344581604004,
+            "psnr": 37.31900732404922,
+            "changed_frac": 0.004527874228395062,
+            "coverage_iou": 0.8910678719166539,
+            "coverage_frac_ref": 0.008873456790123456,
+            "coverage_frac_cand": 0.00898389274691358,
+            "broken_nonblack_iou": 0.9999787808641976
+          },
+          "d09": {
+            "mae": 0.1339731216430664,
+            "mse": 10.857131958007812,
+            "psnr": 37.77365244575798,
+            "changed_frac": 0.002992380401234568,
+            "coverage_iou": 0.8223844282238443,
+            "coverage_frac_ref": 0.004420814043209876,
+            "coverage_frac_cand": 0.004609375,
+            "broken_nonblack_iou": 0.9999864969135802
+          }
+        },
+        "mean": {
+          "mae": 0.6238794207572937,
+          "mse": 42.76946859359741,
+          "psnr": 32.7224846589055,
+          "changed_frac": 0.015658082561728397,
+          "coverage_iou": 0.933766631250456
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.2833344638347626,
+            "mse": 9.592272758483887,
+            "psnr": 38.311588413379766,
+            "changed_frac": 0.009898726851851851,
+            "coverage_iou": 0.9914403087840042,
+            "coverage_frac_ref": 0.1663893711419753,
+            "coverage_frac_cand": 0.1662770061728395,
+            "broken_nonblack_iou": 0.99997588657818
+          },
+          "d01": {
+            "mae": 0.4716171622276306,
+            "mse": 15.757458686828613,
+            "psnr": 36.15594183709375,
+            "changed_frac": 0.017376060956790125,
+            "coverage_iou": 0.983522460752318,
+            "coverage_frac_ref": 0.14369502314814814,
+            "coverage_frac_cand": 0.1438382523148148,
+            "broken_nonblack_iou": 0.9999324833306166
+          },
+          "d02": {
+            "mae": 0.4133707880973816,
+            "mse": 13.700851440429688,
+            "psnr": 36.76332803610031,
+            "changed_frac": 0.01513840663580247,
+            "coverage_iou": 0.9834688095844623,
+            "coverage_frac_ref": 0.12384741512345679,
+            "coverage_frac_cand": 0.1239771412037037,
+            "broken_nonblack_iou": 0.9999561142283941
+          },
+          "d03": {
+            "mae": 0.46713799238204956,
+            "mse": 16.392807006835938,
+            "psnr": 35.98427034923976,
+            "changed_frac": 0.017018711419753085,
+            "coverage_iou": 0.9783598714912178,
+            "coverage_frac_ref": 0.10166329089506172,
+            "coverage_frac_cand": 0.10175877700617283,
+            "broken_nonblack_iou": 0.9999546677507826
+          },
+          "d04": {
+            "mae": 0.34196293354034424,
+            "mse": 13.904016494750977,
+            "psnr": 36.69940086546469,
+            "changed_frac": 0.012298900462962963,
+            "coverage_iou": 0.9708170941102723,
+            "coverage_frac_ref": 0.06968412422839507,
+            "coverage_frac_cand": 0.06980516975308641,
+            "broken_nonblack_iou": 0.999968171081402
+          },
+          "d05": {
+            "mae": 0.2768341600894928,
+            "mse": 11.719023704528809,
+            "psnr": 37.44188928144607,
+            "changed_frac": 0.010266203703703704,
+            "coverage_iou": 0.9656272184960318,
+            "coverage_frac_ref": 0.04466676311728395,
+            "coverage_frac_cand": 0.044796006944444446,
+            "broken_nonblack_iou": 0.9999792630072787
+          },
+          "d06": {
+            "mae": 0.332912802696228,
+            "mse": 17.70597267150879,
+            "psnr": 35.64960571300703,
+            "changed_frac": 0.011380208333333334,
+            "coverage_iou": 0.9370193949049763,
+            "coverage_frac_ref": 0.028626060956790125,
+            "coverage_frac_cand": 0.028833429783950617,
+            "broken_nonblack_iou": 0.9999681712348982
+          },
+          "d07": {
+            "mae": 0.2477748841047287,
+            "mse": 15.839269638061523,
+            "psnr": 36.13345208833663,
+            "changed_frac": 0.0075863233024691355,
+            "coverage_iou": 0.9053504380475594,
+            "coverage_frac_ref": 0.017546296296296296,
+            "coverage_frac_cand": 0.01769386574074074,
+            "broken_nonblack_iou": 0.9999831211175556
+          },
+          "d08": {
+            "mae": 0.09820392727851868,
+            "mse": 6.1324286460876465,
+            "psnr": 40.254478571962835,
+            "changed_frac": 0.0032195216049382717,
+            "coverage_iou": 0.9154180014467294,
+            "coverage_frac_ref": 0.008873456790123456,
+            "coverage_frac_cand": 0.00900414737654321,
+            "broken_nonblack_iou": 0.9999884259147627
+          },
+          "d09": {
+            "mae": 0.13525061309337616,
+            "mse": 10.790822982788086,
+            "psnr": 37.80025792621174,
+            "changed_frac": 0.0029976851851851853,
+            "coverage_iou": 0.8236898499902591,
+            "coverage_frac_ref": 0.004420814043209876,
+            "coverage_frac_cand": 0.0046079282407407406,
+            "broken_nonblack_iou": 0.9999860146604939
+          }
+        },
+        "mean": {
+          "mae": 0.3068399727344513,
+          "mse": 13.153492403030395,
+          "psnr": 37.11942130822426,
+          "changed_frac": 0.010718074845679012,
+          "coverage_iou": 0.9454713447607832
+        },
+        "n": 10
+      }
+    },
+    "armadillo": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 2.2469191551208496,
+            "mse": 58.86209487915039,
+            "psnr": 30.432446464569267,
+            "changed_frac": 0.09246913580246914,
+            "coverage_iou": 0.9889721234263171,
+            "coverage_frac_ref": 0.3616579861111111,
+            "coverage_frac_cand": 0.36191599151234566,
+            "broken_nonblack_iou": 0.9999127120229785
+          },
+          "d01": {
+            "mae": 2.1680994033813477,
+            "mse": 63.40115737915039,
+            "psnr": 30.10983174929543,
+            "changed_frac": 0.09346064814814815,
+            "coverage_iou": 0.9832012023420343,
+            "coverage_frac_ref": 0.28670283564814814,
+            "coverage_frac_cand": 0.2872950424382716,
+            "broken_nonblack_iou": 0.9998943864212767
+          },
+          "d02": {
+            "mae": 1.7856338024139404,
+            "mse": 54.67124938964844,
+            "psnr": 30.753213620297643,
+            "changed_frac": 0.07981577932098766,
+            "coverage_iou": 0.9762071899835904,
+            "coverage_frac_ref": 0.21090518904320987,
+            "coverage_frac_cand": 0.21131944444444445,
+            "broken_nonblack_iou": 0.9999045136125972
+          },
+          "d03": {
+            "mae": 1.3579057455062866,
+            "mse": 47.513214111328125,
+            "psnr": 31.362659508738794,
+            "changed_frac": 0.05964650848765432,
+            "coverage_iou": 0.9702113178194075,
+            "coverage_frac_ref": 0.1463715277777778,
+            "coverage_frac_cand": 0.14678481867283952,
+            "broken_nonblack_iou": 0.9999218747739432
+          },
+          "d04": {
+            "mae": 1.0548977851867676,
+            "mse": 40.97135925292969,
+            "psnr": 32.005999886586125,
+            "changed_frac": 0.04637635030864198,
+            "coverage_iou": 0.9593499526354797,
+            "coverage_frac_ref": 0.09606240354938271,
+            "coverage_frac_cand": 0.09645109953703704,
+            "broken_nonblack_iou": 0.9999406828131586
+          },
+          "d05": {
+            "mae": 0.6939742565155029,
+            "mse": 27.323822021484375,
+            "psnr": 33.765389130493446,
+            "changed_frac": 0.03056520061728395,
+            "coverage_iou": 0.9517614713100748,
+            "coverage_frac_ref": 0.06043402777777778,
+            "coverage_frac_cand": 0.06075665509259259,
+            "broken_nonblack_iou": 0.9999498456306382
+          },
+          "d06": {
+            "mae": 0.5237377882003784,
+            "mse": 23.49131965637207,
+            "psnr": 34.42172946330312,
+            "changed_frac": 0.022023051697530865,
+            "coverage_iou": 0.9381327608499427,
+            "coverage_frac_ref": 0.03820698302469136,
+            "coverage_frac_cand": 0.03841917438271605,
+            "broken_nonblack_iou": 0.9999493634015063
+          },
+          "d07": {
+            "mae": 0.4025239646434784,
+            "mse": 21.242563247680664,
+            "psnr": 34.85873440871003,
+            "changed_frac": 0.014987461419753087,
+            "coverage_iou": 0.9205315320748648,
+            "coverage_frac_ref": 0.02290943287037037,
+            "coverage_frac_cand": 0.0231616512345679,
+            "broken_nonblack_iou": 0.9999686535493827
+          },
+          "d08": {
+            "mae": 0.2365690916776657,
+            "mse": 14.01469898223877,
+            "psnr": 36.66496586759947,
+            "changed_frac": 0.007966338734567901,
+            "coverage_iou": 0.8957592987443733,
+            "coverage_frac_ref": 0.011427951388888889,
+            "coverage_frac_cand": 0.011725983796296297,
+            "broken_nonblack_iou": 0.9999729938271605
+          },
+          "d09": {
+            "mae": 0.13727687299251556,
+            "mse": 9.28094482421875,
+            "psnr": 38.45488170095445,
+            "changed_frac": 0.0041348379629629626,
+            "coverage_iou": 0.8560929350403035,
+            "coverage_frac_ref": 0.0055222800925925925,
+            "coverage_frac_cand": 0.005804398148148148,
+            "broken_nonblack_iou": 0.9999782986111111
+          }
+        },
+        "mean": {
+          "mae": 1.0607537865638732,
+          "mse": 36.077242374420166,
+          "psnr": 33.28298518005477,
+          "changed_frac": 0.04514453125000001,
+          "coverage_iou": 0.9440219784226388
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.5074443817138672,
+            "mse": 39.37307357788086,
+            "psnr": 32.178810424502664,
+            "changed_frac": 0.05937837577160494,
+            "coverage_iou": 0.9918530251751613,
+            "coverage_frac_ref": 0.3616579861111111,
+            "coverage_frac_cand": 0.36181327160493826,
+            "broken_nonblack_iou": 0.9999334482717047
+          },
+          "d01": {
+            "mae": 1.7743357419967651,
+            "mse": 48.32622528076172,
+            "psnr": 31.28897486766852,
+            "changed_frac": 0.07613474151234569,
+            "coverage_iou": 0.9850966415718938,
+            "coverage_frac_ref": 0.28670283564814814,
+            "coverage_frac_cand": 0.28704523533950616,
+            "broken_nonblack_iou": 0.9999059600585845
+          },
+          "d02": {
+            "mae": 1.5652610063552856,
+            "mse": 43.39319610595703,
+            "psnr": 31.75658721799742,
+            "changed_frac": 0.07066743827160493,
+            "coverage_iou": 0.9792212963612381,
+            "coverage_frac_ref": 0.21090518904320987,
+            "coverage_frac_cand": 0.21096884645061728,
+            "broken_nonblack_iou": 0.9999136759898205
+          },
+          "d03": {
+            "mae": 1.1566500663757324,
+            "mse": 35.58308792114258,
+            "psnr": 32.61836727155929,
+            "changed_frac": 0.05124855324074074,
+            "coverage_iou": 0.9732275431397204,
+            "coverage_frac_ref": 0.1463715277777778,
+            "coverage_frac_cand": 0.14650945216049382,
+            "broken_nonblack_iou": 0.9999228391340622
+          },
+          "d04": {
+            "mae": 0.9448657631874084,
+            "mse": 33.130821228027344,
+            "psnr": 32.92848159806948,
+            "changed_frac": 0.04237413194444444,
+            "coverage_iou": 0.9623395781088656,
+            "coverage_frac_ref": 0.09606240354938271,
+            "coverage_frac_cand": 0.09639564043209876,
+            "broken_nonblack_iou": 0.9999320023148148
+          },
+          "d05": {
+            "mae": 0.6335220336914062,
+            "mse": 22.29267692565918,
+            "psnr": 34.64918138765512,
+            "changed_frac": 0.02892602237654321,
+            "coverage_iou": 0.9547578258838187,
+            "coverage_frac_ref": 0.06043402777777778,
+            "coverage_frac_cand": 0.06062596450617284,
+            "broken_nonblack_iou": 0.9999416473765432
+          },
+          "d06": {
+            "mae": 0.4878755211830139,
+            "mse": 19.69407844543457,
+            "psnr": 35.187446973996416,
+            "changed_frac": 0.02130594135802469,
+            "coverage_iou": 0.940843074743181,
+            "coverage_frac_ref": 0.03820698302469136,
+            "coverage_frac_cand": 0.03841869212962963,
+            "broken_nonblack_iou": 0.9999594906821335
+          },
+          "d07": {
+            "mae": 0.3578070402145386,
+            "mse": 16.83308982849121,
+            "psnr": 35.86916519859455,
+            "changed_frac": 0.014517264660493827,
+            "coverage_iou": 0.9252768085835871,
+            "coverage_frac_ref": 0.02290943287037037,
+            "coverage_frac_cand": 0.023126929012345677,
+            "broken_nonblack_iou": 0.9999686535191489
+          },
+          "d08": {
+            "mae": 0.21802565455436707,
+            "mse": 11.958823204040527,
+            "psnr": 37.35391915424269,
+            "changed_frac": 0.007940297067901234,
+            "coverage_iou": 0.8977048663143781,
+            "coverage_frac_ref": 0.011427951388888889,
+            "coverage_frac_cand": 0.011779031635802469,
+            "broken_nonblack_iou": 0.9999701002942227
+          },
+          "d09": {
+            "mae": 0.11923884600400925,
+            "mse": 7.253990650177002,
+            "psnr": 39.52503369394539,
+            "changed_frac": 0.003978105709876543,
+            "coverage_iou": 0.8565959483171159,
+            "coverage_frac_ref": 0.0055222800925925925,
+            "coverage_frac_cand": 0.00570360725308642,
+            "broken_nonblack_iou": 0.9999797453703704
+          }
+        },
+        "mean": {
+          "mae": 0.8765026055276394,
+          "mse": 27.783906316757204,
+          "psnr": 34.33559677882316,
+          "changed_frac": 0.03764708719135803,
+          "coverage_iou": 0.9466916608198959
+        },
+        "n": 10
+      }
+    },
+    "beetle": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.35995804398148146,
+            "coverage_frac_cand": 0.35995804398148146,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.29291956018518517,
+            "coverage_frac_cand": 0.29291956018518517,
+            "broken_nonblack_iou": 1.0
+          },
+          "d02": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.22590952932098765,
+            "coverage_frac_cand": 0.22590952932098765,
+            "broken_nonblack_iou": 1.0
+          },
+          "d03": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.1632103587962963,
+            "coverage_frac_cand": 0.1632103587962963,
+            "broken_nonblack_iou": 1.0
+          },
+          "d04": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.09715711805555556,
+            "coverage_frac_cand": 0.09715711805555556,
+            "broken_nonblack_iou": 1.0
+          },
+          "d05": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.0567944637345679,
+            "coverage_frac_cand": 0.0567944637345679,
+            "broken_nonblack_iou": 1.0
+          },
+          "d06": {
+            "mae": 0.24160896241664886,
+            "mse": 9.967084884643555,
+            "psnr": 38.145122039237826,
+            "changed_frac": 0.01041184413580247,
+            "coverage_iou": 0.9740134475865636,
+            "coverage_frac_ref": 0.033989679783950615,
+            "coverage_frac_cand": 0.03411168981481481,
+            "broken_nonblack_iou": 0.9999821565755671
+          },
+          "d07": {
+            "mae": 0.14172004163265228,
+            "mse": 5.693914413452148,
+            "psnr": 40.57669425988975,
+            "changed_frac": 0.006270736882716049,
+            "coverage_iou": 0.9658663858103741,
+            "coverage_frac_ref": 0.01974537037037037,
+            "coverage_frac_cand": 0.01986111111111111,
+            "broken_nonblack_iou": 0.9999884258924361
+          },
+          "d08": {
+            "mae": 0.15060298144817352,
+            "mse": 9.006752967834473,
+            "psnr": 38.58512109546113,
+            "changed_frac": 0.005601369598765432,
+            "coverage_iou": 0.9247731485998634,
+            "coverage_frac_ref": 0.009466628086419753,
+            "coverage_frac_cand": 0.009560185185185185,
+            "broken_nonblack_iou": 0.9999889081736633
+          },
+          "d09": {
+            "mae": 0.0681634172797203,
+            "mse": 4.016720771789551,
+            "psnr": 42.09208718702066,
+            "changed_frac": 0.00267602237654321,
+            "coverage_iou": 0.9095929637962774,
+            "coverage_frac_ref": 0.004502314814814815,
+            "coverage_frac_cand": 0.004502314814814815,
+            "broken_nonblack_iou": 0.9999898726851851
+          }
+        },
+        "mean": {
+          "mae": 0.0602095402777195,
+          "mse": 2.8684473037719727,
+          "psnr": 75.33990245816094,
+          "changed_frac": 0.002495997299382716,
+          "coverage_iou": 0.977424594579308
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.35995804398148146,
+            "coverage_frac_cand": 0.35995804398148146,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.29291956018518517,
+            "coverage_frac_cand": 0.29291956018518517,
+            "broken_nonblack_iou": 1.0
+          },
+          "d02": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.22590952932098765,
+            "coverage_frac_cand": 0.22590952932098765,
+            "broken_nonblack_iou": 1.0
+          },
+          "d03": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.1632103587962963,
+            "coverage_frac_cand": 0.1632103587962963,
+            "broken_nonblack_iou": 1.0
+          },
+          "d04": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.09715711805555556,
+            "coverage_frac_cand": 0.09715711805555556,
+            "broken_nonblack_iou": 1.0
+          },
+          "d05": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.0567944637345679,
+            "coverage_frac_cand": 0.0567944637345679,
+            "broken_nonblack_iou": 1.0
+          },
+          "d06": {
+            "mae": 0.24160896241664886,
+            "mse": 9.967084884643555,
+            "psnr": 38.145122039237826,
+            "changed_frac": 0.01041184413580247,
+            "coverage_iou": 0.9740134475865636,
+            "coverage_frac_ref": 0.033989679783950615,
+            "coverage_frac_cand": 0.03411168981481481,
+            "broken_nonblack_iou": 0.9999821565755671
+          },
+          "d07": {
+            "mae": 0.009319701232016087,
+            "mse": 0.25540605187416077,
+            "psnr": 54.05849177163638,
+            "changed_frac": 0.00032021604938271603,
+            "coverage_iou": 0.9977554953768084,
+            "coverage_frac_ref": 0.01974537037037037,
+            "coverage_frac_cand": 0.019744405864197533,
+            "broken_nonblack_iou": 0.9999990354877804
+          },
+          "d08": {
+            "mae": 0.1394749879837036,
+            "mse": 7.99072790145874,
+            "psnr": 39.104940184515286,
+            "changed_frac": 0.005427758487654321,
+            "coverage_iou": 0.9333693941778127,
+            "coverage_frac_ref": 0.009466628086419753,
+            "coverage_frac_cand": 0.009494116512345678,
+            "broken_nonblack_iou": 0.9999898726803013
+          },
+          "d09": {
+            "mae": 0.011368151754140854,
+            "mse": 0.3719574511051178,
+            "psnr": 52.42587097886893,
+            "changed_frac": 0.0005044367283950617,
+            "coverage_iou": 0.9896599509647159,
+            "coverage_frac_ref": 0.004502314814814815,
+            "coverage_frac_cand": 0.004498939043209876,
+            "broken_nonblack_iou": 0.999998553233066
+          }
+        },
+        "mean": {
+          "mae": 0.04017718033865094,
+          "mse": 1.8585176289081573,
+          "psnr": 77.77344249742585,
+          "changed_frac": 0.0016664255401234568,
+          "coverage_iou": 0.9894798288105902
+        },
+        "n": 10
+      }
+    },
+    "bob": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.4965316358024691,
+            "coverage_frac_cand": 0.4965316358024691,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.3659003665123457,
+            "coverage_frac_cand": 0.3659003665123457,
+            "broken_nonblack_iou": 1.0
+          },
+          "d02": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.24666618441358024,
+            "coverage_frac_cand": 0.24666618441358024,
+            "broken_nonblack_iou": 1.0
+          },
+          "d03": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.1658666087962963,
+            "coverage_frac_cand": 0.1658666087962963,
+            "broken_nonblack_iou": 1.0
+          },
+          "d04": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.10571228780864197,
+            "coverage_frac_cand": 0.10571228780864197,
+            "broken_nonblack_iou": 1.0
+          },
+          "d05": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.06474633487654322,
+            "coverage_frac_cand": 0.06474633487654322,
+            "broken_nonblack_iou": 1.0
+          },
+          "d06": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.03982880015432099,
+            "coverage_frac_cand": 0.03982880015432099,
+            "broken_nonblack_iou": 1.0
+          },
+          "d07": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.023542631172839504,
+            "coverage_frac_cand": 0.023542631172839504,
+            "broken_nonblack_iou": 1.0
+          },
+          "d08": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.011488233024691359,
+            "coverage_frac_cand": 0.011488233024691359,
+            "broken_nonblack_iou": 1.0
+          },
+          "d09": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.005240162037037037,
+            "coverage_frac_cand": 0.005240162037037037,
+            "broken_nonblack_iou": 1.0
+          }
+        },
+        "mean": {
+          "mae": 0.0,
+          "mse": 0.0,
+          "psnr": 99.0,
+          "changed_frac": 0.0,
+          "coverage_iou": 1.0
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.4965316358024691,
+            "coverage_frac_cand": 0.4965316358024691,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.3659003665123457,
+            "coverage_frac_cand": 0.3659003665123457,
+            "broken_nonblack_iou": 1.0
+          },
+          "d02": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.24666618441358024,
+            "coverage_frac_cand": 0.24666618441358024,
+            "broken_nonblack_iou": 1.0
+          },
+          "d03": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.1658666087962963,
+            "coverage_frac_cand": 0.1658666087962963,
+            "broken_nonblack_iou": 1.0
+          },
+          "d04": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.10571228780864197,
+            "coverage_frac_cand": 0.10571228780864197,
+            "broken_nonblack_iou": 1.0
+          },
+          "d05": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.06474633487654322,
+            "coverage_frac_cand": 0.06474633487654322,
+            "broken_nonblack_iou": 1.0
+          },
+          "d06": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.03982880015432099,
+            "coverage_frac_cand": 0.03982880015432099,
+            "broken_nonblack_iou": 1.0
+          },
+          "d07": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.023542631172839504,
+            "coverage_frac_cand": 0.023542631172839504,
+            "broken_nonblack_iou": 1.0
+          },
+          "d08": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.011488233024691359,
+            "coverage_frac_cand": 0.011488233024691359,
+            "broken_nonblack_iou": 1.0
+          },
+          "d09": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.005240162037037037,
+            "coverage_frac_cand": 0.005240162037037037,
+            "broken_nonblack_iou": 1.0
+          }
+        },
+        "mean": {
+          "mae": 0.0,
+          "mse": 0.0,
+          "psnr": 99.0,
+          "changed_frac": 0.0,
+          "coverage_iou": 1.0
+        },
+        "n": 10
+      }
+    },
+    "bunny_full": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 2.144942045211792,
+            "mse": 56.24676513671875,
+            "psnr": 30.629828105053246,
+            "changed_frac": 0.07565248842592592,
+            "coverage_iou": 0.9935088136128104,
+            "coverage_frac_ref": 0.5299324845679012,
+            "coverage_frac_cand": 0.5302015817901234,
+            "broken_nonblack_iou": 0.9999479163903744
+          },
+          "d01": {
+            "mae": 2.122495651245117,
+            "mse": 54.73074722290039,
+            "psnr": 30.74848983389262,
+            "changed_frac": 0.08611689814814814,
+            "coverage_iou": 0.9916860338057427,
+            "coverage_frac_ref": 0.4086516203703704,
+            "coverage_frac_cand": 0.4088252314814815,
+            "broken_nonblack_iou": 0.9999416472358392
+          },
+          "d02": {
+            "mae": 1.695915937423706,
+            "mse": 43.66225814819336,
+            "psnr": 31.729741678379177,
+            "changed_frac": 0.07115065586419753,
+            "coverage_iou": 0.988699155222227,
+            "coverage_frac_ref": 0.305537712191358,
+            "coverage_frac_cand": 0.3055815972222222,
+            "broken_nonblack_iou": 0.9999209101886967
+          },
+          "d03": {
+            "mae": 1.5656862258911133,
+            "mse": 52.64950942993164,
+            "psnr": 30.916860319345577,
+            "changed_frac": 0.0673263888888889,
+            "coverage_iou": 0.9845826258052344,
+            "coverage_frac_ref": 0.21298900462962964,
+            "coverage_frac_cand": 0.2131105324074074,
+            "broken_nonblack_iou": 0.999932002150854
+          },
+          "d04": {
+            "mae": 1.0566105842590332,
+            "mse": 34.85401153564453,
+            "psnr": 32.708275902694155,
+            "changed_frac": 0.04732542438271605,
+            "coverage_iou": 0.9822260990928123,
+            "coverage_frac_ref": 0.13688319830246914,
+            "coverage_frac_cand": 0.1370876736111111,
+            "broken_nonblack_iou": 0.9999527391519475
+          },
+          "d05": {
+            "mae": 0.8281055688858032,
+            "mse": 31.58289909362793,
+            "psnr": 33.13628368109605,
+            "changed_frac": 0.0379320987654321,
+            "coverage_iou": 0.9748869773052684,
+            "coverage_frac_ref": 0.08447386188271605,
+            "coverage_frac_cand": 0.08447916666666666,
+            "broken_nonblack_iou": 0.9999561149056446
+          },
+          "d06": {
+            "mae": 0.5221309065818787,
+            "mse": 19.74655532836914,
+            "psnr": 35.17589014442549,
+            "changed_frac": 0.024382716049382715,
+            "coverage_iou": 0.968102914953237,
+            "coverage_frac_ref": 0.052135898919753086,
+            "coverage_frac_cand": 0.05218798225308642,
+            "broken_nonblack_iou": 0.9999570794132129
+          },
+          "d07": {
+            "mae": 0.39655447006225586,
+            "mse": 17.871356964111328,
+            "psnr": 35.60922831325241,
+            "changed_frac": 0.017554976851851853,
+            "coverage_iou": 0.9531330916623512,
+            "coverage_frac_ref": 0.03083960262345679,
+            "coverage_frac_cand": 0.03100019290123457,
+            "broken_nonblack_iou": 0.9999498456548253
+          },
+          "d08": {
+            "mae": 0.2392205148935318,
+            "mse": 12.223078727722168,
+            "psnr": 37.258997518470636,
+            "changed_frac": 0.009789255401234568,
+            "coverage_iou": 0.939520659093746,
+            "coverage_frac_ref": 0.01492235725308642,
+            "coverage_frac_cand": 0.015049672067901235,
+            "broken_nonblack_iou": 0.9999710648008607
+          },
+          "d09": {
+            "mae": 0.17546842992305756,
+            "mse": 12.09655475616455,
+            "psnr": 37.30418665216035,
+            "changed_frac": 0.005358314043209877,
+            "coverage_iou": 0.9011237406354947,
+            "coverage_frac_ref": 0.007061149691358025,
+            "coverage_frac_cand": 0.007134934413580247,
+            "broken_nonblack_iou": 0.9999802276234568
+          }
+        },
+        "mean": {
+          "mae": 1.0747130334377288,
+          "mse": 33.566373634338376,
+          "psnr": 33.52177821487697,
+          "changed_frac": 0.04425892168209876,
+          "coverage_iou": 0.9677470111188924
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.6571346521377563,
+            "mse": 42.10423278808594,
+            "psnr": 31.887546027019894,
+            "changed_frac": 0.05658805941358025,
+            "coverage_iou": 0.9942663744958465,
+            "coverage_frac_ref": 0.5299324845679012,
+            "coverage_frac_cand": 0.5299975887345679,
+            "broken_nonblack_iou": 0.9999541854707178
+          },
+          "d01": {
+            "mae": 1.8022217750549316,
+            "mse": 40.35444641113281,
+            "psnr": 32.07188966904495,
+            "changed_frac": 0.07111062885802469,
+            "coverage_iou": 0.9927360660960381,
+            "coverage_frac_ref": 0.4086516203703704,
+            "coverage_frac_cand": 0.40881703317901236,
+            "broken_nonblack_iou": 0.9999430938613708
+          },
+          "d02": {
+            "mae": 1.3936737775802612,
+            "mse": 30.37220001220703,
+            "psnr": 33.30604109662301,
+            "changed_frac": 0.05635271990740741,
+            "coverage_iou": 0.990875929608928,
+            "coverage_frac_ref": 0.305537712191358,
+            "coverage_frac_cand": 0.30562548225308644,
+            "broken_nonblack_iou": 0.9999271791167068
+          },
+          "d03": {
+            "mae": 1.4549143314361572,
+            "mse": 48.59259796142578,
+            "psnr": 31.265102420035127,
+            "changed_frac": 0.06210841049382716,
+            "coverage_iou": 0.9860708015134177,
+            "coverage_frac_ref": 0.21298900462962964,
+            "coverage_frac_cand": 0.21305555555555555,
+            "broken_nonblack_iou": 0.9999402002135431
+          },
+          "d04": {
+            "mae": 0.9943444728851318,
+            "mse": 32.77207946777344,
+            "psnr": 32.97576361575046,
+            "changed_frac": 0.04398292824074074,
+            "coverage_iou": 0.9836539670564567,
+            "coverage_frac_ref": 0.13688319830246914,
+            "coverage_frac_cand": 0.13700569058641976,
+            "broken_nonblack_iou": 0.9999527391519475
+          },
+          "d05": {
+            "mae": 0.8173450231552124,
+            "mse": 31.19553565979004,
+            "psnr": 33.18987913549591,
+            "changed_frac": 0.037241030092592595,
+            "coverage_iou": 0.9740633518823079,
+            "coverage_frac_ref": 0.08447386188271605,
+            "coverage_frac_cand": 0.08455150462962963,
+            "broken_nonblack_iou": 0.9999537037037037
+          },
+          "d06": {
+            "mae": 0.5293775796890259,
+            "mse": 20.682666778564453,
+            "psnr": 34.97473825839333,
+            "changed_frac": 0.024652777777777777,
+            "coverage_iou": 0.968550310400699,
+            "coverage_frac_ref": 0.052135898919753086,
+            "coverage_frac_cand": 0.05215663580246913,
+            "broken_nonblack_iou": 0.9999580439410146
+          },
+          "d07": {
+            "mae": 0.38920316100120544,
+            "mse": 17.416933059692383,
+            "psnr": 35.72108678193784,
+            "changed_frac": 0.017281057098765432,
+            "coverage_iou": 0.9525704354189535,
+            "coverage_frac_ref": 0.03083960262345679,
+            "coverage_frac_cand": 0.03092399691358025,
+            "broken_nonblack_iou": 0.9999551503980764
+          },
+          "d08": {
+            "mae": 0.23849424719810486,
+            "mse": 12.218317985534668,
+            "psnr": 37.26068937275556,
+            "changed_frac": 0.00974633487654321,
+            "coverage_iou": 0.9389370288109613,
+            "coverage_frac_ref": 0.01492235725308642,
+            "coverage_frac_cand": 0.014968653549382717,
+            "broken_nonblack_iou": 0.999966724537037
+          },
+          "d09": {
+            "mae": 0.17392008006572723,
+            "mse": 11.86474323272705,
+            "psnr": 37.38822016866293,
+            "changed_frac": 0.0053515625,
+            "coverage_iou": 0.901870671240857,
+            "coverage_frac_ref": 0.007061149691358025,
+            "coverage_frac_cand": 0.0071084104938271605,
+            "broken_nonblack_iou": 0.9999821566358025
+          }
+        },
+        "mean": {
+          "mae": 0.9450629100203514,
+          "mse": 28.75737533569336,
+          "psnr": 34.0040956545719,
+          "changed_frac": 0.038441550925925924,
+          "coverage_iou": 0.9683594936524467
+        },
+        "n": 10
+      }
+    },
+    "bunny": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.29717496037483215,
+            "mse": 13.476226806640625,
+            "psnr": 36.83512049265003,
+            "changed_frac": 0.009773823302469136,
+            "coverage_iou": 0.9978603108027593,
+            "coverage_frac_ref": 0.5319984567901235,
+            "coverage_frac_cand": 0.5320298032407408,
+            "broken_nonblack_iou": 0.9999898724849401
+          },
+          "d01": {
+            "mae": 0.3130750060081482,
+            "mse": 11.970185279846191,
+            "psnr": 37.34979488206524,
+            "changed_frac": 0.01115162037037037,
+            "coverage_iou": 0.9970150797840136,
+            "coverage_frac_ref": 0.4096079282407407,
+            "coverage_frac_cand": 0.409585262345679,
+            "broken_nonblack_iou": 0.9999864965944893
+          },
+          "d02": {
+            "mae": 1.3561662435531616,
+            "mse": 41.018890380859375,
+            "psnr": 32.000964529581324,
+            "changed_frac": 0.05255642361111111,
+            "coverage_iou": 0.9929029048976703,
+            "coverage_frac_ref": 0.30615210262345677,
+            "coverage_frac_cand": 0.30634934413580245,
+            "broken_nonblack_iou": 0.9999469517767537
+          },
+          "d03": {
+            "mae": 0.9754335284233093,
+            "mse": 27.987106323242188,
+            "psnr": 33.66122363181084,
+            "changed_frac": 0.0391039737654321,
+            "coverage_iou": 0.9904468966446268,
+            "coverage_frac_ref": 0.21373697916666667,
+            "coverage_frac_cand": 0.21380690586419754,
+            "broken_nonblack_iou": 0.9999445404671332
+          },
+          "d04": {
+            "mae": 0.7599718570709229,
+            "mse": 21.598630905151367,
+            "psnr": 34.78654137919874,
+            "changed_frac": 0.03234712577160494,
+            "coverage_iou": 0.985428862970715,
+            "coverage_frac_ref": 0.13741319444444444,
+            "coverage_frac_cand": 0.13752025462962963,
+            "broken_nonblack_iou": 0.999959972878008
+          },
+          "d05": {
+            "mae": 0.7587504982948303,
+            "mse": 27.98948097229004,
+            "psnr": 33.6608551574081,
+            "changed_frac": 0.034422260802469136,
+            "coverage_iou": 0.9770202901160239,
+            "coverage_frac_ref": 0.08471064814814815,
+            "coverage_frac_cand": 0.0847337962962963,
+            "broken_nonblack_iou": 0.99996141969727
+          },
+          "d06": {
+            "mae": 0.5001933574676514,
+            "mse": 18.376754760742188,
+            "psnr": 35.4881154119215,
+            "changed_frac": 0.02286699459876543,
+            "coverage_iou": 0.968284836698715,
+            "coverage_frac_ref": 0.052140239197530865,
+            "coverage_frac_cand": 0.052312885802469136,
+            "broken_nonblack_iou": 0.999956597201291
+          },
+          "d07": {
+            "mae": 0.39670783281326294,
+            "mse": 18.294801712036133,
+            "psnr": 35.507526541147136,
+            "changed_frac": 0.016981095679012344,
+            "coverage_iou": 0.956023498893721,
+            "coverage_frac_ref": 0.030855034722222223,
+            "coverage_frac_cand": 0.030964023919753086,
+            "broken_nonblack_iou": 0.9999739583333334
+          },
+          "d08": {
+            "mae": 0.24649755656719208,
+            "mse": 13.513299942016602,
+            "psnr": 36.82318944369398,
+            "changed_frac": 0.00965133101851852,
+            "coverage_iou": 0.9390998724767503,
+            "coverage_frac_ref": 0.014945505401234568,
+            "coverage_frac_cand": 0.015120081018518519,
+            "broken_nonblack_iou": 0.999973958308216
+          },
+          "d09": {
+            "mae": 0.14901797473430634,
+            "mse": 9.550337791442871,
+            "psnr": 38.33061628198796,
+            "changed_frac": 0.0049701003086419756,
+            "coverage_iou": 0.9155541153596889,
+            "coverage_frac_ref": 0.007065972222222223,
+            "coverage_frac_cand": 0.00718798225308642,
+            "broken_nonblack_iou": 0.9999855324004303
+          }
+        },
+        "mean": {
+          "mae": 0.5752988815307617,
+          "mse": 20.377571487426756,
+          "psnr": 35.444394775146485,
+          "changed_frac": 0.023382474922839507,
+          "coverage_iou": 0.9719636668644684
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.29717496037483215,
+            "mse": 13.476226806640625,
+            "psnr": 36.83512049265003,
+            "changed_frac": 0.009773823302469136,
+            "coverage_iou": 0.9978603108027593,
+            "coverage_frac_ref": 0.5319984567901235,
+            "coverage_frac_cand": 0.5320298032407408,
+            "broken_nonblack_iou": 0.9999898724849401
+          },
+          "d01": {
+            "mae": 0.313185453414917,
+            "mse": 11.970979690551758,
+            "psnr": 37.34950666870023,
+            "changed_frac": 0.011153067129629629,
+            "coverage_iou": 0.9970150797840136,
+            "coverage_frac_ref": 0.4096079282407407,
+            "coverage_frac_cand": 0.409585262345679,
+            "broken_nonblack_iou": 0.9999864965944893
+          },
+          "d02": {
+            "mae": 1.2085963487625122,
+            "mse": 35.84074401855469,
+            "psnr": 32.58703344258435,
+            "changed_frac": 0.046578896604938275,
+            "coverage_iou": 0.993944381277836,
+            "coverage_frac_ref": 0.30615210262345677,
+            "coverage_frac_cand": 0.30615113811728395,
+            "broken_nonblack_iou": 0.999953220999431
+          },
+          "d03": {
+            "mae": 0.7266406416893005,
+            "mse": 17.610258102416992,
+            "psnr": 35.67314639674397,
+            "changed_frac": 0.028382040895061727,
+            "coverage_iou": 0.9925153503890713,
+            "coverage_frac_ref": 0.21373697916666667,
+            "coverage_frac_cand": 0.213647762345679,
+            "broken_nonblack_iou": 0.99996479493047
+          },
+          "d04": {
+            "mae": 0.3697286546230316,
+            "mse": 8.695429801940918,
+            "psnr": 38.7378930747938,
+            "changed_frac": 0.014196084104938271,
+            "coverage_iou": 0.9926452587623891,
+            "coverage_frac_ref": 0.13741319444444444,
+            "coverage_frac_cand": 0.13736159336419754,
+            "broken_nonblack_iou": 0.9999768515727668
+          },
+          "d05": {
+            "mae": 0.679226279258728,
+            "mse": 23.747499465942383,
+            "psnr": 34.37462474288729,
+            "changed_frac": 0.030709394290123457,
+            "coverage_iou": 0.9774522823444675,
+            "coverage_frac_ref": 0.08471064814814815,
+            "coverage_frac_cand": 0.08476128472222222,
+            "broken_nonblack_iou": 0.9999619019143082
+          },
+          "d06": {
+            "mae": 0.42196211218833923,
+            "mse": 14.158647537231445,
+            "psnr": 36.620585902238865,
+            "changed_frac": 0.019858217592592594,
+            "coverage_iou": 0.975738878037204,
+            "coverage_frac_ref": 0.052140239197530865,
+            "coverage_frac_cand": 0.05224729938271605,
+            "broken_nonblack_iou": 0.9999672066952354
+          },
+          "d07": {
+            "mae": 0.32890722155570984,
+            "mse": 13.1489839553833,
+            "psnr": 36.941881654275726,
+            "changed_frac": 0.015102719907407407,
+            "coverage_iou": 0.959260616051531,
+            "coverage_frac_ref": 0.030855034722222223,
+            "coverage_frac_cand": 0.031046489197530863,
+            "broken_nonblack_iou": 0.9999749228274126
+          },
+          "d08": {
+            "mae": 0.22301650047302246,
+            "mse": 11.071441650390625,
+            "psnr": 37.68876185332968,
+            "changed_frac": 0.009373553240740741,
+            "coverage_iou": 0.9417958010497376,
+            "coverage_frac_ref": 0.014945505401234568,
+            "coverage_frac_cand": 0.015027970679012346,
+            "broken_nonblack_iou": 0.9999763695873696
+          },
+          "d09": {
+            "mae": 0.14269980788230896,
+            "mse": 8.97110366821289,
+            "psnr": 38.60234485546275,
+            "changed_frac": 0.004975887345679012,
+            "coverage_iou": 0.9161512922335785,
+            "coverage_frac_ref": 0.007065972222222223,
+            "coverage_frac_cand": 0.00712866512345679,
+            "broken_nonblack_iou": 0.9999807098765432
+          }
+        },
+        "mean": {
+          "mae": 0.4711137980222702,
+          "mse": 15.869131469726563,
+          "psnr": 36.541089908366665,
+          "changed_frac": 0.019010368441358026,
+          "coverage_iou": 0.9744379250732589
+        },
+        "n": 10
+      }
+    },
+    "cow": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.4919357638888889,
+            "coverage_frac_cand": 0.4919357638888889,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.3440282600308642,
+            "coverage_frac_cand": 0.3440282600308642,
+            "broken_nonblack_iou": 1.0
+          },
+          "d02": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.2325197723765432,
+            "coverage_frac_cand": 0.2325197723765432,
+            "broken_nonblack_iou": 1.0
+          },
+          "d03": {
+            "mae": 0.19681954383850098,
+            "mse": 6.697289943695068,
+            "psnr": 39.87181259748505,
+            "changed_frac": 0.008434606481481482,
+            "coverage_iou": 0.9954369037033477,
+            "coverage_frac_ref": 0.16012152777777777,
+            "coverage_frac_cand": 0.16021846064814815,
+            "broken_nonblack_iou": 0.9999778155342381
+          },
+          "d04": {
+            "mae": 0.13009034097194672,
+            "mse": 4.602049350738525,
+            "psnr": 41.50129089290935,
+            "changed_frac": 0.005622588734567901,
+            "coverage_iou": 0.9951179258330414,
+            "coverage_frac_ref": 0.10438946759259259,
+            "coverage_frac_cand": 0.10431664737654321,
+            "broken_nonblack_iou": 0.9999816737198731
+          },
+          "d05": {
+            "mae": 0.4357362389564514,
+            "mse": 16.052858352661133,
+            "psnr": 36.07527987288181,
+            "changed_frac": 0.018294270833333334,
+            "coverage_iou": 0.9681551286698079,
+            "coverage_frac_ref": 0.06539641203703704,
+            "coverage_frac_cand": 0.06553867669753087,
+            "broken_nonblack_iou": 0.999931519830555
+          },
+          "d06": {
+            "mae": 0.31772246956825256,
+            "mse": 12.570256233215332,
+            "psnr": 37.137362303945764,
+            "changed_frac": 0.013344425154320988,
+            "coverage_iou": 0.9589532916767356,
+            "coverage_frac_ref": 0.040984760802469135,
+            "coverage_frac_cand": 0.04111159336419753,
+            "broken_nonblack_iou": 0.9999522567602498
+          },
+          "d07": {
+            "mae": 0.21368104219436646,
+            "mse": 8.527390480041504,
+            "psnr": 38.822642105333095,
+            "changed_frac": 0.009244791666666667,
+            "coverage_iou": 0.9451222972589524,
+            "coverage_frac_ref": 0.0248485725308642,
+            "coverage_frac_cand": 0.024739101080246913,
+            "broken_nonblack_iou": 0.9999503278362806
+          },
+          "d08": {
+            "mae": 0.18034449219703674,
+            "mse": 9.429291725158691,
+            "psnr": 38.386012886403954,
+            "changed_frac": 0.00736304012345679,
+            "coverage_iou": 0.916205680341563,
+            "coverage_frac_ref": 0.0124585262345679,
+            "coverage_frac_cand": 0.012432002314814814,
+            "broken_nonblack_iou": 0.99996141969727
+          },
+          "d09": {
+            "mae": 0.1031729057431221,
+            "mse": 5.888500690460205,
+            "psnr": 40.43075630554238,
+            "changed_frac": 0.0039028742283950617,
+            "coverage_iou": 0.8987153376155412,
+            "coverage_frac_ref": 0.005798611111111111,
+            "coverage_frac_cand": 0.005890721450617284,
+            "broken_nonblack_iou": 0.9999778163580247
+          }
+        },
+        "mean": {
+          "mae": 0.1577567033469677,
+          "mse": 6.3767636775970455,
+          "psnr": 56.922515696450134,
+          "changed_frac": 0.006620659722222222,
+          "coverage_iou": 0.9677706565098989
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.4919357638888889,
+            "coverage_frac_cand": 0.4919357638888889,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.3440282600308642,
+            "coverage_frac_cand": 0.3440282600308642,
+            "broken_nonblack_iou": 1.0
+          },
+          "d02": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.2325197723765432,
+            "coverage_frac_cand": 0.2325197723765432,
+            "broken_nonblack_iou": 1.0
+          },
+          "d03": {
+            "mae": 0.19681954383850098,
+            "mse": 6.697289943695068,
+            "psnr": 39.87181259748505,
+            "changed_frac": 0.008434606481481482,
+            "coverage_iou": 0.9954369037033477,
+            "coverage_frac_ref": 0.16012152777777777,
+            "coverage_frac_cand": 0.16021846064814815,
+            "broken_nonblack_iou": 0.9999778155342381
+          },
+          "d04": {
+            "mae": 0.0464758537709713,
+            "mse": 1.282773494720459,
+            "psnr": 47.04930383119123,
+            "changed_frac": 0.0019203317901234568,
+            "coverage_iou": 0.9987996971543589,
+            "coverage_frac_ref": 0.10438946759259259,
+            "coverage_frac_cand": 0.10440875771604938,
+            "broken_nonblack_iou": 0.9999946949755631
+          },
+          "d05": {
+            "mae": 0.30973637104034424,
+            "mse": 11.114365577697754,
+            "psnr": 37.67195683213792,
+            "changed_frac": 0.012651427469135803,
+            "coverage_iou": 0.9807255822100261,
+            "coverage_frac_ref": 0.06539641203703704,
+            "coverage_frac_cand": 0.06548755787037037,
+            "broken_nonblack_iou": 0.9999541851834883
+          },
+          "d06": {
+            "mae": 0.162075936794281,
+            "mse": 5.8045125007629395,
+            "psnr": 40.49314610026573,
+            "changed_frac": 0.006603491512345679,
+            "coverage_iou": 0.9761497960179922,
+            "coverage_frac_ref": 0.040984760802469135,
+            "coverage_frac_cand": 0.04100887345679012,
+            "broken_nonblack_iou": 0.9999672063156778
+          },
+          "d07": {
+            "mae": 0.10465084761381149,
+            "mse": 3.582383632659912,
+            "psnr": 42.589082688507204,
+            "changed_frac": 0.004354745370370371,
+            "coverage_iou": 0.9683888835832298,
+            "coverage_frac_ref": 0.0248485725308642,
+            "coverage_frac_cand": 0.024850019290123457,
+            "broken_nonblack_iou": 0.9999744402536106
+          },
+          "d08": {
+            "mae": 0.15674656629562378,
+            "mse": 7.74006986618042,
+            "psnr": 39.24335479983508,
+            "changed_frac": 0.00662229938271605,
+            "coverage_iou": 0.9295538409929553,
+            "coverage_frac_ref": 0.0124585262345679,
+            "coverage_frac_cand": 0.012506751543209876,
+            "broken_nonblack_iou": 0.9999633486947312
+          },
+          "d09": {
+            "mae": 0.0812339261174202,
+            "mse": 4.132024765014648,
+            "psnr": 41.96917445097536,
+            "changed_frac": 0.0032807677469135804,
+            "coverage_iou": 0.9020594246187706,
+            "coverage_frac_ref": 0.005798611111111111,
+            "coverage_frac_cand": 0.0058709490740740744,
+            "broken_nonblack_iou": 0.999980709848635
+          }
+        },
+        "mean": {
+          "mae": 0.1057739045470953,
+          "mse": 4.03534197807312,
+          "psnr": 58.58878313003976,
+          "changed_frac": 0.004386766975308642,
+          "coverage_iou": 0.975111412828068
+        },
+        "n": 10
+      }
+    },
+    "damaged_helmet": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.5391459297839506,
+            "coverage_frac_cand": 0.5391459297839506,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 1.2697157859802246,
+            "mse": 85.47924041748047,
+            "psnr": 28.81219706570573,
+            "changed_frac": 0.03324411651234568,
+            "coverage_iou": 0.9956582450522239,
+            "coverage_frac_ref": 0.38785493827160494,
+            "coverage_frac_cand": 0.3875270061728395,
+            "broken_nonblack_iou": 0.9999223526847162
+          },
+          "d02": {
+            "mae": 1.8242744207382202,
+            "mse": 119.52536010742188,
+            "psnr": 27.356203000505488,
+            "changed_frac": 0.048275462962962964,
+            "coverage_iou": 0.9918951940601614,
+            "coverage_frac_ref": 0.26080054012345677,
+            "coverage_frac_cand": 0.2604591049382716,
+            "broken_nonblack_iou": 0.9998480858088514
+          },
+          "d03": {
+            "mae": 1.5872063636779785,
+            "mse": 101.30177307128906,
+            "psnr": 28.074633140432873,
+            "changed_frac": 0.04419608410493827,
+            "coverage_iou": 0.9869049186804504,
+            "coverage_frac_ref": 0.17471643518518518,
+            "coverage_frac_cand": 0.17453269675925925,
+            "broken_nonblack_iou": 0.9998640008256404
+          },
+          "d04": {
+            "mae": 1.1548035144805908,
+            "mse": 72.22235870361328,
+            "psnr": 29.54408692960486,
+            "changed_frac": 0.0340306712962963,
+            "coverage_iou": 0.9831398895179512,
+            "coverage_frac_ref": 0.11144338348765433,
+            "coverage_frac_cand": 0.1111988811728395,
+            "broken_nonblack_iou": 0.9998731657867844
+          },
+          "d05": {
+            "mae": 0.8749513030052185,
+            "mse": 53.00886154174805,
+            "psnr": 30.887318837768547,
+            "changed_frac": 0.027684702932098765,
+            "coverage_iou": 0.9752147820154002,
+            "coverage_frac_ref": 0.06846354166666667,
+            "coverage_frac_cand": 0.06835551697530864,
+            "broken_nonblack_iou": 0.9999049951798316
+          },
+          "d06": {
+            "mae": 0.5539535284042358,
+            "mse": 32.92052459716797,
+            "psnr": 32.95613613676402,
+            "changed_frac": 0.018142361111111113,
+            "coverage_iou": 0.9697431018078021,
+            "coverage_frac_ref": 0.04248070987654321,
+            "coverage_frac_cand": 0.04237991898148148,
+            "broken_nonblack_iou": 0.9999199456788028
+          },
+          "d07": {
+            "mae": 0.4831158518791199,
+            "mse": 29.792152404785156,
+            "psnr": 33.38978479883394,
+            "changed_frac": 0.015515528549382715,
+            "coverage_iou": 0.9497177168104832,
+            "coverage_frac_ref": 0.02498456790123457,
+            "coverage_frac_cand": 0.024812403549382717,
+            "broken_nonblack_iou": 0.9999286264399495
+          },
+          "d08": {
+            "mae": 0.23632395267486572,
+            "mse": 14.508162498474121,
+            "psnr": 36.51467949622913,
+            "changed_frac": 0.007758487654320988,
+            "coverage_iou": 0.9389582932923314,
+            "coverage_frac_ref": 0.012214023919753087,
+            "coverage_frac_cand": 0.0121117862654321,
+            "broken_nonblack_iou": 0.9999512924147822
+          },
+          "d09": {
+            "mae": 0.12956371903419495,
+            "mse": 8.424798965454102,
+            "psnr": 38.87520814438555,
+            "changed_frac": 0.004001253858024691,
+            "coverage_iou": 0.9117359413202935,
+            "coverage_frac_ref": 0.005660686728395062,
+            "coverage_frac_cand": 0.0056515239197530865,
+            "broken_nonblack_iou": 0.9999705825617284
+          }
+        },
+        "mean": {
+          "mae": 0.8113908439874649,
+          "mse": 51.71832323074341,
+          "psnr": 38.54102475502302,
+          "changed_frac": 0.023284866898148147,
+          "coverage_iou": 0.9702968082557097
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.5391459297839506,
+            "coverage_frac_cand": 0.5391459297839506,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.38785493827160494,
+            "coverage_frac_cand": 0.38785493827160494,
+            "broken_nonblack_iou": 1.0
+          },
+          "d02": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.26080054012345677,
+            "coverage_frac_cand": 0.26080054012345677,
+            "broken_nonblack_iou": 1.0
+          },
+          "d03": {
+            "mae": 0.4833793044090271,
+            "mse": 21.698089599609375,
+            "psnr": 34.76658862635559,
+            "changed_frac": 0.016947337962962963,
+            "coverage_iou": 0.9922662349976227,
+            "coverage_frac_ref": 0.17471643518518518,
+            "coverage_frac_cand": 0.1748707561728395,
+            "broken_nonblack_iou": 0.9999498433327562
+          },
+          "d04": {
+            "mae": 0.31832513213157654,
+            "mse": 11.695785522460938,
+            "psnr": 37.45050965281636,
+            "changed_frac": 0.012261284722222222,
+            "coverage_iou": 0.9915589451913134,
+            "coverage_frac_ref": 0.11144338348765433,
+            "coverage_frac_cand": 0.11145447530864197,
+            "broken_nonblack_iou": 0.9999580425246247
+          },
+          "d05": {
+            "mae": 0.36504244804382324,
+            "mse": 13.496623992919922,
+            "psnr": 36.828552119731754,
+            "changed_frac": 0.014685570987654321,
+            "coverage_iou": 0.986111596991429,
+            "coverage_frac_ref": 0.06846354166666667,
+            "coverage_frac_cand": 0.06843123070987654,
+            "broken_nonblack_iou": 0.999942128457463
+          },
+          "d06": {
+            "mae": 0.22993715107440948,
+            "mse": 7.975045204162598,
+            "psnr": 39.11347207463113,
+            "changed_frac": 0.00959056712962963,
+            "coverage_iou": 0.9810564704028455,
+            "coverage_frac_ref": 0.04248070987654321,
+            "coverage_frac_cand": 0.042397280092592596,
+            "broken_nonblack_iou": 0.9999614192879447
+          },
+          "d07": {
+            "mae": 0.2474842518568039,
+            "mse": 10.738409042358398,
+            "psnr": 37.821404179872275,
+            "changed_frac": 0.010189043209876543,
+            "coverage_iou": 0.9589097900252573,
+            "coverage_frac_ref": 0.02498456790123457,
+            "coverage_frac_cand": 0.025135030864197532,
+            "broken_nonblack_iou": 0.9999527390151968
+          },
+          "d08": {
+            "mae": 0.11965358257293701,
+            "mse": 4.989468097686768,
+            "psnr": 41.15026110745945,
+            "changed_frac": 0.005202546296296296,
+            "coverage_iou": 0.9518827647217201,
+            "coverage_frac_ref": 0.012214023919753087,
+            "coverage_frac_cand": 0.012258873456790123,
+            "broken_nonblack_iou": 0.9999657599317899
+          },
+          "d09": {
+            "mae": 0.08214844018220901,
+            "mse": 4.21805477142334,
+            "psnr": 41.87968146115821,
+            "changed_frac": 0.0030492862654320986,
+            "coverage_iou": 0.9302173557770878,
+            "coverage_frac_ref": 0.005660686728395062,
+            "coverage_frac_cand": 0.005731095679012346,
+            "broken_nonblack_iou": 0.9999826388805164
+          }
+        },
+        "mean": {
+          "mae": 0.18459703102707864,
+          "mse": 7.481147623062133,
+          "psnr": 56.60104692220248,
+          "changed_frac": 0.007192563657407408,
+          "coverage_iou": 0.9792003158107276
+        },
+        "n": 10
+      }
+    },
+    "dragon_full": {
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 3.0058133602142334,
+            "mse": 68.81951141357422,
+            "psnr": 29.753687758602712,
+            "changed_frac": 0.12207224151234568,
+            "coverage_iou": 0.9865247725672165,
+            "coverage_frac_ref": 0.5623427854938272,
+            "coverage_frac_cand": 0.5626485339506173,
+            "broken_nonblack_iou": 0.9998847410120897
+          },
+          "d01": {
+            "mae": 2.653549909591675,
+            "mse": 65.74034118652344,
+            "psnr": 29.952484071667236,
+            "changed_frac": 0.11558883101851852,
+            "coverage_iou": 0.981916302544358,
+            "coverage_frac_ref": 0.41966386959876545,
+            "coverage_frac_cand": 0.4196484375,
+            "broken_nonblack_iou": 0.999883294302833
+          },
+          "d02": {
+            "mae": 2.0013742446899414,
+            "mse": 52.8228759765625,
+            "psnr": 30.902583179018013,
+            "changed_frac": 0.08934654706790124,
+            "coverage_iou": 0.9782415777587931,
+            "coverage_frac_ref": 0.28816261574074076,
+            "coverage_frac_cand": 0.28805748456790126,
+            "broken_nonblack_iou": 0.9998943862684788
+          },
+          "d03": {
+            "mae": 1.5782526731491089,
+            "mse": 44.29922866821289,
+            "psnr": 31.666841964519563,
+            "changed_frac": 0.07292872299382716,
+            "coverage_iou": 0.972482798789641,
+            "coverage_frac_ref": 0.20077690972222223,
+            "coverage_frac_cand": 0.20098138503086418,
+            "broken_nonblack_iou": 0.9999001730334087
+          },
+          "d04": {
+            "mae": 1.2095376253128052,
+            "mse": 39.103641510009766,
+            "psnr": 32.20863158099587,
+            "changed_frac": 0.05652729552469136,
+            "coverage_iou": 0.9641217845587156,
+            "coverage_frac_ref": 0.13193045910493828,
+            "coverage_frac_cand": 0.13241801697530864,
+            "broken_nonblack_iou": 0.9999040315895215
+          },
+          "d05": {
+            "mae": 1.0284677743911743,
+            "mse": 43.22800064086914,
+            "psnr": 31.773152116335392,
+            "changed_frac": 0.04543836805555555,
+            "coverage_iou": 0.9566050066774643,
+            "coverage_frac_ref": 0.08278694058641975,
+            "coverage_frac_cand": 0.08324990354938272,
+            "broken_nonblack_iou": 0.9999295909814728
+          },
+          "d06": {
+            "mae": 0.6725425720214844,
+            "mse": 28.795795440673828,
+            "psnr": 33.537512811023866,
+            "changed_frac": 0.029684124228395063,
+            "coverage_iou": 0.9472287024374547,
+            "coverage_frac_ref": 0.05240354938271605,
+            "coverage_frac_cand": 0.05265721450617284,
+            "broken_nonblack_iou": 0.9999402005307685
+          },
+          "d07": {
+            "mae": 0.4909346103668213,
+            "mse": 24.138418197631836,
+            "psnr": 34.30371553704266,
+            "changed_frac": 0.0199657600308642,
+            "coverage_iou": 0.9319795156362992,
+            "coverage_frac_ref": 0.03143470293209877,
+            "coverage_frac_cand": 0.03169656635802469,
+            "broken_nonblack_iou": 0.9999541858684141
+          },
+          "d08": {
+            "mae": 0.3084064722061157,
+            "mse": 17.967334747314453,
+            "psnr": 35.58596701698913,
+            "changed_frac": 0.0111328125,
+            "coverage_iou": 0.9221118048837686,
+            "coverage_frac_ref": 0.015746045524691357,
+            "coverage_frac_cand": 0.01587480709876543,
+            "broken_nonblack_iou": 0.9999623842229786
+          },
+          "d09": {
+            "mae": 0.17690248787403107,
+            "mse": 11.564208984375,
+            "psnr": 37.49964429379082,
+            "changed_frac": 0.005572916666666667,
+            "coverage_iou": 0.8907917747090394,
+            "coverage_frac_ref": 0.007468653549382716,
+            "coverage_frac_cand": 0.007652391975308642,
+            "broken_nonblack_iou": 0.9999821566271975
+          }
+        },
+        "mean": {
+          "mae": 1.312578172981739,
+          "mse": 39.647935676574704,
+          "psnr": 32.718422032998525,
+          "changed_frac": 0.05682576195987654,
+          "coverage_iou": 0.953200404056275
+        },
+        "n": 10
+      }
+    },
+    "dragon": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 2.1354904174804688,
+            "mse": 48.38513946533203,
+            "psnr": 31.28368363669544,
+            "changed_frac": 0.08596595293209877,
+            "coverage_iou": 0.9923352532994694,
+            "coverage_frac_ref": 0.5613792438271605,
+            "coverage_frac_cand": 0.5614202353395061,
+            "broken_nonblack_iou": 0.9999382697294527
+          },
+          "d01": {
+            "mae": 2.0758039951324463,
+            "mse": 48.71268081665039,
+            "psnr": 31.254383300060343,
+            "changed_frac": 0.08542872299382716,
+            "coverage_iou": 0.9881471626341873,
+            "coverage_frac_ref": 0.4193137538580247,
+            "coverage_frac_cand": 0.41952787422839505,
+            "broken_nonblack_iou": 0.9999242848048766
+          },
+          "d02": {
+            "mae": 1.6827845573425293,
+            "mse": 41.95653533935547,
+            "psnr": 31.902807427649854,
+            "changed_frac": 0.07356819058641975,
+            "coverage_iou": 0.983023231890839,
+            "coverage_frac_ref": 0.28814284336419754,
+            "coverage_frac_cand": 0.28823640046296295,
+            "broken_nonblack_iou": 0.9999112638059532
+          },
+          "d03": {
+            "mae": 1.517783761024475,
+            "mse": 44.972774505615234,
+            "psnr": 31.60130679541699,
+            "changed_frac": 0.06894965277777777,
+            "coverage_iou": 0.9760297240923842,
+            "coverage_frac_ref": 0.20050974151234568,
+            "coverage_frac_cand": 0.20062162422839505,
+            "broken_nonblack_iou": 0.9999199451383068
+          },
+          "d04": {
+            "mae": 1.1706888675689697,
+            "mse": 38.41421890258789,
+            "psnr": 32.28588354002259,
+            "changed_frac": 0.05316792052469136,
+            "coverage_iou": 0.9682679942814859,
+            "coverage_frac_ref": 0.13201581790123457,
+            "coverage_frac_cand": 0.13223668981481482,
+            "broken_nonblack_iou": 0.999924768337115
+          },
+          "d05": {
+            "mae": 0.9085466265678406,
+            "mse": 34.29758834838867,
+            "psnr": 32.778167773793456,
+            "changed_frac": 0.04109375,
+            "coverage_iou": 0.9569212965589227,
+            "coverage_frac_ref": 0.08301842206790123,
+            "coverage_frac_cand": 0.08334442515432099,
+            "broken_nonblack_iou": 0.9999324844051032
+          },
+          "d06": {
+            "mae": 0.6912373304367065,
+            "mse": 30.985118865966797,
+            "psnr": 33.21927194326558,
+            "changed_frac": 0.02922164351851852,
+            "coverage_iou": 0.9489283021577568,
+            "coverage_frac_ref": 0.05231915509259259,
+            "coverage_frac_cand": 0.052394386574074074,
+            "broken_nonblack_iou": 0.9999426117720135
+          },
+          "d07": {
+            "mae": 0.501242458820343,
+            "mse": 25.766029357910156,
+            "psnr": 34.020328635747795,
+            "changed_frac": 0.01978443287037037,
+            "coverage_iou": 0.9317136454770609,
+            "coverage_frac_ref": 0.03149980709876543,
+            "coverage_frac_cand": 0.031690779320987655,
+            "broken_nonblack_iou": 0.9999561149268084
+          },
+          "d08": {
+            "mae": 0.28656843304634094,
+            "mse": 15.922842979431152,
+            "psnr": 36.11059748468315,
+            "changed_frac": 0.010811149691358025,
+            "coverage_iou": 0.9228700076018946,
+            "coverage_frac_ref": 0.015775462962962963,
+            "coverage_frac_cand": 0.015940393518518517,
+            "broken_nonblack_iou": 0.9999720293209876
+          },
+          "d09": {
+            "mae": 0.1531529724597931,
+            "mse": 9.276555061340332,
+            "psnr": 38.45693634176521,
+            "changed_frac": 0.0053211805555555556,
+            "coverage_iou": 0.9053275737940965,
+            "coverage_frac_ref": 0.007580536265432099,
+            "coverage_frac_cand": 0.007734857253086419,
+            "broken_nonblack_iou": 0.9999720293074987
+          }
+        },
+        "mean": {
+          "mae": 1.1123299419879913,
+          "mse": 33.86894836425781,
+          "psnr": 33.29133668791003,
+          "changed_frac": 0.047331259645061734,
+          "coverage_iou": 0.9573564191788098
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.6405128240585327,
+            "mse": 37.10224151611328,
+            "psnr": 32.43680212744175,
+            "changed_frac": 0.06496913580246913,
+            "coverage_iou": 0.9944326894247655,
+            "coverage_frac_ref": 0.5613792438271605,
+            "coverage_frac_cand": 0.5614028742283951,
+            "broken_nonblack_iou": 0.9999546664608974
+          },
+          "d01": {
+            "mae": 1.4784736633300781,
+            "mse": 34.30985641479492,
+            "psnr": 32.776614603107966,
+            "changed_frac": 0.06054012345679012,
+            "coverage_iou": 0.9922316173859655,
+            "coverage_frac_ref": 0.4193137538580247,
+            "coverage_frac_cand": 0.41945457175925926,
+            "broken_nonblack_iou": 0.9999397166198868
+          },
+          "d02": {
+            "mae": 1.1981914043426514,
+            "mse": 29.831995010375977,
+            "psnr": 33.3839806315365,
+            "changed_frac": 0.051046006944444444,
+            "coverage_iou": 0.9882634925756943,
+            "coverage_frac_ref": 0.28814284336419754,
+            "coverage_frac_cand": 0.2883164544753086,
+            "broken_nonblack_iou": 0.9999459858830247
+          },
+          "d03": {
+            "mae": 1.3617464303970337,
+            "mse": 41.31220626831055,
+            "psnr": 31.97001971880988,
+            "changed_frac": 0.060529513888888886,
+            "coverage_iou": 0.9781505128741889,
+            "coverage_frac_ref": 0.20050974151234568,
+            "coverage_frac_cand": 0.20051601080246914,
+            "broken_nonblack_iou": 0.9999204273197606
+          },
+          "d04": {
+            "mae": 1.1038672924041748,
+            "mse": 36.07943344116211,
+            "psnr": 32.55820651712775,
+            "changed_frac": 0.0499122299382716,
+            "coverage_iou": 0.9698272607984469,
+            "coverage_frac_ref": 0.13201581790123457,
+            "coverage_frac_cand": 0.13222849151234567,
+            "broken_nonblack_iou": 0.9999334486889392
+          },
+          "d05": {
+            "mae": 0.8374739289283752,
+            "mse": 30.192142486572266,
+            "psnr": 33.33186428464845,
+            "changed_frac": 0.03793933256172839,
+            "coverage_iou": 0.9610859316800209,
+            "coverage_frac_ref": 0.08301842206790123,
+            "coverage_frac_cand": 0.08328896604938271,
+            "broken_nonblack_iou": 0.9999291084544196
+          },
+          "d06": {
+            "mae": 0.6210771799087524,
+            "mse": 25.41910171508789,
+            "psnr": 34.07920161899081,
+            "changed_frac": 0.027134452160493826,
+            "coverage_iou": 0.949984729533083,
+            "coverage_frac_ref": 0.05231915509259259,
+            "coverage_frac_cand": 0.05237027391975309,
+            "broken_nonblack_iou": 0.9999430939711438
+          },
+          "d07": {
+            "mae": 0.4827549457550049,
+            "mse": 24.149778366088867,
+            "psnr": 34.30167211487473,
+            "changed_frac": 0.01951388888888889,
+            "coverage_iou": 0.9319440547046921,
+            "coverage_frac_ref": 0.03149980709876543,
+            "coverage_frac_cand": 0.03158371913580247,
+            "broken_nonblack_iou": 0.9999517746215875
+          },
+          "d08": {
+            "mae": 0.2560334801673889,
+            "mse": 13.016559600830078,
+            "psnr": 36.98584149586284,
+            "changed_frac": 0.010262827932098765,
+            "coverage_iou": 0.9274099204492279,
+            "coverage_frac_ref": 0.015775462962962963,
+            "coverage_frac_cand": 0.016005979938271606,
+            "broken_nonblack_iou": 0.9999633487654321
+          },
+          "d09": {
+            "mae": 0.13862252235412598,
+            "mse": 7.940491676330566,
+            "psnr": 39.132329660345,
+            "changed_frac": 0.005107542438271605,
+            "coverage_iou": 0.9021615472127418,
+            "coverage_frac_ref": 0.007580536265432099,
+            "coverage_frac_cand": 0.007739679783950617,
+            "broken_nonblack_iou": 0.9999792630972831
+          }
+        },
+        "mean": {
+          "mae": 0.9118753671646118,
+          "mse": 27.93538064956665,
+          "psnr": 34.09565327727457,
+          "changed_frac": 0.038695505401234565,
+          "coverage_iou": 0.9595491756638828
+        },
+        "n": 10
+      }
+    },
+    "fandisk": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 8.365119934082031,
+            "mse": 388.37750244140625,
+            "psnr": 22.23826296296562,
+            "changed_frac": 0.2571566358024691,
+            "coverage_iou": 0.9986571782979781,
+            "coverage_frac_ref": 0.7812770061728395,
+            "coverage_frac_cand": 0.781343074845679,
+            "broken_nonblack_iou": 0.999986496796365
+          },
+          "d01": {
+            "mae": 8.1331148147583,
+            "mse": 425.1883544921875,
+            "psnr": 21.844989997698082,
+            "changed_frac": 0.22550974151234568,
+            "coverage_iou": 0.9972446670976083,
+            "coverage_frac_ref": 0.5960387731481481,
+            "coverage_frac_cand": 0.5959895833333333,
+            "broken_nonblack_iou": 0.9999729936969217
+          },
+          "d02": {
+            "mae": 7.203292369842529,
+            "mse": 415.61383056640625,
+            "psnr": 21.94390369531544,
+            "changed_frac": 0.18361689814814816,
+            "coverage_iou": 0.9941557823464717,
+            "coverage_frac_ref": 0.4192838541666667,
+            "coverage_frac_cand": 0.419281925154321,
+            "broken_nonblack_iou": 0.9999643132027647
+          },
+          "d03": {
+            "mae": 4.384443283081055,
+            "mse": 245.81829833984375,
+            "psnr": 24.224661528942107,
+            "changed_frac": 0.11643422067901235,
+            "coverage_iou": 0.9913581185086481,
+            "coverage_frac_ref": 0.27161265432098763,
+            "coverage_frac_cand": 0.2717939814814815,
+            "broken_nonblack_iou": 0.9999710646892275
+          },
+          "d04": {
+            "mae": 2.533984661102295,
+            "mse": 138.8842010498047,
+            "psnr": 26.704275160456177,
+            "changed_frac": 0.07059847608024691,
+            "coverage_iou": 0.9885386569872958,
+            "coverage_frac_ref": 0.1651051311728395,
+            "coverage_frac_cand": 0.16514322916666666,
+            "broken_nonblack_iou": 0.9999816743296904
+          },
+          "d05": {
+            "mae": 4.566522598266602,
+            "mse": 318.9529113769531,
+            "psnr": 23.093537901576507,
+            "changed_frac": 0.0854542824074074,
+            "coverage_iou": 0.9785710429315363,
+            "coverage_frac_ref": 0.0972800925925926,
+            "coverage_frac_cand": 0.09712577160493827,
+            "broken_nonblack_iou": 0.9999792631172839
+          },
+          "d06": {
+            "mae": 2.724306106567383,
+            "mse": 190.5189666748047,
+            "psnr": 25.331421435219923,
+            "changed_frac": 0.05070746527777778,
+            "coverage_iou": 0.9723008640172314,
+            "coverage_frac_ref": 0.058489101080246915,
+            "coverage_frac_cand": 0.058090277777777775,
+            "broken_nonblack_iou": 0.9999840856481481
+          },
+          "d07": {
+            "mae": 1.5426517724990845,
+            "mse": 107.67222595214844,
+            "psnr": 27.809766693740098,
+            "changed_frac": 0.02863667052469136,
+            "coverage_iou": 0.9625024809322634,
+            "coverage_frac_ref": 0.03348042052469136,
+            "coverage_frac_cand": 0.03327835648148148,
+            "broken_nonblack_iou": 0.9999855324004303
+          },
+          "d08": {
+            "mae": 0.7193677425384521,
+            "mse": 50.02164077758789,
+            "psnr": 31.139224277923887,
+            "changed_frac": 0.013487172067901235,
+            "coverage_iou": 0.9497168608615731,
+            "coverage_frac_ref": 0.015905671296296296,
+            "coverage_frac_cand": 0.015808256172839506,
+            "broken_nonblack_iou": 0.9999893904320988
+          },
+          "d09": {
+            "mae": 0.3147394359111786,
+            "mse": 21.54119300842285,
+            "psnr": 34.79810608859184,
+            "changed_frac": 0.005988618827160494,
+            "coverage_iou": 0.9191106606701717,
+            "coverage_frac_ref": 0.007316261574074074,
+            "coverage_frac_cand": 0.007294560185185185,
+            "broken_nonblack_iou": 0.9999961419753086
+          }
+        },
+        "mean": {
+          "mae": 4.048754271864891,
+          "mse": 230.25891246795655,
+          "psnr": 25.91281497424297,
+          "changed_frac": 0.10375901813271607,
+          "coverage_iou": 0.9752156312650777
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 8.762353897094727,
+            "mse": 419.3651428222656,
+            "psnr": 21.90488031326726,
+            "changed_frac": 0.26307966820987655,
+            "coverage_iou": 0.9984019756046867,
+            "coverage_frac_ref": 0.7812770061728395,
+            "coverage_frac_cand": 0.7813016010802469,
+            "broken_nonblack_iou": 0.9999840855714003
+          },
+          "d01": {
+            "mae": 8.050336837768555,
+            "mse": 426.5702209472656,
+            "psnr": 21.83089826983036,
+            "changed_frac": 0.2206032986111111,
+            "coverage_iou": 0.9973043034177812,
+            "coverage_frac_ref": 0.5960387731481481,
+            "coverage_frac_cand": 0.595955825617284,
+            "broken_nonblack_iou": 0.9999720292400538
+          },
+          "d02": {
+            "mae": 6.817018508911133,
+            "mse": 390.5212707519531,
+            "psnr": 22.214356670371387,
+            "changed_frac": 0.17536844135802468,
+            "coverage_iou": 0.9945220848887553,
+            "coverage_frac_ref": 0.4192838541666667,
+            "coverage_frac_cand": 0.4191560570987654,
+            "broken_nonblack_iou": 0.999966242153712
+          },
+          "d03": {
+            "mae": 4.05535364151001,
+            "mse": 224.15943908691406,
+            "psnr": 24.625233296578436,
+            "changed_frac": 0.10991753472222222,
+            "coverage_iou": 0.9922791464432779,
+            "coverage_frac_ref": 0.27161265432098763,
+            "coverage_frac_cand": 0.2715678047839506,
+            "broken_nonblack_iou": 0.9999734759651252
+          },
+          "d04": {
+            "mae": 2.3267531394958496,
+            "mse": 124.8727798461914,
+            "psnr": 27.166125810282217,
+            "changed_frac": 0.06675684799382715,
+            "coverage_iou": 0.9903667777409468,
+            "coverage_frac_ref": 0.1651051311728395,
+            "coverage_frac_cand": 0.16500434027777777,
+            "broken_nonblack_iou": 0.9999826388470265
+          },
+          "d05": {
+            "mae": 1.7884278297424316,
+            "mse": 104.88294982910156,
+            "psnr": 27.923754674978024,
+            "changed_frac": 0.04762297453703704,
+            "coverage_iou": 0.9828007412541352,
+            "coverage_frac_ref": 0.0972800925925926,
+            "coverage_frac_cand": 0.09725067515432098,
+            "broken_nonblack_iou": 0.9999864968875326
+          },
+          "d06": {
+            "mae": 1.0328493118286133,
+            "mse": 59.2463493347168,
+            "psnr": 30.404187658926656,
+            "changed_frac": 0.02855613425925926,
+            "coverage_iou": 0.978782008843554,
+            "coverage_frac_ref": 0.058489101080246915,
+            "coverage_frac_cand": 0.05826533564814815,
+            "broken_nonblack_iou": 0.9999889081683142
+          },
+          "d07": {
+            "mae": 0.6123990416526794,
+            "mse": 35.30260467529297,
+            "psnr": 32.65273611446795,
+            "changed_frac": 0.017160493827160495,
+            "coverage_iou": 0.9692318624316066,
+            "coverage_frac_ref": 0.03348042052469136,
+            "coverage_frac_cand": 0.03334297839506173,
+            "broken_nonblack_iou": 0.999987461419753
+          },
+          "d08": {
+            "mae": 0.2768542766571045,
+            "mse": 15.7787504196167,
+            "psnr": 36.15007754095478,
+            "changed_frac": 0.007974054783950617,
+            "coverage_iou": 0.9533275969498264,
+            "coverage_frac_ref": 0.015905671296296296,
+            "coverage_frac_cand": 0.015842496141975308,
+            "broken_nonblack_iou": 0.999991319436072
+          },
+          "d09": {
+            "mae": 0.11866817623376846,
+            "mse": 6.539514064788818,
+            "psnr": 39.97534882699833,
+            "changed_frac": 0.003551311728395062,
+            "coverage_iou": 0.9413643331630046,
+            "coverage_frac_ref": 0.007316261574074074,
+            "coverage_frac_cand": 0.0073413387345679015,
+            "broken_nonblack_iou": 0.9999966242283951
+          }
+        },
+        "mean": {
+          "mae": 3.3841014660894873,
+          "mse": 180.72390217781066,
+          "psnr": 28.484759917665542,
+          "changed_frac": 0.09405907600308641,
+          "coverage_iou": 0.9798380830737574
+        },
+        "n": 10
+      }
+    },
+    "hakone": {
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 2.78924822807312,
+            "mse": 87.59075164794922,
+            "psnr": 28.706221076712716,
+            "changed_frac": 0.10813560956790123,
+            "coverage_iou": 0.9950244671417781,
+            "coverage_frac_ref": 0.35151186342592594,
+            "coverage_frac_cand": 0.3515726273148148,
+            "broken_nonblack_iou": 0.9999011376405171
+          },
+          "d01": {
+            "mae": 2.3930447101593018,
+            "mse": 79.99321746826172,
+            "psnr": 29.100271956382343,
+            "changed_frac": 0.09029128086419753,
+            "coverage_iou": 0.9942076788479717,
+            "coverage_frac_ref": 0.28683400848765433,
+            "coverage_frac_cand": 0.28697386188271606,
+            "broken_nonblack_iou": 0.9999305553546162
+          },
+          "d02": {
+            "mae": 1.8930526971817017,
+            "mse": 63.18131637573242,
+            "psnr": 30.124916907270634,
+            "changed_frac": 0.07118344907407408,
+            "coverage_iou": 0.9898131773551943,
+            "coverage_frac_ref": 0.2240012538580247,
+            "coverage_frac_cand": 0.22419994212962963,
+            "broken_nonblack_iou": 0.9999329666270254
+          },
+          "d03": {
+            "mae": 1.4614218473434448,
+            "mse": 50.510345458984375,
+            "psnr": 31.09700022044383,
+            "changed_frac": 0.05401475694444444,
+            "coverage_iou": 0.9907321379470035,
+            "coverage_frac_ref": 0.16573543595679013,
+            "coverage_frac_cand": 0.165952449845679,
+            "broken_nonblack_iou": 0.999938271515632
+          },
+          "d04": {
+            "mae": 1.0550293922424316,
+            "mse": 39.1879768371582,
+            "psnr": 32.19927518189472,
+            "changed_frac": 0.038263406635802466,
+            "coverage_iou": 0.986631864982661,
+            "coverage_frac_ref": 0.11615596064814815,
+            "coverage_frac_cand": 0.11618971836419753,
+            "broken_nonblack_iou": 0.9999609375
+          },
+          "d05": {
+            "mae": 0.8179640769958496,
+            "mse": 34.61373519897461,
+            "psnr": 32.73831893940871,
+            "changed_frac": 0.029832175925925925,
+            "coverage_iou": 0.9837378188815096,
+            "coverage_frac_ref": 0.07709297839506173,
+            "coverage_frac_cand": 0.07703510802469135,
+            "broken_nonblack_iou": 0.9999734760674557
+          },
+          "d06": {
+            "mae": 0.5653271079063416,
+            "mse": 24.912015914916992,
+            "psnr": 34.166714881969156,
+            "changed_frac": 0.02072337962962963,
+            "coverage_iou": 0.9807257517522043,
+            "coverage_frac_ref": 0.05060956790123457,
+            "coverage_frac_cand": 0.05078800154320988,
+            "broken_nonblack_iou": 0.999982638872144
+          },
+          "d07": {
+            "mae": 0.4053345322608948,
+            "mse": 19.416847229003906,
+            "psnr": 35.24901647252842,
+            "changed_frac": 0.014714988425925926,
+            "coverage_iou": 0.9714087103696316,
+            "coverage_frac_ref": 0.03147617669753086,
+            "coverage_frac_cand": 0.031436631944444446,
+            "broken_nonblack_iou": 0.9999811921296297
+          },
+          "d08": {
+            "mae": 0.19065971672534943,
+            "mse": 9.29791259765625,
+            "psnr": 38.446949014615825,
+            "changed_frac": 0.006841242283950617,
+            "coverage_iou": 0.9782182399613841,
+            "coverage_frac_ref": 0.015769193672839507,
+            "coverage_frac_cand": 0.015853105709876542,
+            "broken_nonblack_iou": 0.9999860146537494
+          },
+          "d09": {
+            "mae": 0.09772135317325592,
+            "mse": 4.840012073516846,
+            "psnr": 41.28233915864985,
+            "changed_frac": 0.0034702932098765434,
+            "coverage_iou": 0.9430628272251309,
+            "coverage_frac_ref": 0.007847704475308642,
+            "coverage_frac_cand": 0.007902199074074074,
+            "broken_nonblack_iou": 0.9999932484535342
+          }
+        },
+        "mean": {
+          "mae": 1.166880366206169,
+          "mse": 41.35441308021545,
+          "psnr": 33.31110238098762,
+          "changed_frac": 0.04374705825617284,
+          "coverage_iou": 0.9813562674464468
+        },
+        "n": 10
+      }
+    },
+    "happy_buddha": {
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.8494846820831299,
+            "mse": 40.92376708984375,
+            "psnr": 32.011047565748456,
+            "changed_frac": 0.07962577160493828,
+            "coverage_iou": 0.9910419025175397,
+            "coverage_frac_ref": 0.31159529320987656,
+            "coverage_frac_cand": 0.31180073302469136,
+            "broken_nonblack_iou": 0.9998722013296849
+          },
+          "d01": {
+            "mae": 1.8727684020996094,
+            "mse": 49.23219299316406,
+            "psnr": 31.208311795006438,
+            "changed_frac": 0.08499807098765431,
+            "coverage_iou": 0.9894935879985579,
+            "coverage_frac_ref": 0.2607518325617284,
+            "coverage_frac_cand": 0.2608646797839506,
+            "broken_nonblack_iou": 0.9998775071843965
+          },
+          "d02": {
+            "mae": 1.6697696447372437,
+            "mse": 46.70747756958008,
+            "psnr": 31.436939469561153,
+            "changed_frac": 0.07721354166666666,
+            "coverage_iou": 0.98611639827545,
+            "coverage_frac_ref": 0.21626880787037037,
+            "coverage_frac_cand": 0.21649691358024692,
+            "broken_nonblack_iou": 0.9998712378670626
+          },
+          "d03": {
+            "mae": 1.4732707738876343,
+            "mse": 43.52099609375,
+            "psnr": 31.743815340797063,
+            "changed_frac": 0.06905044367283951,
+            "coverage_iou": 0.9802163620347941,
+            "coverage_frac_ref": 0.17342930169753087,
+            "coverage_frac_cand": 0.17349054783950618,
+            "broken_nonblack_iou": 0.9998606281858998
+          },
+          "d04": {
+            "mae": 1.2627586126327515,
+            "mse": 45.78296661376953,
+            "psnr": 31.523764304969,
+            "changed_frac": 0.05798804012345679,
+            "coverage_iou": 0.971310712985805,
+            "coverage_frac_ref": 0.11757137345679013,
+            "coverage_frac_cand": 0.11750096450617284,
+            "broken_nonblack_iou": 0.9998654509346819
+          },
+          "d05": {
+            "mae": 0.9851427674293518,
+            "mse": 41.362274169921875,
+            "psnr": 31.96475951858043,
+            "changed_frac": 0.042885320216049384,
+            "coverage_iou": 0.9626707715989994,
+            "coverage_frac_ref": 0.07376591435185186,
+            "coverage_frac_cand": 0.07380353009259259,
+            "broken_nonblack_iou": 0.9998914928985719
+          },
+          "d06": {
+            "mae": 0.6944712996482849,
+            "mse": 32.10076904296875,
+            "psnr": 33.06564923879957,
+            "changed_frac": 0.029052372685185186,
+            "coverage_iou": 0.9459320547834763,
+            "coverage_frac_ref": 0.04642505787037037,
+            "coverage_frac_cand": 0.04669270833333333,
+            "broken_nonblack_iou": 0.9999199459104416
+          },
+          "d07": {
+            "mae": 0.4912729859352112,
+            "mse": 25.166915893554688,
+            "psnr": 34.122503631374734,
+            "changed_frac": 0.019067804783950617,
+            "coverage_iou": 0.9423200243005164,
+            "coverage_frac_ref": 0.02769820601851852,
+            "coverage_frac_cand": 0.027808159722222222,
+            "broken_nonblack_iou": 0.9999363425618936
+          },
+          "d08": {
+            "mae": 0.2988750636577606,
+            "mse": 17.398561477661133,
+            "psnr": 35.72567018800263,
+            "changed_frac": 0.01033275462962963,
+            "coverage_iou": 0.9299328494878926,
+            "coverage_frac_ref": 0.013675733024691357,
+            "coverage_frac_cand": 0.01376736111111111,
+            "broken_nonblack_iou": 0.999959972974524
+          },
+          "d09": {
+            "mae": 0.16611464321613312,
+            "mse": 10.768817901611328,
+            "psnr": 37.809123276705,
+            "changed_frac": 0.004918981481481482,
+            "coverage_iou": 0.885398446792136,
+            "coverage_frac_ref": 0.006461226851851852,
+            "coverage_frac_cand": 0.006534529320987655,
+            "broken_nonblack_iou": 0.9999754050925926
+          }
+        },
+        "mean": {
+          "mae": 1.0763928875327111,
+          "mse": 35.29647388458252,
+          "psnr": 33.06115843295445,
+          "changed_frac": 0.04751331018518519,
+          "coverage_iou": 0.9584433110775168
+        },
+        "n": 10
+      }
+    },
+    "homer": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.39687466621398926,
+            "mse": 9.939923286437988,
+            "psnr": 38.15697328221626,
+            "changed_frac": 0.0168359375,
+            "coverage_iou": 0.994483187254191,
+            "coverage_frac_ref": 0.2878467399691358,
+            "coverage_frac_cand": 0.2878505979938272,
+            "broken_nonblack_iou": 0.9999561133606363
+          },
+          "d01": {
+            "mae": 0.9728186130523682,
+            "mse": 25.878297805786133,
+            "psnr": 34.001446544766026,
+            "changed_frac": 0.037549189814814816,
+            "coverage_iou": 0.9874119589569242,
+            "coverage_frac_ref": 0.22620273919753087,
+            "coverage_frac_cand": 0.22598427854938272,
+            "broken_nonblack_iou": 0.999914157874279
+          },
+          "d02": {
+            "mae": 0.9491350054740906,
+            "mse": 26.247148513793945,
+            "psnr": 33.939982322494025,
+            "changed_frac": 0.038679108796296297,
+            "coverage_iou": 0.9824868044879396,
+            "coverage_frac_ref": 0.1793696952160494,
+            "coverage_frac_cand": 0.17945601851851853,
+            "broken_nonblack_iou": 0.9999165698539394
+          },
+          "d03": {
+            "mae": 0.797941267490387,
+            "mse": 22.249004364013672,
+            "psnr": 34.65769779658356,
+            "changed_frac": 0.033897087191358026,
+            "coverage_iou": 0.9777863526859741,
+            "coverage_frac_ref": 0.1372241512345679,
+            "coverage_frac_cand": 0.13714506172839505,
+            "broken_nonblack_iou": 0.9999059605120957
+          },
+          "d04": {
+            "mae": 0.6604774594306946,
+            "mse": 20.507965087890625,
+            "psnr": 35.01157791428072,
+            "changed_frac": 0.028936631944444444,
+            "coverage_iou": 0.968544840666097,
+            "coverage_frac_ref": 0.09110243055555556,
+            "coverage_frac_cand": 0.09109809027777778,
+            "broken_nonblack_iou": 0.9999276618626106
+          },
+          "d05": {
+            "mae": 0.5643658638000488,
+            "mse": 21.7673397064209,
+            "psnr": 34.752750058469964,
+            "changed_frac": 0.024347511574074075,
+            "coverage_iou": 0.9624109787999571,
+            "coverage_frac_ref": 0.05732735339506173,
+            "coverage_frac_cand": 0.05735387731481482,
+            "broken_nonblack_iou": 0.9999334488173179
+          },
+          "d06": {
+            "mae": 0.3788660764694214,
+            "mse": 15.11681842803955,
+            "psnr": 36.33619964182905,
+            "changed_frac": 0.01658034336419753,
+            "coverage_iou": 0.9508154014484448,
+            "coverage_frac_ref": 0.03609182098765432,
+            "coverage_frac_cand": 0.03613425925925926,
+            "broken_nonblack_iou": 0.9999402004730914
+          },
+          "d07": {
+            "mae": 0.32543256878852844,
+            "mse": 16.0535888671875,
+            "psnr": 36.07508224377284,
+            "changed_frac": 0.012856867283950617,
+            "coverage_iou": 0.932706919800518,
+            "coverage_frac_ref": 0.021694155092592593,
+            "coverage_frac_cand": 0.02185233410493827,
+            "broken_nonblack_iou": 0.9999503278362806
+          },
+          "d08": {
+            "mae": 0.20712384581565857,
+            "mse": 11.59319019317627,
+            "psnr": 37.48877400085697,
+            "changed_frac": 0.007375096450617284,
+            "coverage_iou": 0.9021895951794959,
+            "coverage_frac_ref": 0.010739776234567901,
+            "coverage_frac_cand": 0.01087818287037037,
+            "broken_nonblack_iou": 0.9999614197344809
+          },
+          "d09": {
+            "mae": 0.09460262209177017,
+            "mse": 5.223036289215088,
+            "psnr": 40.95157317579047,
+            "changed_frac": 0.0034196566358024694,
+            "coverage_iou": 0.8941916061625642,
+            "coverage_frac_ref": 0.00509645061728395,
+            "coverage_frac_cand": 0.005220389660493827,
+            "broken_nonblack_iou": 0.9999797453606025
+          }
+        },
+        "mean": {
+          "mae": 0.5347637988626956,
+          "mse": 17.457631254196166,
+          "psnr": 36.13720569810599,
+          "changed_frac": 0.02204774305555556,
+          "coverage_iou": 0.9553027645442107
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.33455440402030945,
+            "mse": 8.821722984313965,
+            "psnr": 38.67526944726897,
+            "changed_frac": 0.013747588734567901,
+            "coverage_iou": 0.9945632923658867,
+            "coverage_frac_ref": 0.2878467399691358,
+            "coverage_frac_cand": 0.2878641010802469,
+            "broken_nonblack_iou": 0.9999546665483495
+          },
+          "d01": {
+            "mae": 0.6636934280395508,
+            "mse": 16.23668670654297,
+            "psnr": 36.025829499943086,
+            "changed_frac": 0.024174864969135804,
+            "coverage_iou": 0.9919598096694706,
+            "coverage_frac_ref": 0.22620273919753087,
+            "coverage_frac_cand": 0.2260228587962963,
+            "broken_nonblack_iou": 0.9999344120620076
+          },
+          "d02": {
+            "mae": 0.43754759430885315,
+            "mse": 10.967336654663086,
+            "psnr": 37.729791860386364,
+            "changed_frac": 0.016983024691358026,
+            "coverage_iou": 0.9895630373833024,
+            "coverage_frac_ref": 0.1793696952160494,
+            "coverage_frac_cand": 0.17961805555555554,
+            "broken_nonblack_iou": 0.9999609367087875
+          },
+          "d03": {
+            "mae": 0.26606932282447815,
+            "mse": 6.356037616729736,
+            "psnr": 40.09893902054121,
+            "changed_frac": 0.010030381944444444,
+            "coverage_iou": 0.9915360435729237,
+            "coverage_frac_ref": 0.1372241512345679,
+            "coverage_frac_cand": 0.13715181327160494,
+            "broken_nonblack_iou": 0.9999657592382539
+          },
+          "d04": {
+            "mae": 0.4324670433998108,
+            "mse": 11.63770866394043,
+            "psnr": 37.47212879915205,
+            "changed_frac": 0.018247974537037037,
+            "coverage_iou": 0.9745277499164159,
+            "coverage_frac_ref": 0.09110243055555556,
+            "coverage_frac_cand": 0.09117573302469135,
+            "broken_nonblack_iou": 0.9999402001847043
+          },
+          "d05": {
+            "mae": 0.42437371611595154,
+            "mse": 13.33527946472168,
+            "psnr": 36.88078239326099,
+            "changed_frac": 0.019137249228395062,
+            "coverage_iou": 0.9667740519590224,
+            "coverage_frac_ref": 0.05732735339506173,
+            "coverage_frac_cand": 0.057201003086419754,
+            "broken_nonblack_iou": 0.9999291083860439
+          },
+          "d06": {
+            "mae": 0.17316599190235138,
+            "mse": 5.2342095375061035,
+            "psnr": 40.94229256404106,
+            "changed_frac": 0.007512056327160494,
+            "coverage_iou": 0.9773710877711511,
+            "coverage_frac_ref": 0.03609182098765432,
+            "coverage_frac_cand": 0.036179108796296294,
+            "broken_nonblack_iou": 0.9999590079143661
+          },
+          "d07": {
+            "mae": 0.2913101315498352,
+            "mse": 13.67008113861084,
+            "psnr": 36.773092685424885,
+            "changed_frac": 0.012055362654320988,
+            "coverage_iou": 0.9320891209896625,
+            "coverage_frac_ref": 0.021694155092592593,
+            "coverage_frac_cand": 0.021840277777777778,
+            "broken_nonblack_iou": 0.9999469520837463
+          },
+          "d08": {
+            "mae": 0.20809446275234222,
+            "mse": 11.73727798461914,
+            "psnr": 37.4351297037259,
+            "changed_frac": 0.007340856481481481,
+            "coverage_iou": 0.9108350704045604,
+            "coverage_frac_ref": 0.010739776234567901,
+            "coverage_frac_cand": 0.010922067901234568,
+            "broken_nonblack_iou": 0.9999575617283951
+          },
+          "d09": {
+            "mae": 0.09182693809270859,
+            "mse": 5.0099945068359375,
+            "psnr": 41.13243111178738,
+            "changed_frac": 0.0033559992283950617,
+            "coverage_iou": 0.8856965505010198,
+            "coverage_frac_ref": 0.00509645061728395,
+            "coverage_frac_cand": 0.005158661265432099,
+            "broken_nonblack_iou": 0.9999754050807316
+          }
+        },
+        "mean": {
+          "mae": 0.3323103033006191,
+          "mse": 10.300633525848388,
+          "psnr": 38.31656870855319,
+          "changed_frac": 0.01325853587962963,
+          "coverage_iou": 0.9614915814533417
+        },
+        "n": 10
+      }
+    },
+    "horse": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.6414363384246826,
+            "mse": 9.908563613891602,
+            "psnr": 38.17069658932982,
+            "changed_frac": 0.017097318672839507,
+            "coverage_iou": 0.9920636235262937,
+            "coverage_frac_ref": 0.23186873070987654,
+            "coverage_frac_cand": 0.23210648148148147,
+            "broken_nonblack_iou": 0.9999455049544677
+          },
+          "d01": {
+            "mae": 0.5754439830780029,
+            "mse": 9.141648292541504,
+            "psnr": 38.52055852243926,
+            "changed_frac": 0.016811342592592593,
+            "coverage_iou": 0.9883351499269497,
+            "coverage_frac_ref": 0.18599681712962962,
+            "coverage_frac_cand": 0.18613425925925925,
+            "broken_nonblack_iou": 0.9999464695459942
+          },
+          "d02": {
+            "mae": 0.5881534814834595,
+            "mse": 12.664133071899414,
+            "psnr": 37.10504895519614,
+            "changed_frac": 0.021037808641975308,
+            "coverage_iou": 0.9822813531353135,
+            "coverage_frac_ref": 0.13897135416666667,
+            "coverage_frac_cand": 0.1390986689814815,
+            "broken_nonblack_iou": 0.9999368246324134
+          },
+          "d03": {
+            "mae": 0.5066744089126587,
+            "mse": 12.674476623535156,
+            "psnr": 37.10150326133038,
+            "changed_frac": 0.01984519675925926,
+            "coverage_iou": 0.978643480990001,
+            "coverage_frac_ref": 0.09721113040123457,
+            "coverage_frac_cand": 0.09736979166666666,
+            "broken_nonblack_iou": 0.9999377892618478
+          },
+          "d04": {
+            "mae": 0.34605613350868225,
+            "mse": 8.943042755126953,
+            "psnr": 38.61595053824515,
+            "changed_frac": 0.014308449074074074,
+            "coverage_iou": 0.9721817540523547,
+            "coverage_frac_ref": 0.062041377314814815,
+            "coverage_frac_cand": 0.06199797453703704,
+            "broken_nonblack_iou": 0.9999469520581636
+          },
+          "d05": {
+            "mae": 0.32792407274246216,
+            "mse": 12.436285972595215,
+            "psnr": 37.18389660773363,
+            "changed_frac": 0.014099633487654322,
+            "coverage_iou": 0.9602683369778733,
+            "coverage_frac_ref": 0.038141396604938274,
+            "coverage_frac_cand": 0.038377700617283954,
+            "broken_nonblack_iou": 0.9999614197344809
+          },
+          "d06": {
+            "mae": 0.20432130992412567,
+            "mse": 7.54622220993042,
+            "psnr": 39.35350771356534,
+            "changed_frac": 0.008841628086419752,
+            "coverage_iou": 0.951574427480916,
+            "coverage_frac_ref": 0.023591338734567903,
+            "coverage_frac_cand": 0.023752411265432097,
+            "broken_nonblack_iou": 0.9999570793718157
+          },
+          "d07": {
+            "mae": 0.17440490424633026,
+            "mse": 7.946872234344482,
+            "psnr": 39.1288413015443,
+            "changed_frac": 0.007115162037037037,
+            "coverage_iou": 0.9249593231369997,
+            "coverage_frac_ref": 0.014189814814814815,
+            "coverage_frac_cand": 0.01433738425925926,
+            "broken_nonblack_iou": 0.999970100308642
+          },
+          "d08": {
+            "mae": 0.10503745824098587,
+            "mse": 5.394567966461182,
+            "psnr": 40.81123691699776,
+            "changed_frac": 0.004190779320987654,
+            "coverage_iou": 0.89921875,
+            "coverage_frac_ref": 0.006924672067901235,
+            "coverage_frac_cand": 0.007143614969135802,
+            "broken_nonblack_iou": 0.9999758873224222
+          },
+          "d09": {
+            "mae": 0.07083076238632202,
+            "mse": 4.353099346160889,
+            "psnr": 41.742817821559214,
+            "changed_frac": 0.0023900462962962964,
+            "coverage_iou": 0.8535105833763552,
+            "coverage_frac_ref": 0.0034047067901234566,
+            "coverage_frac_cand": 0.0035209297839506174,
+            "broken_nonblack_iou": 0.999987461419753
+          }
+        },
+        "mean": {
+          "mae": 0.3540282852947712,
+          "mse": 9.100891208648681,
+          "psnr": 38.773405822794096,
+          "changed_frac": 0.012573736496913582,
+          "coverage_iou": 0.9503036782603056
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.543003499507904,
+            "mse": 7.101247310638428,
+            "psnr": 39.61745723057176,
+            "changed_frac": 0.013288966049382716,
+            "coverage_iou": 0.9927227995477118,
+            "coverage_frac_ref": 0.23186873070987654,
+            "coverage_frac_cand": 0.23217544367283952,
+            "broken_nonblack_iou": 0.9999512919919694
+          },
+          "d01": {
+            "mae": 0.5159196853637695,
+            "mse": 7.108192443847656,
+            "psnr": 39.613211836916335,
+            "changed_frac": 0.01435474537037037,
+            "coverage_iou": 0.989183448304307,
+            "coverage_frac_ref": 0.18599681712962962,
+            "coverage_frac_cand": 0.18613474151234569,
+            "broken_nonblack_iou": 0.9999527387644852
+          },
+          "d02": {
+            "mae": 0.5527728199958801,
+            "mse": 11.447086334228516,
+            "psnr": 37.54385402575836,
+            "changed_frac": 0.01921923225308642,
+            "coverage_iou": 0.9840330350997936,
+            "coverage_frac_ref": 0.13897135416666667,
+            "coverage_frac_cand": 0.13907648533950617,
+            "broken_nonblack_iou": 0.9999353778371058
+          },
+          "d03": {
+            "mae": 0.48824170231819153,
+            "mse": 11.815237045288086,
+            "psnr": 37.40637921702073,
+            "changed_frac": 0.01923948688271605,
+            "coverage_iou": 0.9792249477310875,
+            "coverage_frac_ref": 0.09721113040123457,
+            "coverage_frac_cand": 0.09726948302469136,
+            "broken_nonblack_iou": 0.9999450230420969
+          },
+          "d04": {
+            "mae": 0.3338434100151062,
+            "mse": 8.029088020324707,
+            "psnr": 39.08414141894747,
+            "changed_frac": 0.013953028549382716,
+            "coverage_iou": 0.972055719712959,
+            "coverage_frac_ref": 0.062041377314814815,
+            "coverage_frac_cand": 0.06187307098765432,
+            "broken_nonblack_iou": 0.9999512923208245
+          },
+          "d05": {
+            "mae": 0.3194442689418793,
+            "mse": 11.581804275512695,
+            "psnr": 37.49304139485116,
+            "changed_frac": 0.013913001543209876,
+            "coverage_iou": 0.9622466519099262,
+            "coverage_frac_ref": 0.038141396604938274,
+            "coverage_frac_cand": 0.03838300540123457,
+            "broken_nonblack_iou": 0.9999662422676708
+          },
+          "d06": {
+            "mae": 0.2000098079442978,
+            "mse": 7.0148606300354,
+            "psnr": 39.670613139009426,
+            "changed_frac": 0.008896604938271605,
+            "coverage_iou": 0.9551467507332548,
+            "coverage_frac_ref": 0.023591338734567903,
+            "coverage_frac_cand": 0.023664641203703703,
+            "broken_nonblack_iou": 0.999960937481162
+          },
+          "d07": {
+            "mae": 0.1714322865009308,
+            "mse": 7.711480140686035,
+            "psnr": 39.25942616378908,
+            "changed_frac": 0.007050057870370371,
+            "coverage_iou": 0.9267734553775744,
+            "coverage_frac_ref": 0.014189814814814815,
+            "coverage_frac_cand": 0.014234182098765431,
+            "broken_nonblack_iou": 0.9999710648008607
+          },
+          "d08": {
+            "mae": 0.10331998765468597,
+            "mse": 5.17704439163208,
+            "psnr": 40.98998471922717,
+            "changed_frac": 0.004148341049382716,
+            "coverage_iou": 0.9059085258129949,
+            "coverage_frac_ref": 0.006924672067901235,
+            "coverage_frac_cand": 0.007122395833333333,
+            "broken_nonblack_iou": 0.999973958308216
+          },
+          "d09": {
+            "mae": 0.07068093866109848,
+            "mse": 4.330283164978027,
+            "psnr": 41.765640642913354,
+            "changed_frac": 0.00238233024691358,
+            "coverage_iou": 0.8559148062612266,
+            "coverage_frac_ref": 0.0034047067901234566,
+            "coverage_frac_cand": 0.0035710841049382716,
+            "broken_nonblack_iou": 0.9999893904320988
+          }
+        },
+        "mean": {
+          "mae": 0.32986684069037436,
+          "mse": 8.131632375717164,
+          "psnr": 39.24437497890048,
+          "changed_frac": 0.011644579475308644,
+          "coverage_iou": 0.9523210140490835
+        },
+        "n": 10
+      }
+    },
+    "maxplanck": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.3425302505493164,
+            "mse": 19.06305503845215,
+            "psnr": 35.32887859108051,
+            "changed_frac": 0.03338348765432099,
+            "coverage_iou": 0.9953103116485775,
+            "coverage_frac_ref": 0.48397328317901234,
+            "coverage_frac_cand": 0.48408034336419753,
+            "broken_nonblack_iou": 0.9999175341256809
+          },
+          "d01": {
+            "mae": 1.1101166009902954,
+            "mse": 17.621688842773438,
+            "psnr": 35.67032832504172,
+            "changed_frac": 0.03129581404320988,
+            "coverage_iou": 0.9930289667211651,
+            "coverage_frac_ref": 0.36884403935185184,
+            "coverage_frac_cand": 0.3689351851851852,
+            "broken_nonblack_iou": 0.9999030662881911
+          },
+          "d02": {
+            "mae": 1.1587309837341309,
+            "mse": 29.406082153320312,
+            "psnr": 33.446431946585776,
+            "changed_frac": 0.038821373456790126,
+            "coverage_iou": 0.9902540946580649,
+            "coverage_frac_ref": 0.27511574074074074,
+            "coverage_frac_cand": 0.2752073688271605,
+            "broken_nonblack_iou": 0.9998885984625623
+          },
+          "d03": {
+            "mae": 0.9773252606391907,
+            "mse": 29.432960510253906,
+            "psnr": 33.442464131209306,
+            "changed_frac": 0.03608796296296296,
+            "coverage_iou": 0.9857725743343027,
+            "coverage_frac_ref": 0.18862654320987654,
+            "coverage_frac_cand": 0.18877941743827162,
+            "broken_nonblack_iou": 0.999887634001276
+          },
+          "d04": {
+            "mae": 0.6754547357559204,
+            "mse": 20.527240753173828,
+            "psnr": 35.007497849121236,
+            "changed_frac": 0.02634837962962963,
+            "coverage_iou": 0.982445163696743,
+            "coverage_frac_ref": 0.11908034336419752,
+            "coverage_frac_cand": 0.11929205246913581,
+            "broken_nonblack_iou": 0.999904995867079
+          },
+          "d05": {
+            "mae": 0.5402628183364868,
+            "mse": 17.868696212768555,
+            "psnr": 35.60987495449958,
+            "changed_frac": 0.023801601080246912,
+            "coverage_iou": 0.9773989757883734,
+            "coverage_frac_ref": 0.07244598765432099,
+            "coverage_frac_cand": 0.07261381172839507,
+            "broken_nonblack_iou": 0.9999184988353532
+          },
+          "d06": {
+            "mae": 0.3453120291233063,
+            "mse": 11.526729583740234,
+            "psnr": 37.51374256106295,
+            "changed_frac": 0.01578028549382716,
+            "coverage_iou": 0.969010067471213,
+            "coverage_frac_ref": 0.044599729938271604,
+            "coverage_frac_cand": 0.044626736111111114,
+            "broken_nonblack_iou": 0.9999416472358392
+          },
+          "d07": {
+            "mae": 0.2730068564414978,
+            "mse": 11.456013679504395,
+            "psnr": 37.54046837317387,
+            "changed_frac": 0.012213059413580247,
+            "coverage_iou": 0.9619982842645153,
+            "coverage_frac_ref": 0.025867573302469134,
+            "coverage_frac_cand": 0.025970775462962965,
+            "broken_nonblack_iou": 0.9999368246324134
+          },
+          "d08": {
+            "mae": 0.1744241863489151,
+            "mse": 8.668478965759277,
+            "psnr": 38.75137461168971,
+            "changed_frac": 0.007162905092592592,
+            "coverage_iou": 0.9387481869909629,
+            "coverage_frac_ref": 0.012564139660493827,
+            "coverage_frac_cand": 0.012576195987654321,
+            "broken_nonblack_iou": 0.9999546681442922
+          },
+          "d09": {
+            "mae": 0.10967255383729935,
+            "mse": 6.46645450592041,
+            "psnr": 40.02414134382021,
+            "changed_frac": 0.0038112461419753086,
+            "coverage_iou": 0.9195686900958466,
+            "coverage_frac_ref": 0.00576195987654321,
+            "coverage_frac_cand": 0.005828028549382716,
+            "broken_nonblack_iou": 0.9999662422676708
+          }
+        },
+        "mean": {
+          "mae": 0.6706836275756359,
+          "mse": 17.20374002456665,
+          "psnr": 36.23352026872848,
+          "changed_frac": 0.022870611496913582,
+          "coverage_iou": 0.9713535315669766
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.1199856996536255,
+            "mse": 10.985648155212402,
+            "psnr": 37.72254675403096,
+            "changed_frac": 0.02481095679012346,
+            "coverage_iou": 0.9958783860376226,
+            "coverage_frac_ref": 0.48397328317901234,
+            "coverage_frac_cand": 0.4840065586419753,
+            "broken_nonblack_iou": 0.999932965786509
+          },
+          "d01": {
+            "mae": 0.9188696146011353,
+            "mse": 11.041275978088379,
+            "psnr": 37.700610956068346,
+            "changed_frac": 0.023498746141975307,
+            "coverage_iou": 0.9941443320471374,
+            "coverage_frac_ref": 0.36884403935185184,
+            "coverage_frac_cand": 0.3688816550925926,
+            "broken_nonblack_iou": 0.9999233206868731
+          },
+          "d02": {
+            "mae": 0.94471675157547,
+            "mse": 17.58546257019043,
+            "psnr": 35.67926564328737,
+            "changed_frac": 0.030000964506172838,
+            "coverage_iou": 0.9908148665154424,
+            "coverage_frac_ref": 0.27511574074074074,
+            "coverage_frac_cand": 0.27510416666666665,
+            "broken_nonblack_iou": 0.999889080292365
+          },
+          "d03": {
+            "mae": 0.8435119390487671,
+            "mse": 21.212968826293945,
+            "psnr": 34.86478907125092,
+            "changed_frac": 0.03111496913580247,
+            "coverage_iou": 0.9859156716701983,
+            "coverage_frac_ref": 0.18862654320987654,
+            "coverage_frac_cand": 0.18876543209876542,
+            "broken_nonblack_iou": 0.9999131934816021
+          },
+          "d04": {
+            "mae": 0.5692415833473206,
+            "mse": 13.787046432495117,
+            "psnr": 36.73609122643937,
+            "changed_frac": 0.022140721450617285,
+            "coverage_iou": 0.9833807137579904,
+            "coverage_frac_ref": 0.11908034336419752,
+            "coverage_frac_cand": 0.11913194444444444,
+            "broken_nonblack_iou": 0.9999184986781353
+          },
+          "d05": {
+            "mae": 0.49033161997795105,
+            "mse": 14.329275131225586,
+            "psnr": 36.5685613937993,
+            "changed_frac": 0.022028356481481482,
+            "coverage_iou": 0.9779415632232275,
+            "coverage_frac_ref": 0.07244598765432099,
+            "coverage_frac_cand": 0.07263358410493827,
+            "broken_nonblack_iou": 0.9999252502669289
+          },
+          "d06": {
+            "mae": 0.31313979625701904,
+            "mse": 9.239884376525879,
+            "psnr": 38.47413824166307,
+            "changed_frac": 0.014331114969135802,
+            "coverage_iou": 0.9680581842927929,
+            "coverage_frac_ref": 0.044599729938271604,
+            "coverage_frac_cand": 0.044659529320987656,
+            "broken_nonblack_iou": 0.9999416472921209
+          },
+          "d07": {
+            "mae": 0.25112414360046387,
+            "mse": 9.697118759155273,
+            "psnr": 38.26437646485973,
+            "changed_frac": 0.0114819637345679,
+            "coverage_iou": 0.9603202100694761,
+            "coverage_frac_ref": 0.025867573302469134,
+            "coverage_frac_cand": 0.02597559799382716,
+            "broken_nonblack_iou": 0.9999300732013019
+          },
+          "d08": {
+            "mae": 0.1653875708580017,
+            "mse": 7.927283763885498,
+            "psnr": 39.13955956454765,
+            "changed_frac": 0.006940586419753087,
+            "coverage_iou": 0.939761719184946,
+            "coverage_frac_ref": 0.012564139660493827,
+            "coverage_frac_cand": 0.012639853395061728,
+            "broken_nonblack_iou": 0.9999604552278429
+          },
+          "d09": {
+            "mae": 0.10817901045084,
+            "mse": 6.237865447998047,
+            "psnr": 40.18044358164356,
+            "changed_frac": 0.0038016010802469137,
+            "coverage_iou": 0.921455938697318,
+            "coverage_frac_ref": 0.00576195987654321,
+            "coverage_frac_cand": 0.005846836419753087,
+            "broken_nonblack_iou": 0.9999604552087724
+          }
+        },
+        "mean": {
+          "mae": 0.5724487729370594,
+          "mse": 12.204382944107056,
+          "psnr": 37.53303828975903,
+          "changed_frac": 0.019014998070987655,
+          "coverage_iou": 0.9717671585496153
+        },
+        "n": 10
+      }
+    },
+    "nefertiti": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.9894095659255981,
+            "mse": 40.075252532958984,
+            "psnr": 32.10204093139918,
+            "changed_frac": 0.04984375,
+            "coverage_iou": 0.99859128326514,
+            "coverage_frac_ref": 0.7628655478395062,
+            "coverage_frac_cand": 0.7628732638888889,
+            "broken_nonblack_iou": 0.9999879436437684
+          },
+          "d01": {
+            "mae": 1.641367793083191,
+            "mse": 33.804100036621094,
+            "psnr": 32.84110982623051,
+            "changed_frac": 0.049453607253086417,
+            "coverage_iou": 0.9961655032165972,
+            "coverage_frac_ref": 0.4922858796296296,
+            "coverage_frac_cand": 0.4923389274691358,
+            "broken_nonblack_iou": 0.999968653488915
+          },
+          "d02": {
+            "mae": 1.1180883646011353,
+            "mse": 23.21518325805664,
+            "psnr": 34.47308244580185,
+            "changed_frac": 0.037280092592592594,
+            "coverage_iou": 0.9924875754787604,
+            "coverage_frac_ref": 0.29137779706790123,
+            "coverage_frac_cand": 0.29136140046296294,
+            "broken_nonblack_iou": 0.9999754050451486
+          },
+          "d03": {
+            "mae": 0.758827805519104,
+            "mse": 19.891069412231445,
+            "psnr": 35.14422227952332,
+            "changed_frac": 0.02566550925925926,
+            "coverage_iou": 0.9890308387262484,
+            "coverage_frac_ref": 0.17184510030864197,
+            "coverage_frac_cand": 0.17173273533950617,
+            "broken_nonblack_iou": 0.9999701002942227
+          },
+          "d04": {
+            "mae": 0.4873005151748657,
+            "mse": 14.1970796585083,
+            "psnr": 36.608813417404676,
+            "changed_frac": 0.01728298611111111,
+            "coverage_iou": 0.9841173823200623,
+            "coverage_frac_ref": 0.09882667824074073,
+            "coverage_frac_cand": 0.09889708719135802,
+            "broken_nonblack_iou": 0.9999864969135802
+          },
+          "d05": {
+            "mae": 0.2914261817932129,
+            "mse": 8.135018348693848,
+            "psnr": 39.027218240341846,
+            "changed_frac": 0.010734471450617284,
+            "coverage_iou": 0.9818217357310399,
+            "coverage_frac_ref": 0.05618923611111111,
+            "coverage_frac_cand": 0.05627073688271605,
+            "broken_nonblack_iou": 0.9999792630972831
+          },
+          "d06": {
+            "mae": 0.22701677680015564,
+            "mse": 8.182354927062988,
+            "psnr": 39.002020468493164,
+            "changed_frac": 0.008391685956790124,
+            "coverage_iou": 0.9696416863829423,
+            "coverage_frac_ref": 0.03323688271604938,
+            "coverage_frac_cand": 0.033407600308641976,
+            "broken_nonblack_iou": 0.9999662422513911
+          },
+          "d07": {
+            "mae": 0.13546842336654663,
+            "mse": 5.113494873046875,
+            "psnr": 41.04362536020625,
+            "changed_frac": 0.005320698302469136,
+            "coverage_iou": 0.9664206180407857,
+            "coverage_frac_ref": 0.01890480324074074,
+            "coverage_frac_cand": 0.018994502314814816,
+            "broken_nonblack_iou": 0.9999686535040319
+          },
+          "d08": {
+            "mae": 0.10364647954702377,
+            "mse": 5.377567291259766,
+            "psnr": 40.824945073053975,
+            "changed_frac": 0.004006076388888889,
+            "coverage_iou": 0.9390036577198496,
+            "coverage_frac_ref": 0.009003665123456791,
+            "coverage_frac_cand": 0.009147376543209877,
+            "broken_nonblack_iou": 0.9999778163366284
+          },
+          "d09": {
+            "mae": 0.05651652440428734,
+            "mse": 3.4102160930633545,
+            "psnr": 42.80298461332443,
+            "changed_frac": 0.002062596450617284,
+            "coverage_iou": 0.9256235320433956,
+            "coverage_frac_ref": 0.004105902777777778,
+            "coverage_frac_cand": 0.0041970486111111115,
+            "broken_nonblack_iou": 0.9999884259203443
+          }
+        },
+        "mean": {
+          "mae": 0.680906843021512,
+          "mse": 16.140133643150328,
+          "psnr": 37.387006265577924,
+          "changed_frac": 0.02100414737654321,
+          "coverage_iou": 0.9742903812924822
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.2391364574432373,
+            "mse": 16.403329849243164,
+            "psnr": 35.98148342798237,
+            "changed_frac": 0.029244309413580246,
+            "coverage_iou": 0.9991482586058738,
+            "coverage_frac_ref": 0.7628655478395062,
+            "coverage_frac_cand": 0.7629504243827161,
+            "broken_nonblack_iou": 0.9999922839022428
+          },
+          "d01": {
+            "mae": 1.1626075506210327,
+            "mse": 16.37467384338379,
+            "psnr": 35.9890770255092,
+            "changed_frac": 0.03268566743827161,
+            "coverage_iou": 0.9969102384662106,
+            "coverage_frac_ref": 0.4922858796296296,
+            "coverage_frac_cand": 0.492310474537037,
+            "broken_nonblack_iou": 0.9999802275185681
+          },
+          "d02": {
+            "mae": 1.0837334394454956,
+            "mse": 18.918697357177734,
+            "psnr": 35.36189131025486,
+            "changed_frac": 0.03669367283950617,
+            "coverage_iou": 0.9932441236576077,
+            "coverage_frac_ref": 0.29137779706790123,
+            "coverage_frac_cand": 0.29141444830246915,
+            "broken_nonblack_iou": 0.9999754049977044
+          },
+          "d03": {
+            "mae": 0.7441393136978149,
+            "mse": 15.998427391052246,
+            "psnr": 36.09003066271646,
+            "changed_frac": 0.026672935956790125,
+            "coverage_iou": 0.989422835283277,
+            "coverage_frac_ref": 0.17184510030864197,
+            "coverage_frac_cand": 0.17174672067901234,
+            "broken_nonblack_iou": 0.999974922791132
+          },
+          "d04": {
+            "mae": 0.47323623299598694,
+            "mse": 11.577089309692383,
+            "psnr": 37.49480977265287,
+            "changed_frac": 0.017336033950617284,
+            "coverage_iou": 0.985309142323131,
+            "coverage_frac_ref": 0.09882667824074073,
+            "coverage_frac_cand": 0.09890287422839507,
+            "broken_nonblack_iou": 0.9999864969135802
+          },
+          "d05": {
+            "mae": 0.2862641513347626,
+            "mse": 6.93352746963501,
+            "psnr": 39.7212612036363,
+            "changed_frac": 0.010929301697530864,
+            "coverage_iou": 0.9815345133796174,
+            "coverage_frac_ref": 0.05618923611111111,
+            "coverage_frac_cand": 0.056264949845679015,
+            "broken_nonblack_iou": 0.9999768518406886
+          },
+          "d06": {
+            "mae": 0.20913805067539215,
+            "mse": 6.956483840942383,
+            "psnr": 39.706905802135275,
+            "changed_frac": 0.0077594521604938274,
+            "coverage_iou": 0.9689277588168373,
+            "coverage_frac_ref": 0.03323688271604938,
+            "coverage_frac_cand": 0.03353346836419753,
+            "broken_nonblack_iou": 0.999965277710798
+          },
+          "d07": {
+            "mae": 0.13212351500988007,
+            "mse": 4.772063255310059,
+            "psnr": 41.34374169111425,
+            "changed_frac": 0.0052358217592592595,
+            "coverage_iou": 0.965680266153038,
+            "coverage_frac_ref": 0.01890480324074074,
+            "coverage_frac_cand": 0.018991608796296296,
+            "broken_nonblack_iou": 0.9999657600143519
+          },
+          "d08": {
+            "mae": 0.09847383201122284,
+            "mse": 4.913438320159912,
+            "psnr": 41.21694852272343,
+            "changed_frac": 0.00390625,
+            "coverage_iou": 0.9384536082474226,
+            "coverage_frac_ref": 0.009003665123456791,
+            "coverage_frac_cand": 0.009131944444444444,
+            "broken_nonblack_iou": 0.9999831211175556
+          },
+          "d09": {
+            "mae": 0.05399353802204132,
+            "mse": 3.039161443710327,
+            "psnr": 43.30326589958672,
+            "changed_frac": 0.0020693479938271604,
+            "coverage_iou": 0.9264244055630327,
+            "coverage_frac_ref": 0.004105902777777778,
+            "coverage_frac_cand": 0.004177276234567901,
+            "broken_nonblack_iou": 0.9999879436612111
+          }
+        },
+        "mean": {
+          "mae": 0.5482846081256867,
+          "mse": 10.5886892080307,
+          "psnr": 38.62094153183118,
+          "changed_frac": 0.017253279320987656,
+          "coverage_iou": 0.9745055150496048
+        },
+        "n": 10
+      }
+    },
+    "sheen_chair": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.352151870727539,
+            "mse": 42.208641052246094,
+            "psnr": 31.876789910165435,
+            "changed_frac": 0.03667052469135802,
+            "coverage_iou": 0.9929169886592559,
+            "coverage_frac_ref": 0.5817549189814815,
+            "coverage_frac_cand": 0.5823254243827161,
+            "broken_nonblack_iou": 0.9999643129446113
+          },
+          "d01": {
+            "mae": 1.2785972356796265,
+            "mse": 43.28226852416992,
+            "psnr": 31.76770345790883,
+            "changed_frac": 0.03806664737654321,
+            "coverage_iou": 0.9860106825440476,
+            "coverage_frac_ref": 0.41923418209876545,
+            "coverage_frac_cand": 0.4201302083333333,
+            "broken_nonblack_iou": 0.9999498451227035
+          },
+          "d02": {
+            "mae": 1.287718415260315,
+            "mse": 50.460113525390625,
+            "psnr": 31.101321376075745,
+            "changed_frac": 0.04326871141975309,
+            "coverage_iou": 0.9796457802000821,
+            "coverage_frac_ref": 0.2824469521604938,
+            "coverage_frac_cand": 0.28316599151234567,
+            "broken_nonblack_iou": 0.9999517746215875
+          },
+          "d03": {
+            "mae": 0.9599980711936951,
+            "mse": 36.153907775878906,
+            "psnr": 32.549251150111196,
+            "changed_frac": 0.03440152391975309,
+            "coverage_iou": 0.9732499914341235,
+            "coverage_frac_ref": 0.19409095293209877,
+            "coverage_frac_cand": 0.19473331404320987,
+            "broken_nonblack_iou": 0.9999556325662751
+          },
+          "d04": {
+            "mae": 1.0059373378753662,
+            "mse": 47.72989273071289,
+            "psnr": 31.342899025442353,
+            "changed_frac": 0.03891589506172839,
+            "coverage_iou": 0.9644344857662752,
+            "coverage_frac_ref": 0.12564091435185185,
+            "coverage_frac_cand": 0.12634403935185184,
+            "broken_nonblack_iou": 0.9999527391747391
+          },
+          "d05": {
+            "mae": 0.6319434642791748,
+            "mse": 28.624134063720703,
+            "psnr": 33.563480035823645,
+            "changed_frac": 0.02556905864197531,
+            "coverage_iou": 0.9563983596252282,
+            "coverage_frac_ref": 0.07856819058641976,
+            "coverage_frac_cand": 0.0790258487654321,
+            "broken_nonblack_iou": 0.9999619019878
+          },
+          "d06": {
+            "mae": 0.6496546864509583,
+            "mse": 38.761436462402344,
+            "psnr": 32.246804976456566,
+            "changed_frac": 0.023013117283950616,
+            "coverage_iou": 0.9371878656431037,
+            "coverage_frac_ref": 0.04861400462962963,
+            "coverage_frac_cand": 0.049593460648148145,
+            "broken_nonblack_iou": 0.9999647955246913
+          },
+          "d07": {
+            "mae": 0.5185397267341614,
+            "mse": 34.648193359375,
+            "psnr": 32.73399766494679,
+            "changed_frac": 0.01671537422839506,
+            "coverage_iou": 0.9286271264660482,
+            "coverage_frac_ref": 0.028994020061728396,
+            "coverage_frac_cand": 0.029451678240740742,
+            "broken_nonblack_iou": 0.9999763695759737
+          },
+          "d08": {
+            "mae": 0.40462738275527954,
+            "mse": 31.88010025024414,
+            "psnr": 33.09560682458159,
+            "changed_frac": 0.009984567901234568,
+            "coverage_iou": 0.8969984004014678,
+            "coverage_frac_ref": 0.014334490740740741,
+            "coverage_frac_cand": 0.014833140432098765,
+            "broken_nonblack_iou": 0.9999754050807316
+          },
+          "d09": {
+            "mae": 0.2360345870256424,
+            "mse": 19.648517608642578,
+            "psnr": 35.19750570465453,
+            "changed_frac": 0.005197241512345679,
+            "coverage_iou": 0.853279702970297,
+            "coverage_frac_ref": 0.007117091049382716,
+            "coverage_frac_cand": 0.007325906635802469,
+            "broken_nonblack_iou": 0.9999826388637715
+          }
+        },
+        "mean": {
+          "mae": 0.8325202777981758,
+          "mse": 37.33972053527832,
+          "psnr": 32.54753601261667,
+          "changed_frac": 0.027180266203703708,
+          "coverage_iou": 0.946874938370993
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 1.085763692855835,
+            "mse": 29.229408264160156,
+            "psnr": 33.472603375122276,
+            "changed_frac": 0.02894193672839506,
+            "coverage_iou": 0.9942166436368204,
+            "coverage_frac_ref": 0.5817549189814815,
+            "coverage_frac_cand": 0.5819458912037037,
+            "broken_nonblack_iou": 0.9999744401796518
+          },
+          "d01": {
+            "mae": 1.0686393976211548,
+            "mse": 32.124332427978516,
+            "psnr": 33.06246249457979,
+            "changed_frac": 0.030833333333333334,
+            "coverage_iou": 0.9880708481924021,
+            "coverage_frac_ref": 0.41923418209876545,
+            "coverage_frac_cand": 0.41983506944444443,
+            "broken_nonblack_iou": 0.9999585256145322
+          },
+          "d02": {
+            "mae": 1.1384974718093872,
+            "mse": 41.2999153137207,
+            "psnr": 31.97131199739875,
+            "changed_frac": 0.03830198688271605,
+            "coverage_iou": 0.9818271900544153,
+            "coverage_frac_ref": 0.2824469521604938,
+            "coverage_frac_cand": 0.2827580054012346,
+            "broken_nonblack_iou": 0.9999537035920708
+          },
+          "d03": {
+            "mae": 0.8429351449012756,
+            "mse": 28.74114227294922,
+            "psnr": 33.5457633635361,
+            "changed_frac": 0.030498649691358026,
+            "coverage_iou": 0.9768793650481813,
+            "coverage_frac_ref": 0.19409095293209877,
+            "coverage_frac_cand": 0.19412712191358025,
+            "broken_nonblack_iou": 0.9999556326090678
+          },
+          "d04": {
+            "mae": 0.8720595240592957,
+            "mse": 35.90516662597656,
+            "psnr": 32.57923414359122,
+            "changed_frac": 0.035716628086419754,
+            "coverage_iou": 0.9677017883946688,
+            "coverage_frac_ref": 0.12564091435185185,
+            "coverage_frac_cand": 0.1259717399691358,
+            "broken_nonblack_iou": 0.9999590083295075
+          },
+          "d05": {
+            "mae": 0.5542550683021545,
+            "mse": 21.845956802368164,
+            "psnr": 34.73709290312187,
+            "changed_frac": 0.023543595679012347,
+            "coverage_iou": 0.9587767950831959,
+            "coverage_frac_ref": 0.07856819058641976,
+            "coverage_frac_cand": 0.07897183641975308,
+            "broken_nonblack_iou": 0.9999667245049426
+          },
+          "d06": {
+            "mae": 0.601168155670166,
+            "mse": 33.76207733154297,
+            "psnr": 32.846512005839934,
+            "changed_frac": 0.02226176697530864,
+            "coverage_iou": 0.9402460792455352,
+            "coverage_frac_ref": 0.04861400462962963,
+            "coverage_frac_cand": 0.0494116512345679,
+            "broken_nonblack_iou": 0.9999590084876543
+          },
+          "d07": {
+            "mae": 0.4428141117095947,
+            "mse": 26.404264450073242,
+            "psnr": 33.91406287120418,
+            "changed_frac": 0.016068672839506172,
+            "coverage_iou": 0.9294787909737959,
+            "coverage_frac_ref": 0.028994020061728396,
+            "coverage_frac_cand": 0.029312789351851852,
+            "broken_nonblack_iou": 0.9999749228274126
+          },
+          "d08": {
+            "mae": 0.3696892559528351,
+            "mse": 28.1158504486084,
+            "psnr": 33.64129136278696,
+            "changed_frac": 0.00978587962962963,
+            "coverage_iou": 0.8938633368890004,
+            "coverage_frac_ref": 0.014334490740740741,
+            "coverage_frac_cand": 0.014776716820987655,
+            "broken_nonblack_iou": 0.9999811921024191
+          },
+          "d09": {
+            "mae": 0.214559867978096,
+            "mse": 17.134029388427734,
+            "psnr": 35.79220853396986,
+            "changed_frac": 0.005061246141975308,
+            "coverage_iou": 0.8590390727238736,
+            "coverage_frac_ref": 0.007117091049382716,
+            "coverage_frac_cand": 0.007269483024691358,
+            "broken_nonblack_iou": 0.9999836033950618
+          }
+        },
+        "mean": {
+          "mae": 0.7190381690859795,
+          "mse": 29.456214332580565,
+          "psnr": 33.5562543051151,
+          "changed_frac": 0.024101369598765434,
+          "coverage_iou": 0.9490099910241889
+        },
+        "n": 10
+      }
+    },
+    "spot": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.3188826195987654,
+            "coverage_frac_cand": 0.3188826195987654,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.259110725308642,
+            "coverage_frac_cand": 0.259110725308642,
+            "broken_nonblack_iou": 1.0
+          },
+          "d02": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.20137056327160494,
+            "coverage_frac_cand": 0.20137056327160494,
+            "broken_nonblack_iou": 1.0
+          },
+          "d03": {
+            "mae": 0.3764578402042389,
+            "mse": 11.255743026733398,
+            "psnr": 37.61706191450606,
+            "changed_frac": 0.014763213734567902,
+            "coverage_iou": 0.9964782329916837,
+            "coverage_frac_ref": 0.15090422453703703,
+            "coverage_frac_cand": 0.15091579861111112,
+            "broken_nonblack_iou": 0.9999937306312675
+          },
+          "d04": {
+            "mae": 0.30423852801322937,
+            "mse": 7.880094051361084,
+            "psnr": 39.165489599083834,
+            "changed_frac": 0.012332658179012346,
+            "coverage_iou": 0.9913831533054106,
+            "coverage_frac_ref": 0.09807484567901234,
+            "coverage_frac_cand": 0.0979663387345679,
+            "broken_nonblack_iou": 0.9999903548545463
+          },
+          "d05": {
+            "mae": 0.36980003118515015,
+            "mse": 12.274982452392578,
+            "psnr": 37.240594809148206,
+            "changed_frac": 0.01568335262345679,
+            "coverage_iou": 0.9742209986234514,
+            "coverage_frac_ref": 0.060873360339506175,
+            "coverage_frac_cand": 0.06085503472222222,
+            "broken_nonblack_iou": 0.9999836033950618
+          },
+          "d06": {
+            "mae": 0.23707449436187744,
+            "mse": 7.526949405670166,
+            "psnr": 39.364613640460874,
+            "changed_frac": 0.010642361111111111,
+            "coverage_iou": 0.9710303395922881,
+            "coverage_frac_ref": 0.0378173225308642,
+            "coverage_frac_cand": 0.03781298225308642,
+            "broken_nonblack_iou": 0.9999811921024191
+          },
+          "d07": {
+            "mae": 0.2574995160102844,
+            "mse": 10.962924003601074,
+            "psnr": 37.7315395733411,
+            "changed_frac": 0.01142891589506173,
+            "coverage_iou": 0.9466048677072725,
+            "coverage_frac_ref": 0.02249951774691358,
+            "coverage_frac_cand": 0.022666859567901234,
+            "broken_nonblack_iou": 0.999981674382716
+          },
+          "d08": {
+            "mae": 0.1910734921693802,
+            "mse": 10.96164608001709,
+            "psnr": 37.7320458502344,
+            "changed_frac": 0.007146508487654321,
+            "coverage_iou": 0.919328505044585,
+            "coverage_frac_ref": 0.01097463348765432,
+            "coverage_frac_cand": 0.0111352237654321,
+            "broken_nonblack_iou": 0.9999831211419753
+          },
+          "d09": {
+            "mae": 0.09774964302778244,
+            "mse": 5.683330535888672,
+            "psnr": 40.58477446027105,
+            "changed_frac": 0.0035402199074074073,
+            "coverage_iou": 0.8865730772543278,
+            "coverage_frac_ref": 0.005241126543209877,
+            "coverage_frac_cand": 0.005322627314814815,
+            "broken_nonblack_iou": 0.9999932484567902
+          }
+        },
+        "mean": {
+          "mae": 0.1833893544971943,
+          "mse": 6.654566955566406,
+          "psnr": 56.643611984704556,
+          "changed_frac": 0.007553722993827161,
+          "coverage_iou": 0.9685619174519019
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.3188826195987654,
+            "coverage_frac_cand": 0.3188826195987654,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.259110725308642,
+            "coverage_frac_cand": 0.259110725308642,
+            "broken_nonblack_iou": 1.0
+          },
+          "d02": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.20137056327160494,
+            "coverage_frac_cand": 0.20137056327160494,
+            "broken_nonblack_iou": 1.0
+          },
+          "d03": {
+            "mae": 0.29139387607574463,
+            "mse": 9.556703567504883,
+            "psnr": 38.3277224571753,
+            "changed_frac": 0.010256558641975309,
+            "coverage_iou": 0.9977365020176738,
+            "coverage_frac_ref": 0.15090422453703703,
+            "coverage_frac_cand": 0.15086805555555555,
+            "broken_nonblack_iou": 0.9999956596657075
+          },
+          "d04": {
+            "mae": 0.28087642788887024,
+            "mse": 9.210908889770508,
+            "psnr": 38.48777874391312,
+            "changed_frac": 0.011201292438271605,
+            "coverage_iou": 0.9930064446568159,
+            "coverage_frac_ref": 0.09807484567901234,
+            "coverage_frac_cand": 0.0980396412037037,
+            "broken_nonblack_iou": 0.9999932483851585
+          },
+          "d05": {
+            "mae": 0.2376120388507843,
+            "mse": 6.858225345611572,
+            "psnr": 39.76868609930371,
+            "changed_frac": 0.010123456790123457,
+            "coverage_iou": 0.9849630561232511,
+            "coverage_frac_ref": 0.060873360339506175,
+            "coverage_frac_cand": 0.06090856481481482,
+            "broken_nonblack_iou": 0.9999898726509976
+          },
+          "d06": {
+            "mae": 0.15474697947502136,
+            "mse": 4.289445877075195,
+            "psnr": 41.8067916846686,
+            "changed_frac": 0.006931423611111111,
+            "coverage_iou": 0.9825768575216212,
+            "coverage_frac_ref": 0.0378173225308642,
+            "coverage_frac_cand": 0.03791087962962963,
+            "broken_nonblack_iou": 0.9999913194109545
+          },
+          "d07": {
+            "mae": 0.21648211777210236,
+            "mse": 8.622056007385254,
+            "psnr": 38.77469521239004,
+            "changed_frac": 0.01001929012345679,
+            "coverage_iou": 0.952638616136715,
+            "coverage_frac_ref": 0.02249951774691358,
+            "coverage_frac_cand": 0.022574266975308642,
+            "broken_nonblack_iou": 0.9999807098672405
+          },
+          "d08": {
+            "mae": 0.1644200086593628,
+            "mse": 8.667295455932617,
+            "psnr": 38.75196759562604,
+            "changed_frac": 0.0065793788580246915,
+            "coverage_iou": 0.9225293132328308,
+            "coverage_frac_ref": 0.01097463348765432,
+            "coverage_frac_cand": 0.011165605709876543,
+            "broken_nonblack_iou": 0.9999826388888889
+          },
+          "d09": {
+            "mae": 0.07713750749826431,
+            "mse": 3.9959633350372314,
+            "psnr": 42.11458866164832,
+            "changed_frac": 0.0031086033950617283,
+            "coverage_iou": 0.9087108013937282,
+            "coverage_frac_ref": 0.005241126543209877,
+            "coverage_frac_cand": 0.0053260030864197535,
+            "broken_nonblack_iou": 0.9999937307098765
+          }
+        },
+        "mean": {
+          "mae": 0.142266895622015,
+          "mse": 5.120059847831726,
+          "psnr": 57.503223045472524,
+          "changed_frac": 0.005822000385802469,
+          "coverage_iou": 0.9742161591082634
+        },
+        "n": 10
+      }
+    },
+    "teapot": {
+      "diffsimp": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.46283323688271605,
+            "coverage_frac_cand": 0.46283323688271605,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.2674037218093872,
+            "mse": 9.42818832397461,
+            "psnr": 38.38652112084978,
+            "changed_frac": 0.008982928240740741,
+            "coverage_iou": 0.9967621924889627,
+            "coverage_frac_ref": 0.313266300154321,
+            "coverage_frac_cand": 0.3133690200617284,
+            "broken_nonblack_iou": 0.9999860142625586
+          },
+          "d02": {
+            "mae": 0.7066763043403625,
+            "mse": 23.732316970825195,
+            "psnr": 34.37740220690063,
+            "changed_frac": 0.024405381944444443,
+            "coverage_iou": 0.9877367001403342,
+            "coverage_frac_ref": 0.21047935956790123,
+            "coverage_frac_cand": 0.21029658564814815,
+            "broken_nonblack_iou": 0.9999517742959891
+          },
+          "d03": {
+            "mae": 0.6006436347961426,
+            "mse": 22.38252830505371,
+            "psnr": 34.63171218491709,
+            "changed_frac": 0.021357542438271603,
+            "coverage_iou": 0.9834647411865353,
+            "coverage_frac_ref": 0.14471547067901236,
+            "coverage_frac_cand": 0.14487172067901236,
+            "broken_nonblack_iou": 0.9999541855811896
+          },
+          "d04": {
+            "mae": 0.4014779329299927,
+            "mse": 14.05217456817627,
+            "psnr": 36.653368245355146,
+            "changed_frac": 0.014751157407407407,
+            "coverage_iou": 0.9798221180433999,
+            "coverage_frac_ref": 0.09407021604938272,
+            "coverage_frac_cand": 0.09411313657407408,
+            "broken_nonblack_iou": 0.9999672066003469
+          },
+          "d05": {
+            "mae": 0.45795220136642456,
+            "mse": 23.673826217651367,
+            "psnr": 34.38811905603761,
+            "changed_frac": 0.016321855709876543,
+            "coverage_iou": 0.9739903728481684,
+            "coverage_frac_ref": 0.05816936728395062,
+            "coverage_frac_cand": 0.05851273148148148,
+            "broken_nonblack_iou": 0.9999647953209606
+          },
+          "d06": {
+            "mae": 0.3616071939468384,
+            "mse": 16.89940643310547,
+            "psnr": 35.852089099438224,
+            "changed_frac": 0.014404899691358025,
+            "coverage_iou": 0.9625505677901063,
+            "coverage_frac_ref": 0.03623794367283951,
+            "coverage_frac_cand": 0.036521990740740744,
+            "broken_nonblack_iou": 0.9999647954567814
+          },
+          "d07": {
+            "mae": 0.3318237066268921,
+            "mse": 19.853851318359375,
+            "psnr": 35.152355956593524,
+            "changed_frac": 0.011962287808641975,
+            "coverage_iou": 0.9467165022382545,
+            "coverage_frac_ref": 0.02152488425925926,
+            "coverage_frac_cand": 0.021677276234567902,
+            "broken_nonblack_iou": 0.9999561149056446
+          },
+          "d08": {
+            "mae": 0.15558850765228271,
+            "mse": 8.696998596191406,
+            "psnr": 38.73710960894018,
+            "changed_frac": 0.005870466820987654,
+            "coverage_iou": 0.9205372132064913,
+            "coverage_frac_ref": 0.0107421875,
+            "coverage_frac_cand": 0.010774016203703704,
+            "broken_nonblack_iou": 0.9999604552278429
+          },
+          "d09": {
+            "mae": 0.10375707596540451,
+            "mse": 6.802084445953369,
+            "psnr": 39.80438341594654,
+            "changed_frac": 0.0033757716049382714,
+            "coverage_iou": 0.8983765360121984,
+            "coverage_frac_ref": 0.005027488425925926,
+            "coverage_frac_cand": 0.005179398148148148,
+            "broken_nonblack_iou": 0.9999763695987655
+          }
+        },
+        "mean": {
+          "mae": 0.33869302794337275,
+          "mse": 14.552137517929078,
+          "psnr": 42.69830608949787,
+          "changed_frac": 0.012143229166666667,
+          "coverage_iou": 0.9649956943954452
+        },
+        "n": 10
+      },
+      "converge": {
+        "by_distance": {
+          "d00": {
+            "mae": 0.0,
+            "mse": 0.0,
+            "psnr": 99.0,
+            "changed_frac": 0.0,
+            "coverage_iou": 1.0,
+            "coverage_frac_ref": 0.46283323688271605,
+            "coverage_frac_cand": 0.46283323688271605,
+            "broken_nonblack_iou": 1.0
+          },
+          "d01": {
+            "mae": 0.2674037218093872,
+            "mse": 9.42818832397461,
+            "psnr": 38.38652112084978,
+            "changed_frac": 0.008982928240740741,
+            "coverage_iou": 0.9967621924889627,
+            "coverage_frac_ref": 0.313266300154321,
+            "coverage_frac_cand": 0.3133690200617284,
+            "broken_nonblack_iou": 0.9999860142625586
+          },
+          "d02": {
+            "mae": 0.34555137157440186,
+            "mse": 13.001811981201172,
+            "psnr": 36.9907647943804,
+            "changed_frac": 0.011939139660493828,
+            "coverage_iou": 0.9962793144059366,
+            "coverage_frac_ref": 0.21047935956790123,
+            "coverage_frac_cand": 0.2105000964506173,
+            "broken_nonblack_iou": 0.9999874610992662
+          },
+          "d03": {
+            "mae": 0.5041157007217407,
+            "mse": 18.718549728393555,
+            "psnr": 35.408081633330674,
+            "changed_frac": 0.01760271990740741,
+            "coverage_iou": 0.9883032409631768,
+            "coverage_frac_ref": 0.14471547067901236,
+            "coverage_frac_cand": 0.14466338734567902,
+            "broken_nonblack_iou": 0.9999691353112776
+          },
+          "d04": {
+            "mae": 0.36096853017807007,
+            "mse": 13.037778854370117,
+            "psnr": 36.97876750565129,
+            "changed_frac": 0.013537326388888889,
+            "coverage_iou": 0.9864088937755787,
+            "coverage_frac_ref": 0.09407021604938272,
+            "coverage_frac_cand": 0.09412133487654321,
+            "broken_nonblack_iou": 0.9999816741440981
+          },
+          "d05": {
+            "mae": 0.4275456666946411,
+            "mse": 21.27781105041504,
+            "psnr": 34.85153412885084,
+            "changed_frac": 0.015609085648148148,
+            "coverage_iou": 0.9767571101667212,
+            "coverage_frac_ref": 0.05816936728395062,
+            "coverage_frac_cand": 0.05847608024691358,
+            "broken_nonblack_iou": 0.9999614194926084
+          },
+          "d06": {
+            "mae": 0.34585583209991455,
+            "mse": 15.976122856140137,
+            "psnr": 36.09608969274507,
+            "changed_frac": 0.014000771604938272,
+            "coverage_iou": 0.9666905958363244,
+            "coverage_frac_ref": 0.03623794367283951,
+            "coverage_frac_cand": 0.03642698688271605,
+            "broken_nonblack_iou": 0.9999643131683444
+          },
+          "d07": {
+            "mae": 0.29279208183288574,
+            "mse": 15.99480152130127,
+            "psnr": 36.09101505553033,
+            "changed_frac": 0.011273630401234568,
+            "coverage_iou": 0.9477923887485848,
+            "coverage_frac_ref": 0.02152488425925926,
+            "coverage_frac_cand": 0.02162037037037037,
+            "broken_nonblack_iou": 0.9999561149056446
+          },
+          "d08": {
+            "mae": 0.1427474021911621,
+            "mse": 7.497499465942383,
+            "psnr": 39.381639173717616,
+            "changed_frac": 0.005786554783950617,
+            "coverage_iou": 0.9159404112823595,
+            "coverage_frac_ref": 0.0107421875,
+            "coverage_frac_cand": 0.01077980324074074,
+            "broken_nonblack_iou": 0.9999701002798035
+          },
+          "d09": {
+            "mae": 0.09840309619903564,
+            "mse": 6.401004791259766,
+            "psnr": 40.06832208595273,
+            "changed_frac": 0.0032918595679012346,
+            "coverage_iou": 0.8983419407447676,
+            "coverage_frac_ref": 0.005027488425925926,
+            "coverage_frac_cand": 0.005076678240740741,
+            "broken_nonblack_iou": 0.9999792630972831
+          }
+        },
+        "mean": {
+          "mae": 0.2785383403301239,
+          "mse": 12.133356857299805,
+          "psnr": 43.325273519100875,
+          "changed_frac": 0.01020240162037037,
+          "coverage_iou": 0.9673276088412412
+        },
+        "n": 10
+      }
+    }
+  }
+}

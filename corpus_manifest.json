@@ -1,0 +1,207 @@
+{
+  "schema": "visual_validation_corpus/v1",
+  "count": 20,
+  "note": "Binaries under /tmp and Project store; not committed to git.",
+  "meshes": [
+    {
+      "id": "happy_buddha",
+      "path": "/tmp/visual-validation/corpus/happy_buddha.obj",
+      "verts": 543652,
+      "tris": 1087716,
+      "license": "Stanford 3D Scanning Repository (non-commercial research)",
+      "url": "https://graphics.stanford.edu/pub/3Dscanrep/happy/happy_recon.tar.gz",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "hakone",
+      "path": "/tmp/visual-validation/corpus/hakone.obj",
+      "verts": 1360722,
+      "tris": 1019987,
+      "license": "CuRast sample (TU Wien Sch\u00fctz) research asset",
+      "url": "https://users.cg.tuwien.ac.at/~mschuetz/permanent/curast/hakone_1M.glb",
+      "textured": true,
+      "albedo": "hakone_albedo.png"
+    },
+    {
+      "id": "dragon_full",
+      "path": "/tmp/visual-validation/meshes/large/dragon_full.obj",
+      "verts": 437645,
+      "tris": 871414,
+      "license": "Stanford 3D Scanning Repository (non-commercial research)",
+      "url": "https://graphics.stanford.edu/pub/3Dscanrep/dragon/dragon_recon.tar.gz",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "maxplanck",
+      "path": "/tmp/visual-validation/corpus/maxplanck.obj",
+      "verts": 50077,
+      "tris": 99991,
+      "license": "Public domain / community test model",
+      "url": "https://github.com/alecjacobson/common-3d-test-models",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "armadillo",
+      "path": "/tmp/visual-validation/meshes/large/armadillo.obj",
+      "verts": 49990,
+      "tris": 99976,
+      "license": "Stanford 3D Scanning Repository (non-commercial research)",
+      "url": "https://graphics.stanford.edu/data/3Dscanrep/",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "nefertiti",
+      "path": "/tmp/visual-validation/corpus/nefertiti.obj",
+      "verts": 49971,
+      "tris": 99938,
+      "license": "Public domain sculpture scan / community redistribution",
+      "url": "https://github.com/alecjacobson/common-3d-test-models",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "horse",
+      "path": "/tmp/visual-validation/corpus/horse.obj",
+      "verts": 48485,
+      "tris": 96966,
+      "license": "Public domain / community test model",
+      "url": "https://github.com/alecjacobson/common-3d-test-models",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "bunny_full",
+      "path": "/tmp/visual-validation/corpus/bunny_full.obj",
+      "verts": 35947,
+      "tris": 69451,
+      "license": "Stanford 3D Scanning Repository (non-commercial research)",
+      "url": "https://graphics.stanford.edu/pub/3Dscanrep/bunny.tar.gz",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "dragon",
+      "path": "/tmp/visual-validation/corpus/dragon.obj",
+      "verts": 22403,
+      "tris": 44806,
+      "license": "Stanford 3D Scanning Repository (non-commercial research)",
+      "url": "https://graphics.stanford.edu/data/3Dscanrep/",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "sheen_chair",
+      "path": "/tmp/visual-validation/corpus/sheen_chair.obj",
+      "verts": 22459,
+      "tris": 39936,
+      "license": "CC0 / Khronos glTF Sample Assets",
+      "url": "https://github.com/KhronosGroup/glTF-Sample-Assets",
+      "textured": true,
+      "albedo": "sheen_chair_albedo.png"
+    },
+    {
+      "id": "antique_camera",
+      "path": "/tmp/visual-validation/corpus/antique_camera.obj",
+      "verts": 21178,
+      "tris": 20066,
+      "license": "CC0 / Khronos glTF Sample Assets",
+      "url": "https://github.com/KhronosGroup/glTF-Sample-Assets",
+      "textured": true,
+      "albedo": "antique_camera_albedo.png"
+    },
+    {
+      "id": "bunny",
+      "path": "/tmp/visual-validation/corpus/bunny.obj",
+      "verts": 8189,
+      "tris": 16374,
+      "license": "Stanford 3D Scanning Repository (non-commercial research)",
+      "url": "https://graphics.stanford.edu/data/3Dscanrep/",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "damaged_helmet",
+      "path": "/tmp/visual-validation/corpus/damaged_helmet.obj",
+      "verts": 14556,
+      "tris": 15452,
+      "license": "CC0 / Khronos glTF Sample Assets",
+      "url": "https://github.com/KhronosGroup/glTF-Sample-Assets",
+      "textured": true,
+      "albedo": "damaged_helmet_albedo.png"
+    },
+    {
+      "id": "fandisk",
+      "path": "/tmp/visual-validation/corpus/fandisk.obj",
+      "verts": 6475,
+      "tris": 12946,
+      "license": "Public domain / community test model",
+      "url": "https://github.com/alecjacobson/common-3d-test-models",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "homer",
+      "path": "/tmp/visual-validation/corpus/homer.obj",
+      "verts": 6002,
+      "tris": 12000,
+      "license": "Public domain / community test model",
+      "url": "https://github.com/alecjacobson/common-3d-test-models",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "teapot",
+      "path": "/tmp/visual-validation/corpus/teapot.obj",
+      "verts": 3354,
+      "tris": 6708,
+      "license": "Public-domain Newell teapot / community tessellation",
+      "url": "https://github.com/alecjacobson/common-3d-test-models",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "spot",
+      "path": "/tmp/visual-validation/corpus/spot.obj",
+      "verts": 2930,
+      "tris": 5856,
+      "license": "CC0 1.0 Keenan Crane",
+      "url": "https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "cow",
+      "path": "/tmp/visual-validation/corpus/cow.obj",
+      "verts": 2903,
+      "tris": 5804,
+      "license": "Public domain / community test model",
+      "url": "https://github.com/alecjacobson/common-3d-test-models",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "beetle",
+      "path": "/tmp/visual-validation/corpus/beetle.obj",
+      "verts": 1148,
+      "tris": 2053,
+      "license": "Public domain / community test model",
+      "url": "https://github.com/alecjacobson/common-3d-test-models",
+      "textured": false,
+      "albedo": null
+    },
+    {
+      "id": "bob",
+      "path": "/tmp/visual-validation/corpus/bob.obj",
+      "verts": 334,
+      "tris": 668,
+      "license": "CC0 1.0 Keenan Crane",
+      "url": "https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/",
+      "textured": false,
+      "albedo": null
+    }
+  ]
+}

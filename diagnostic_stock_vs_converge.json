@@ -1,0 +1,178 @@
+{
+  "schema": "diagnostic_stock_vs_converge/v1",
+  "meshes": {
+    "fandisk": {
+      "d02": {
+        "stock_cut": {
+          "triangle_count": 808,
+          "vertex_count": 406,
+          "bake_ms": 21.1206,
+          "distance_index": 2,
+          "distance_scale": 1.75
+        },
+        "converge_cut": {
+          "triangle_count": 3232,
+          "vertex_count": 1618,
+          "bake_ms": 12.6158,
+          "distance_index": 2,
+          "distance_scale": 1.75
+        },
+        "cut_tris_ratio": 4.0,
+        "stock_assemble_ms": 0.034095999,
+        "converge_assemble_ms": 0.068360999,
+        "image": {
+          "mae": 4.9769439697265625,
+          "mse": 369.3464660644531,
+          "psnr": 22.456464128542102,
+          "changed_frac": 0.08220534336419753,
+          "coverage_iou": 0.9990842137846851,
+          "coverage_frac_stock": 0.4126765046296296,
+          "coverage_frac_converge": 0.4126543209876543
+        }
+      },
+      "d04": {
+        "stock_cut": {
+          "triangle_count": 808,
+          "vertex_count": 406,
+          "bake_ms": 21.1206,
+          "distance_index": 4,
+          "distance_scale": 2.6
+        },
+        "converge_cut": {
+          "triangle_count": 1614,
+          "vertex_count": 809,
+          "bake_ms": 12.6158,
+          "distance_index": 4,
+          "distance_scale": 2.6
+        },
+        "cut_tris_ratio": 1.9975247524752475,
+        "stock_assemble_ms": 0.035457999,
+        "converge_assemble_ms": 0.043924,
+        "image": {
+          "mae": 1.5587947368621826,
+          "mse": 115.8470687866211,
+          "psnr": 27.491953113124875,
+          "changed_frac": 0.025554591049382715,
+          "coverage_iou": 0.9990904381558182,
+          "coverage_frac_stock": 0.16006558641975308,
+          "coverage_frac_converge": 0.1600318287037037
+        }
+      },
+      "d06": {
+        "stock_cut": {
+          "triangle_count": 404,
+          "vertex_count": 204,
+          "bake_ms": 21.1206,
+          "distance_index": 6,
+          "distance_scale": 4.2
+        },
+        "converge_cut": {
+          "triangle_count": 806,
+          "vertex_count": 405,
+          "bake_ms": 12.6158,
+          "distance_index": 6,
+          "distance_scale": 4.2
+        },
+        "cut_tris_ratio": 1.995049504950495,
+        "stock_assemble_ms": 0.02991,
+        "converge_assemble_ms": 0.055789001,
+        "image": {
+          "mae": 0.7688340544700623,
+          "mse": 56.18598937988281,
+          "psnr": 30.63452328102961,
+          "changed_frac": 0.013328993055555556,
+          "coverage_iou": 0.9978038258747658,
+          "coverage_frac_stock": 0.05528211805555556,
+          "coverage_frac_converge": 0.0552686149691358
+        }
+      }
+    },
+    "dragon_full": {
+      "d02": {
+        "stock_cut": {
+          "triangle_count": 27130,
+          "vertex_count": 13695,
+          "bake_ms": 1391.01,
+          "distance_index": 2,
+          "distance_scale": 1.75
+        },
+        "converge_cut": {
+          "triangle_count": 102948,
+          "vertex_count": 51988,
+          "bake_ms": 933.277,
+          "distance_index": 2,
+          "distance_scale": 1.75
+        },
+        "cut_tris_ratio": 3.794618503501659,
+        "stock_assemble_ms": 1.914061,
+        "converge_assemble_ms": 3.9114981,
+        "image": {
+          "mae": 1.6549034118652344,
+          "mse": 47.78123474121094,
+          "psnr": 31.33822992466069,
+          "changed_frac": 0.06544945987654321,
+          "coverage_iou": 0.9971684955659061,
+          "coverage_frac_stock": 0.27440538194444447,
+          "coverage_frac_converge": 0.2745992476851852
+        }
+      },
+      "d04": {
+        "stock_cut": {
+          "triangle_count": 13544,
+          "vertex_count": 6807,
+          "bake_ms": 1391.01,
+          "distance_index": 4,
+          "distance_scale": 2.6
+        },
+        "converge_cut": {
+          "triangle_count": 56834,
+          "vertex_count": 28744,
+          "bake_ms": 933.277,
+          "distance_index": 4,
+          "distance_scale": 2.6
+        },
+        "cut_tris_ratio": 4.196249261665682,
+        "stock_assemble_ms": 1.4946491,
+        "converge_assemble_ms": 3.856118,
+        "image": {
+          "mae": 0.9968216419219971,
+          "mse": 35.53474426269531,
+          "psnr": 32.62427166619221,
+          "changed_frac": 0.0406592399691358,
+          "coverage_iou": 0.9943446766621826,
+          "coverage_frac_stock": 0.12250771604938272,
+          "coverage_frac_converge": 0.12272762345679013
+        }
+      },
+      "d06": {
+        "stock_cut": {
+          "triangle_count": 6764,
+          "vertex_count": 3399,
+          "bake_ms": 1391.01,
+          "distance_index": 6,
+          "distance_scale": 4.2
+        },
+        "converge_cut": {
+          "triangle_count": 53618,
+          "vertex_count": 27108,
+          "bake_ms": 933.277,
+          "distance_index": 6,
+          "distance_scale": 4.2
+        },
+        "cut_tris_ratio": 7.926966292134831,
+        "stock_assemble_ms": 3.511795,
+        "converge_assemble_ms": 3.698643,
+        "image": {
+          "mae": 0.5534125566482544,
+          "mse": 26.362672805786133,
+          "psnr": 33.920909213359806,
+          "changed_frac": 0.020611014660493827,
+          "coverage_iou": 0.9908278602458257,
+          "coverage_frac_stock": 0.04654031635802469,
+          "coverage_frac_converge": 0.04672405478395062
+        }
+      }
+    }
+  },
+  "note": "Local re-bake stock vs converge on fandisk + dragon_full at d02/d04/d06. Soft-raster JPGs; no fresh GPU. Cut triangle_count is pre-visibility export count."
+}

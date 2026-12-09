@@ -1,0 +1,1326 @@
+{
+  "schema": "curast_timings_batch/v1",
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "repeats_default": 30,
+  "warmup": 5,
+  "pipeline_impl": "standalone_atomic_depth",
+  "timings": [
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "antique_camera_converge_d04",
+      "cut_assemble_ms": 0.149893,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.386886,
+      "curast_visbuffer_pipeline_ms": 3.69866,
+      "full_frame_ms": 3.84855,
+      "num_visible_tris": 3498,
+      "stage_counts": {
+        "numSmall": 2714,
+        "numLarge": 685,
+        "numMassive": 99
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "antique_camera_diffsimp_d04",
+      "cut_assemble_ms": 0.340134,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.6035,
+      "curast_visbuffer_pipeline_ms": 2.77504,
+      "full_frame_ms": 3.11517,
+      "num_visible_tris": 5360,
+      "stage_counts": {
+        "numSmall": 4546,
+        "numLarge": 712,
+        "numMassive": 102
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "antique_camera_stock_d04",
+      "cut_assemble_ms": 0.154409,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.181224,
+      "curast_visbuffer_pipeline_ms": 2.88154,
+      "full_frame_ms": 3.03594,
+      "num_visible_tris": 2572,
+      "stage_counts": {
+        "numSmall": 1885,
+        "numLarge": 591,
+        "numMassive": 96
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "armadillo_converge_d04",
+      "cut_assemble_ms": 0.333068,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.363928,
+      "curast_visbuffer_pipeline_ms": 0.167936,
+      "full_frame_ms": 0.501004,
+      "num_visible_tris": 10715,
+      "stage_counts": {
+        "numSmall": 9681,
+        "numLarge": 1034,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "armadillo_diffsimp_d04",
+      "cut_assemble_ms": 0.960556,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.264746,
+      "curast_visbuffer_pipeline_ms": 0.170496,
+      "full_frame_ms": 1.13105,
+      "num_visible_tris": 6745,
+      "stage_counts": {
+        "numSmall": 5287,
+        "numLarge": 1458,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "armadillo_stock_d04",
+      "cut_assemble_ms": 0.250492,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.202808,
+      "curast_visbuffer_pipeline_ms": 0.202752,
+      "full_frame_ms": 0.453244,
+      "num_visible_tris": 5445,
+      "stage_counts": {
+        "numSmall": 3763,
+        "numLarge": 1682,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "beetle_converge_d04",
+      "cut_assemble_ms": 0.029326,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.08015,
+      "curast_visbuffer_pipeline_ms": 0.677888,
+      "full_frame_ms": 0.707214,
+      "num_visible_tris": 1167,
+      "stage_counts": {
+        "numSmall": 324,
+        "numLarge": 833,
+        "numMassive": 10
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "beetle_diffsimp_d04",
+      "cut_assemble_ms": 0.038585,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.080862,
+      "curast_visbuffer_pipeline_ms": 0.587776,
+      "full_frame_ms": 0.626361,
+      "num_visible_tris": 1167,
+      "stage_counts": {
+        "numSmall": 324,
+        "numLarge": 833,
+        "numMassive": 10
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "beetle_stock_d04",
+      "cut_assemble_ms": 0.028644,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.083588,
+      "curast_visbuffer_pipeline_ms": 0.587776,
+      "full_frame_ms": 0.61642,
+      "num_visible_tris": 1167,
+      "stage_counts": {
+        "numSmall": 324,
+        "numLarge": 833,
+        "numMassive": 10
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "bob_converge_d04",
+      "cut_assemble_ms": 0.009752,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.069535,
+      "curast_visbuffer_pipeline_ms": 1.55238,
+      "full_frame_ms": 1.56214,
+      "num_visible_tris": 318,
+      "stage_counts": {
+        "numSmall": 7,
+        "numLarge": 269,
+        "numMassive": 42
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "bob_diffsimp_d04",
+      "cut_assemble_ms": 0.014038,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.082821,
+      "curast_visbuffer_pipeline_ms": 1.51654,
+      "full_frame_ms": 1.53058,
+      "num_visible_tris": 318,
+      "stage_counts": {
+        "numSmall": 7,
+        "numLarge": 269,
+        "numMassive": 42
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "bob_stock_d04",
+      "cut_assemble_ms": 0.008321,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.085937,
+      "curast_visbuffer_pipeline_ms": 1.51654,
+      "full_frame_ms": 1.52487,
+      "num_visible_tris": 318,
+      "stage_counts": {
+        "numSmall": 7,
+        "numLarge": 269,
+        "numMassive": 42
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "bunny_converge_d04",
+      "cut_assemble_ms": 0.189853,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.145733,
+      "curast_visbuffer_pipeline_ms": 0.297472,
+      "full_frame_ms": 0.487325,
+      "num_visible_tris": 3551,
+      "stage_counts": {
+        "numSmall": 1260,
+        "numLarge": 2291,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "bunny_diffsimp_d04",
+      "cut_assemble_ms": 0.263073,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.194949,
+      "curast_visbuffer_pipeline_ms": 0.228352,
+      "full_frame_ms": 0.491425,
+      "num_visible_tris": 5767,
+      "stage_counts": {
+        "numSmall": 3406,
+        "numLarge": 2361,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "bunny_full_converge_d04",
+      "cut_assemble_ms": 0.314349,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.23282,
+      "curast_visbuffer_pipeline_ms": 0.18328,
+      "full_frame_ms": 0.497629,
+      "num_visible_tris": 7602,
+      "stage_counts": {
+        "numSmall": 5413,
+        "numLarge": 2189,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "bunny_full_diffsimp_d04",
+      "cut_assemble_ms": 0.990727,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.490351,
+      "curast_visbuffer_pipeline_ms": 0.19456,
+      "full_frame_ms": 1.18529,
+      "num_visible_tris": 14060,
+      "stage_counts": {
+        "numSmall": 12561,
+        "numLarge": 1499,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "bunny_full_stock_d04",
+      "cut_assemble_ms": 0.199902,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.183357,
+      "curast_visbuffer_pipeline_ms": 0.413696,
+      "full_frame_ms": 0.613598,
+      "num_visible_tris": 3772,
+      "stage_counts": {
+        "numSmall": 1488,
+        "numLarge": 2284,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "bunny_stock_d04",
+      "cut_assemble_ms": 0.114394,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.189388,
+      "curast_visbuffer_pipeline_ms": 0.254928,
+      "full_frame_ms": 0.369322,
+      "num_visible_tris": 3569,
+      "stage_counts": {
+        "numSmall": 1242,
+        "numLarge": 2327,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "cow_converge_d04",
+      "cut_assemble_ms": 0.0544,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.117174,
+      "curast_visbuffer_pipeline_ms": 0.454656,
+      "full_frame_ms": 0.509056,
+      "num_visible_tris": 2183,
+      "stage_counts": {
+        "numSmall": 981,
+        "numLarge": 1202,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "cow_diffsimp_d04",
+      "cut_assemble_ms": 0.085083,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.205017,
+      "curast_visbuffer_pipeline_ms": 0.446464,
+      "full_frame_ms": 0.531547,
+      "num_visible_tris": 2644,
+      "stage_counts": {
+        "numSmall": 1473,
+        "numLarge": 1171,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "cow_stock_d04",
+      "cut_assemble_ms": 0.05516,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.194785,
+      "curast_visbuffer_pipeline_ms": 0.446368,
+      "full_frame_ms": 0.501528,
+      "num_visible_tris": 2174,
+      "stage_counts": {
+        "numSmall": 980,
+        "numLarge": 1194,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "damaged_helmet_converge_d04",
+      "cut_assemble_ms": 0.181926,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.360963,
+      "curast_visbuffer_pipeline_ms": 1.42328,
+      "full_frame_ms": 1.60521,
+      "num_visible_tris": 5184,
+      "stage_counts": {
+        "numSmall": 3086,
+        "numLarge": 2018,
+        "numMassive": 80
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "damaged_helmet_diffsimp_d04",
+      "cut_assemble_ms": 0.297558,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.250878,
+      "curast_visbuffer_pipeline_ms": 1.39776,
+      "full_frame_ms": 1.69532,
+      "num_visible_tris": 5445,
+      "stage_counts": {
+        "numSmall": 3532,
+        "numLarge": 1843,
+        "numMassive": 70
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "damaged_helmet_stock_d04",
+      "cut_assemble_ms": 0.162126,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.227653,
+      "curast_visbuffer_pipeline_ms": 1.48378,
+      "full_frame_ms": 1.6459,
+      "num_visible_tris": 5019,
+      "stage_counts": {
+        "numSmall": 2999,
+        "numLarge": 1930,
+        "numMassive": 90
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "dragon_converge_d04",
+      "cut_assemble_ms": 0.2931,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.38733,
+      "curast_visbuffer_pipeline_ms": 0.219136,
+      "full_frame_ms": 0.512236,
+      "num_visible_tris": 10067,
+      "stage_counts": {
+        "numSmall": 8209,
+        "numLarge": 1858,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "dragon_diffsimp_d04",
+      "cut_assemble_ms": 1.16167,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.333627,
+      "curast_visbuffer_pipeline_ms": 0.212992,
+      "full_frame_ms": 1.37466,
+      "num_visible_tris": 11410,
+      "stage_counts": {
+        "numSmall": 10144,
+        "numLarge": 1266,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "dragon_full_converge_d04",
+      "cut_assemble_ms": 1.80167,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.993701,
+      "curast_visbuffer_pipeline_ms": 0.183296,
+      "full_frame_ms": 1.98497,
+      "num_visible_tris": 24324,
+      "stage_counts": {
+        "numSmall": 23158,
+        "numLarge": 1166,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "dragon_full_stock_d04",
+      "cut_assemble_ms": 0.827404,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.232211,
+      "curast_visbuffer_pipeline_ms": 0.249856,
+      "full_frame_ms": 1.07726,
+      "num_visible_tris": 6168,
+      "stage_counts": {
+        "numSmall": 3466,
+        "numLarge": 2702,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "dragon_stock_d04",
+      "cut_assemble_ms": 0.179929,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.181635,
+      "curast_visbuffer_pipeline_ms": 0.248832,
+      "full_frame_ms": 0.428761,
+      "num_visible_tris": 5022,
+      "stage_counts": {
+        "numSmall": 2675,
+        "numLarge": 2347,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "fandisk_converge_d04",
+      "cut_assemble_ms": 0.031761,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.107534,
+      "curast_visbuffer_pipeline_ms": 5.40774,
+      "full_frame_ms": 5.43951,
+      "num_visible_tris": 458,
+      "stage_counts": {
+        "numSmall": 108,
+        "numLarge": 286,
+        "numMassive": 64
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "fandisk_diffsimp_d04",
+      "cut_assemble_ms": 0.178347,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.23008,
+      "curast_visbuffer_pipeline_ms": 0.181248,
+      "full_frame_ms": 0.359595,
+      "num_visible_tris": 5522,
+      "stage_counts": {
+        "numSmall": 2591,
+        "numLarge": 2931,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "fandisk_stock_d04",
+      "cut_assemble_ms": 0.021625,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.077308,
+      "curast_visbuffer_pipeline_ms": 12.0479,
+      "full_frame_ms": 12.0695,
+      "num_visible_tris": 215,
+      "stage_counts": {
+        "numSmall": 12,
+        "numLarge": 158,
+        "numMassive": 45
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "hakone_converge_d04",
+      "cut_assemble_ms": 5.00664,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 2.38373,
+      "curast_visbuffer_pipeline_ms": 0.37376,
+      "full_frame_ms": 5.3804,
+      "num_visible_tris": 36633,
+      "stage_counts": {
+        "numSmall": 34934,
+        "numLarge": 1699,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "hakone_stock_d04",
+      "cut_assemble_ms": 2.59784,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.211297,
+      "curast_visbuffer_pipeline_ms": 1.23802,
+      "full_frame_ms": 3.83585,
+      "num_visible_tris": 5950,
+      "stage_counts": {
+        "numSmall": 4810,
+        "numLarge": 1105,
+        "numMassive": 35
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "happy_buddha_converge_d04",
+      "cut_assemble_ms": 2.71516,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.697435,
+      "curast_visbuffer_pipeline_ms": 0.307712,
+      "full_frame_ms": 3.02287,
+      "num_visible_tris": 30292,
+      "stage_counts": {
+        "numSmall": 29411,
+        "numLarge": 881,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "happy_buddha_stock_d04",
+      "cut_assemble_ms": 1.45532,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.254151,
+      "curast_visbuffer_pipeline_ms": 0.464896,
+      "full_frame_ms": 1.92022,
+      "num_visible_tris": 8134,
+      "stage_counts": {
+        "numSmall": 5704,
+        "numLarge": 2430,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "homer_converge_d04",
+      "cut_assemble_ms": 0.073151,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.134326,
+      "curast_visbuffer_pipeline_ms": 0.316416,
+      "full_frame_ms": 0.389567,
+      "num_visible_tris": 3377,
+      "stage_counts": {
+        "numSmall": 2126,
+        "numLarge": 1251,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "homer_diffsimp_d04",
+      "cut_assemble_ms": 0.151429,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.114754,
+      "curast_visbuffer_pipeline_ms": 0.310272,
+      "full_frame_ms": 0.461701,
+      "num_visible_tris": 3236,
+      "stage_counts": {
+        "numSmall": 1916,
+        "numLarge": 1320,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "homer_stock_d04",
+      "cut_assemble_ms": 0.074423,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.112401,
+      "curast_visbuffer_pipeline_ms": 0.308224,
+      "full_frame_ms": 0.382647,
+      "num_visible_tris": 2481,
+      "stage_counts": {
+        "numSmall": 1273,
+        "numLarge": 1208,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "horse_converge_d04",
+      "cut_assemble_ms": 0.263324,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.273899,
+      "curast_visbuffer_pipeline_ms": 0.137216,
+      "full_frame_ms": 0.40054,
+      "num_visible_tris": 8194,
+      "stage_counts": {
+        "numSmall": 7299,
+        "numLarge": 895,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "horse_diffsimp_d04",
+      "cut_assemble_ms": 1.02619,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.394077,
+      "curast_visbuffer_pipeline_ms": 0.19152,
+      "full_frame_ms": 1.21771,
+      "num_visible_tris": 12957,
+      "stage_counts": {
+        "numSmall": 12466,
+        "numLarge": 491,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "horse_stock_d04",
+      "cut_assemble_ms": 0.12306,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.14274,
+      "curast_visbuffer_pipeline_ms": 0.44544,
+      "full_frame_ms": 0.5685,
+      "num_visible_tris": 2424,
+      "stage_counts": {
+        "numSmall": 1374,
+        "numLarge": 1048,
+        "numMassive": 2
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "maxplanck_converge_d04",
+      "cut_assemble_ms": 0.214587,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.174266,
+      "curast_visbuffer_pipeline_ms": 0.37376,
+      "full_frame_ms": 0.588347,
+      "num_visible_tris": 4649,
+      "stage_counts": {
+        "numSmall": 2547,
+        "numLarge": 2102,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "maxplanck_diffsimp_d04",
+      "cut_assemble_ms": 1.0729,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.447216,
+      "curast_visbuffer_pipeline_ms": 0.34816,
+      "full_frame_ms": 1.42106,
+      "num_visible_tris": 16501,
+      "stage_counts": {
+        "numSmall": 14741,
+        "numLarge": 1760,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "maxplanck_stock_d04",
+      "cut_assemble_ms": 0.262576,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.156505,
+      "curast_visbuffer_pipeline_ms": 0.478208,
+      "full_frame_ms": 0.740784,
+      "num_visible_tris": 2315,
+      "stage_counts": {
+        "numSmall": 731,
+        "numLarge": 1584,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "nefertiti_converge_d04",
+      "cut_assemble_ms": 0.334382,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.275549,
+      "curast_visbuffer_pipeline_ms": 0.323568,
+      "full_frame_ms": 0.65795,
+      "num_visible_tris": 8178,
+      "stage_counts": {
+        "numSmall": 6467,
+        "numLarge": 1711,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "nefertiti_diffsimp_d04",
+      "cut_assemble_ms": 0.683915,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.425472,
+      "curast_visbuffer_pipeline_ms": 0.562176,
+      "full_frame_ms": 1.24609,
+      "num_visible_tris": 7246,
+      "stage_counts": {
+        "numSmall": 5804,
+        "numLarge": 1441,
+        "numMassive": 1
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "nefertiti_stock_d04",
+      "cut_assemble_ms": 0.146725,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.11831,
+      "curast_visbuffer_pipeline_ms": 1.65069,
+      "full_frame_ms": 1.79741,
+      "num_visible_tris": 2055,
+      "stage_counts": {
+        "numSmall": 1276,
+        "numLarge": 740,
+        "numMassive": 39
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "sheen_chair_converge_d04",
+      "cut_assemble_ms": 0.173615,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.280295,
+      "curast_visbuffer_pipeline_ms": 1.23133,
+      "full_frame_ms": 1.40494,
+      "num_visible_tris": 4427,
+      "stage_counts": {
+        "numSmall": 2668,
+        "numLarge": 1681,
+        "numMassive": 78
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "sheen_chair_diffsimp_d04",
+      "cut_assemble_ms": 0.713898,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.447528,
+      "curast_visbuffer_pipeline_ms": 0.185344,
+      "full_frame_ms": 0.899242,
+      "num_visible_tris": 14340,
+      "stage_counts": {
+        "numSmall": 12011,
+        "numLarge": 2329,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "sheen_chair_stock_d04",
+      "cut_assemble_ms": 0.094006,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.122919,
+      "curast_visbuffer_pipeline_ms": 1.59846,
+      "full_frame_ms": 1.69247,
+      "num_visible_tris": 2347,
+      "stage_counts": {
+        "numSmall": 1083,
+        "numLarge": 1184,
+        "numMassive": 80
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "spot_converge_d04",
+      "cut_assemble_ms": 0.061394,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.138611,
+      "curast_visbuffer_pipeline_ms": 0.36864,
+      "full_frame_ms": 0.430034,
+      "num_visible_tris": 2450,
+      "stage_counts": {
+        "numSmall": 703,
+        "numLarge": 1747,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "spot_diffsimp_d04",
+      "cut_assemble_ms": 0.078087,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.106602,
+      "curast_visbuffer_pipeline_ms": 0.370688,
+      "full_frame_ms": 0.448775,
+      "num_visible_tris": 2059,
+      "stage_counts": {
+        "numSmall": 755,
+        "numLarge": 1304,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "spot_stock_d04",
+      "cut_assemble_ms": 0.061235,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.133799,
+      "curast_visbuffer_pipeline_ms": 0.354304,
+      "full_frame_ms": 0.415539,
+      "num_visible_tris": 2203,
+      "stage_counts": {
+        "numSmall": 822,
+        "numLarge": 1381,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "teapot_converge_d04",
+      "cut_assemble_ms": 0.041967,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.091622,
+      "curast_visbuffer_pipeline_ms": 0.518144,
+      "full_frame_ms": 0.560111,
+      "num_visible_tris": 1640,
+      "stage_counts": {
+        "numSmall": 617,
+        "numLarge": 1021,
+        "numMassive": 2
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "teapot_diffsimp_d04",
+      "cut_assemble_ms": 0.072998,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.096204,
+      "curast_visbuffer_pipeline_ms": 0.379376,
+      "full_frame_ms": 0.452374,
+      "num_visible_tris": 1647,
+      "stage_counts": {
+        "numSmall": 564,
+        "numLarge": 1083,
+        "numMassive": 0
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    },
+    {
+      "schema": "curast_frame_timing/v1",
+      "cut_id": "teapot_stock_d04",
+      "cut_assemble_ms": 0.043154,
+      "cut_assemble_from_export": true,
+      "upload_h2d_ms": 0.107068,
+      "curast_visbuffer_pipeline_ms": 0.575472,
+      "full_frame_ms": 0.618626,
+      "num_visible_tris": 1661,
+      "stage_counts": {
+        "numSmall": 641,
+        "numLarge": 1018,
+        "numMassive": 2
+      },
+      "resolution": [
+        1920,
+        1080
+      ],
+      "gpu": "NVIDIA GeForce RTX 3060",
+      "repeats": 30,
+      "flip_vs_ref": null,
+      "pipeline_impl": "standalone_atomic_depth"
+    }
+  ],
+  "timing_label": "standalone_atomic_depth (not full 3-stage visbuffer)",
+  "visbuffer_parity_note": "Timings are standalone_atomic_depth proxy, NOT full CuRast visbuffer.",
+  "fetched_at": "2026-12-06T13:22:20Z",
+  "instance_id": 64405323,
+  "n_cuts": 57,
+  "suite": "visual-validation-mid-distance-d04"
+}
