@@ -6,8 +6,16 @@
   "compiler": "g++ 13.3.0",
   "cmake_flags": "-DCMAKE_BUILD_TYPE=Release -DMESHOPT_BUILD_DIFFSIMP=ON -DCMAKE_CXX_COMPILER=g++",
   "cpu": "Intel Xeon, 4 cores",
-  "gpu": null,
-  "gpu_note": "No /dev/dri and no nvidia-smi. GPU timings were not collected.",
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "gpu_note": "CPU study ran on a VM with no GPU. GPU traces were collected later on Vast.ai instance with driver 570.181 and CUDA 12.4. See gpu/.",
+  "gpu_timing": {
+    "renderer": "clusterlod_gpu_bench CUDA software raster of imported fork cuts",
+    "resolution": [1920, 1080],
+    "culling": "off",
+    "blocks": 20,
+    "noise_margin_gpu": 0.005634,
+    "decision": "keep_stock"
+  },
   "official_harness": {
     "present_on_master": false,
     "captured_from": "origin/cursor/hierarchy-search-harness-adcd @ 4f7df2e4910f1eb1c1cd3e3d130f753309434bce",

@@ -1,6 +1,6 @@
 # Cluster LOD cut-cost study
 
-Replayable CPU result for the 25 December 2026 research plan. GPU time was not measured.
+Replayable result for the 25 December 2026 research plan. CPU cuts and quality were measured first. GPU time was later measured on a rented RTX 3060.
 
 ## Conclusion
 
@@ -12,7 +12,7 @@ The analytic shell estimator (A2) preserved rankings well enough to score edits:
 
 Local regrouping produced many legal edits and several Q0 survivors, but none reduced mean drawn work across the frozen workload. The best Q0 local edit on spot left thr2 mean triangles unchanged. A global `partition_size=24` bake on teapot saved 2 triangles at the legacy 2.5R / thr2 view set and drew hundreds more at 1.5R.
 
-No GPU winner was confirmed. The strict policy stays stock.
+Paired GPU traces did not produce a strict winner either. The strict policy stays stock.
 
 ## Observed results
 
@@ -83,20 +83,37 @@ Cache-delta updates were not enabled. The plan requires identical canonical cuts
 
 - Boundary moves can change simplification outcomes. That remains plausible: many edits changed A2 and quality, usually for the worse on the Q0 depth/normal floors.
 - A larger group sphere can cancel a collapse benefit. The incumbent’s farther-camera triangle counts are consistent with that, because merge previous 2.25 delays coarsening.
-- Triangle counts may still mis-rank GPU time. Untested here.
+- Triangle counts may still mis-rank GPU time. On this CUDA pass they did for the previous config incumbent on teapot and spot: that bake drew more triangles and still finished the GPU target pass slightly sooner. Whole-frame time, which includes CPU cut selection, still favored stock.
+
+## GPU validation
+
+The project renderer was unavailable, and CuRast does not yet import this fork’s hierarchy. The timing reference is `clusterlod_gpu_bench`: it bakes with this fork, selects cuts with the same error test, and rasterizes the selected clusters with a CUDA depth pass. Culling stayed off. Selected IDs matched between stock and the reversed layout. Thr2 / 2.5R mean cuts matched the earlier CPU study on teapot, bunny and spot.
+
+Machine: Vast.ai RTX 3060, driver 570.181, CUDA 12.4, 1920×1080, frozen 12×4×3 camera trace. Each finalist used 20 randomized paired blocks after warm-up. Baseline-versus-baseline blocks set the GPU noise margin at the p95 absolute ratio deviation, 0.56%.
+
+| Comparison | GPU time ratio vs stock | Whole-frame ratio vs stock |
+| --- | ---: | ---: |
+| incumbent, equal-asset geomean | 1.050 (family CI 0.989–1.139) | 1.092 (family CI 1.022–1.194) |
+| layout reverse, equal-asset geomean | 1.000 (family CI 0.999–1.000) | 1.000 (family CI 0.998–1.001) |
+| teapot partition 24 | 1.000 | 1.000 |
+| spot swap | 0.991 | 0.992 |
+
+The incumbent is slower on bunny (+6.5% GPU) and dragon (+22% GPU). Its small GPU-pass wins on teapot and spot do not survive the whole-frame measure, and the five-asset interval does not clear a 5% reduction. The spot swap’s 0.9% GPU reduction is outside the noise margin and below the 5% target, and it was not confirmed on holdout families. Reverse layout did not change time on these meshes.
+
+No candidate met the strict rule: Q0, legal resources, and an upper time-ratio bound below 1 minus the noise margin, with a 5% target. Hardware counters, motion traces, and a 32-variant timing pool were not collected.
 
 ## Missing evidence
 
-- No GPU timestamps, layout counters, or motion traces.
+- No hardware performance counters or motion traces. The GPU pass is a CUDA software raster of the imported cut, not `vk_lod_clusters`.
 - Confirmation corpus is 5 meshes, not 12–20.
 - Search budget was 8 rather than 32 full bakes per arm.
-- DiffSimp recovery of Q1 near misses was skipped: the prerequisite of a cheap Q0-near edit that already saves work did not appear, and GPU confirmation is unavailable.
+- DiffSimp recovery of Q1 near misses was skipped: the prerequisite of a cheap Q0-near edit that already saves work did not appear.
 - Learned ranking was skipped: too few measured Q0 time labels exist.
 - Pirate has no captured official floors, so it cannot enter a strict Q0 decision.
 
 ## Frozen decision
 
-Policy: keep stock. Do not ship the previous config incumbent on the strength of view-0 `cut_tris`. Next experiment that could change the decision: paired GPU timings of stock versus the Q0 local/global survivors on the replay queue, using mean cuts rather than view 0.
+Policy: keep stock. Do not ship the previous config incumbent on the strength of view-0 `cut_tris` or a teapot GPU-pass delta. The paired RTX 3060 traces did not clear the strict time rule.
 
 Best measured strict result: stock.
 Best relaxed result: many Q1 local edits with IoU loss under 0.005; they are discovery-only and failed original depth/normal floors.

@@ -1,0 +1,279 @@
+{
+  "noise_margin_gpu": 0.005633981555973187,
+  "noise_blocks": 100,
+  "target_ratio": 0.95,
+  "pairs": [
+    {
+      "asset": "bunny",
+      "candidate": "incumbent",
+      "gpu_ratio_median": 1.065445822407841,
+      "gpu_ratio_ci95": [
+        1.0647798888970703,
+        1.066575718952802
+      ],
+      "frame_ratio_median": 1.1121983260182795,
+      "frame_ratio_ci95": [
+        1.110559213009478,
+        1.1145159944709873
+      ],
+      "stock_gpu_ms_median": 14.99752,
+      "cand_gpu_ms_median": 15.97819,
+      "blocks": 20
+    },
+    {
+      "asset": "bunny",
+      "candidate": "stock_layout_reverse",
+      "gpu_ratio_median": 0.9989968473081086,
+      "gpu_ratio_ci95": [
+        0.9984323563385442,
+        0.9992139021507478
+      ],
+      "frame_ratio_median": 1.0012994835908486,
+      "frame_ratio_ci95": [
+        0.9980459470581753,
+        1.002974517289108
+      ],
+      "stock_gpu_ms_median": 14.94344,
+      "cand_gpu_ms_median": 14.929745,
+      "blocks": 20
+    },
+    {
+      "asset": "dragon",
+      "candidate": "incumbent",
+      "gpu_ratio_median": 1.2232005226087637,
+      "gpu_ratio_ci95": [
+        1.222761486863721,
+        1.2237115700065142
+      ],
+      "frame_ratio_median": 1.2935126992153756,
+      "frame_ratio_ci95": [
+        1.2911206952064425,
+        1.2967255457922116
+      ],
+      "stock_gpu_ms_median": 19.67123,
+      "cand_gpu_ms_median": 24.05541,
+      "blocks": 20
+    },
+    {
+      "asset": "dragon",
+      "candidate": "stock_layout_reverse",
+      "gpu_ratio_median": 0.9994864153241084,
+      "gpu_ratio_ci95": [
+        0.9990061223132679,
+        1.0002872477486489
+      ],
+      "frame_ratio_median": 1.000509635447476,
+      "frame_ratio_ci95": [
+        0.9968688400521268,
+        1.0017374757545652
+      ],
+      "stock_gpu_ms_median": 19.663775,
+      "cand_gpu_ms_median": 19.659665,
+      "blocks": 20
+    },
+    {
+      "asset": "pirate",
+      "candidate": "incumbent",
+      "gpu_ratio_median": 1.012218656514086,
+      "gpu_ratio_ci95": [
+        1.0103180390911317,
+        1.013487369499512
+      ],
+      "frame_ratio_median": 1.0458388669824288,
+      "frame_ratio_ci95": [
+        1.0439754229783231,
+        1.047391366778724
+      ],
+      "stock_gpu_ms_median": 10.793135,
+      "cand_gpu_ms_median": 10.929825,
+      "blocks": 20
+    },
+    {
+      "asset": "pirate",
+      "candidate": "stock_layout_reverse",
+      "gpu_ratio_median": 0.999281920040317,
+      "gpu_ratio_ci95": [
+        0.9980144737356011,
+        1.0012172590122694
+      ],
+      "frame_ratio_median": 0.997511444335708,
+      "frame_ratio_ci95": [
+        0.9960243590599935,
+        1.002272693004484
+      ],
+      "stock_gpu_ms_median": 10.802205,
+      "cand_gpu_ms_median": 10.793215,
+      "blocks": 20
+    },
+    {
+      "asset": "spot",
+      "candidate": "incumbent",
+      "gpu_ratio_median": 0.9833457285414169,
+      "gpu_ratio_ci95": [
+        0.9825901122095815,
+        0.9838735116697837
+      ],
+      "frame_ratio_median": 1.010527355860762,
+      "frame_ratio_ci95": [
+        1.0084901873673224,
+        1.0125389487064405
+      ],
+      "stock_gpu_ms_median": 12.553485,
+      "cand_gpu_ms_median": 12.345265000000001,
+      "blocks": 20
+    },
+    {
+      "asset": "spot",
+      "candidate": "spot_swap",
+      "gpu_ratio_median": 0.9911975686151595,
+      "gpu_ratio_ci95": [
+        0.9902659045409598,
+        0.992639964767976
+      ],
+      "frame_ratio_median": 0.9922374456393418,
+      "frame_ratio_ci95": [
+        0.989552301265457,
+        0.9951355128704955
+      ],
+      "stock_gpu_ms_median": 12.548829999999999,
+      "cand_gpu_ms_median": 12.449819999999999,
+      "blocks": 20
+    },
+    {
+      "asset": "spot",
+      "candidate": "stock_layout_reverse",
+      "gpu_ratio_median": 0.9998073234208684,
+      "gpu_ratio_ci95": [
+        0.999319033827777,
+        1.000909663324017
+      ],
+      "frame_ratio_median": 0.9990263583361929,
+      "frame_ratio_ci95": [
+        0.9958900168906079,
+        1.0037540949714536
+      ],
+      "stock_gpu_ms_median": 12.562719999999999,
+      "cand_gpu_ms_median": 12.566514999999999,
+      "blocks": 20
+    },
+    {
+      "asset": "teapot",
+      "candidate": "incumbent",
+      "gpu_ratio_median": 0.983292142197847,
+      "gpu_ratio_ci95": [
+        0.9806461070949193,
+        0.9839375444463004
+      ],
+      "frame_ratio_median": 1.019092953872681,
+      "frame_ratio_ci95": [
+        1.0168360310555529,
+        1.0220984616351245
+      ],
+      "stock_gpu_ms_median": 13.52054,
+      "cand_gpu_ms_median": 13.28667,
+      "blocks": 20
+    },
+    {
+      "asset": "teapot",
+      "candidate": "stock_layout_reverse",
+      "gpu_ratio_median": 0.9999289291654037,
+      "gpu_ratio_ci95": [
+        0.9988171577415759,
+        1.0014390805410187
+      ],
+      "frame_ratio_median": 1.0000458750586678,
+      "frame_ratio_ci95": [
+        0.9989468754764854,
+        1.001715584411211
+      ],
+      "stock_gpu_ms_median": 13.51416,
+      "cand_gpu_ms_median": 13.51112,
+      "blocks": 20
+    },
+    {
+      "asset": "teapot",
+      "candidate": "teapot_p24_r0.5",
+      "gpu_ratio_median": 0.999890106827942,
+      "gpu_ratio_ci95": [
+        0.9989188969865311,
+        1.0010161004395475
+      ],
+      "frame_ratio_median": 0.9999332317344913,
+      "frame_ratio_ci95": [
+        0.998737287113605,
+        1.0015505155790336
+      ],
+      "stock_gpu_ms_median": 13.51771,
+      "cand_gpu_ms_median": 13.518255,
+      "blocks": 20
+    }
+  ],
+  "families": [
+    {
+      "candidate": "incumbent",
+      "metric": "gpu",
+      "assets": [
+        "bunny",
+        "dragon",
+        "pirate",
+        "spot",
+        "teapot"
+      ],
+      "geomean": 1.0498770303365488,
+      "ci95": [
+        0.9890606663877619,
+        1.1389171269121556
+      ]
+    },
+    {
+      "candidate": "incumbent",
+      "metric": "frame",
+      "assets": [
+        "bunny",
+        "dragon",
+        "pirate",
+        "spot",
+        "teapot"
+      ],
+      "geomean": 1.0915306044981323,
+      "ci95": [
+        1.0216283055617303,
+        1.1940851044356917
+      ]
+    },
+    {
+      "candidate": "stock_layout_reverse",
+      "metric": "gpu",
+      "assets": [
+        "bunny",
+        "dragon",
+        "pirate",
+        "spot",
+        "teapot"
+      ],
+      "geomean": 0.9995002290874155,
+      "ci95": [
+        0.9990063291069589,
+        1.0001965074715289
+      ]
+    },
+    {
+      "candidate": "stock_layout_reverse",
+      "metric": "frame",
+      "assets": [
+        "bunny",
+        "dragon",
+        "pirate",
+        "spot",
+        "teapot"
+      ],
+      "geomean": 0.9996777012294618,
+      "ci95": [
+        0.9980401380186911,
+        1.0012503442472374
+      ]
+    }
+  ],
+  "strict_winners": [],
+  "decision": "keep_stock"
+}

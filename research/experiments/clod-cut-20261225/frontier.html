@@ -13,7 +13,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;background:#eaf0
 </head>
 <body>
 <h1>Stock-centered cut work versus quality</h1>
-<p class="note">Measured CPU soft-raster and exact cuts. A2 values are estimates. GPU time was not measured. Rejected trials stay listed in <code>search_trials.jsonl</code>.</p>
+<p class="note">Measured CPU soft-raster and exact cuts, plus paired RTX 3060 traces in <code>gpu/</code>. A2 values are estimates. Rejected trials stay listed in <code>search_trials.jsonl</code>.</p>
 <h2>Legacy view-0 versus mean triangles, thr 2, 2.5R</h2>
 <table>
 <tr><th>Asset</th><th>Variant</th><th>View-0 cut</th><th>Mean cut</th><th>Q0 vs stock floors</th></tr>
@@ -32,6 +32,6 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;background:#eaf0
 <tr><td>spot</td><td>2</td><td class="meas">3185.3</td><td class="est">3202.2</td><td class="est">0.53%</td></tr>
 </table>
 <h2>Tournament notes</h2>
-<p>Local Q0 survivors did not reduce mean drawn triangles across the frozen radii. Most local edits are <span class="rej">Q1/reject</span> on depth or normal floors. Confidence intervals for GPU time are absent.</p>
+<p>Local Q0 survivors did not reduce mean drawn triangles across the frozen radii. Most local edits are <span class="rej">Q1/reject</span> on depth or normal floors. Paired GPU traces kept stock: incumbent geomean GPU ratio 1.050, spot swap 0.991, layout reverse 1.000. No candidate reached the 5% time target.</p>
 </body>
 </html>
