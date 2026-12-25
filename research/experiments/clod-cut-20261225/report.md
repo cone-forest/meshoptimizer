@@ -1,6 +1,6 @@
 # Cluster LOD cut-cost study
 
-Replayable result for the 25 December 2026 research plan. CPU cuts and quality were measured first. GPU time was later measured on a rented RTX 3060.
+Replayable result for the 25 December 2026 research plan. CPU cuts and quality were measured first. GPU time was later measured on a rented RTX 3060. The illustrated write-up is `implementation_report.html`.
 
 ## Conclusion
 

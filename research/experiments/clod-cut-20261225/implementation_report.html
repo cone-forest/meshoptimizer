@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cluster LOD plan implementation report | 25 Dec 2026</title>
+<style>
+:root{--ink:#132a3b;--sub:#496174;--blue:#174eae;--teal:#006e60;--hair:#d3dfe4;--mist:#f1f5f7;--warn:#8a4b08;--mono:ui-monospace,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:18px}
+body{margin:0;color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,sans-serif;background:#fcfcfa}
+a{color:var(--blue)}
+header{background:#102839;color:#fff}
+.inner,.wrap{max-width:1120px;margin:auto;padding:0 36px}
+.inner{padding-top:28px;padding-bottom:36px}
+.meta,small,.label,.num{font:600 12px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #385367;padding-bottom:16px;color:#a6e7d8}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.05;letter-spacing:-.04em;margin:28px 0 14px}
+header p{font-size:18px;color:#d7e4eb;max-width:680px}
+.wrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:48px;padding-bottom:64px}
+aside{position:sticky;top:20px;margin-top:36px}
+nav a{display:block;color:var(--sub);padding:6px 0;text-decoration:none;font-size:14px}
+nav a:hover{color:var(--blue);font-weight:650}
+nav span{font:12px var(--mono);color:var(--teal);margin-right:10px}
+section{border-bottom:1px solid var(--hair);padding:36px 0 26px}
+h2{font-size:clamp(24px,3vw,32px);letter-spacing:-.03em;margin:6px 0 14px}
+h3{font-size:20px;margin:24px 0 8px}
+p,li{margin:8px 0}
+.lead{font-size:18px}
+.note,figcaption,footer{font-size:13px;color:var(--sub)}
+code,pre{font-family:var(--mono);font-size:.9em}
+code{color:#14467d;background:#ecf2f6;padding:1px 4px;border-radius:3px}
+pre{padding:16px 18px;border-radius:7px;background:#122d40;color:#eff8ff;overflow:auto;white-space:pre-wrap}
+.callout{background:#e9f6f1;border-left:3px solid var(--teal);padding:14px 18px;margin:18px 0}
+.warn{background:#fff4db;border-color:#c5871d}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:14px 0 20px}
+th,td{text-align:left;vertical-align:top;padding:10px 9px;border-bottom:1px solid var(--hair)}
+th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;background:#eaf0f3}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pass{color:var(--teal);font-weight:650}
+.fail{color:var(--warn);font-weight:650}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.card{background:#fff;border:1px solid #cddce3;border-radius:10px;padding:14px 16px}
+.card b{display:block;font-size:26px;letter-spacing:-.03em;margin-top:4px}
+.barwrap{margin:8px 0 16px}
+.barlab{display:flex;justify-content:space-between;font-size:13px;color:var(--sub)}
+.bar{height:12px;background:#e4edf1;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:#174eae}
+.bar.slow i{background:#8a4b08}
+.bar.fast i{background:#006e60}
+@media(max-width:860px){.wrap{display:block}.inner,.wrap{padding-left:18px;padding-right:18px}aside{position:static}.grid{grid-template-columns:1fr}}
+@media print{header{background:#fff;color:var(--ink)}aside{display:none}.wrap{display:block}}
+</style>
+</head>
+<body>
+<header>
+  <div class="inner">
+    <div class="meta"><span>4J Company / Graphics research</span><span>Implementation report / 25 Dec 2026</span></div>
+    <h1>Cluster LOD plan<br>implementation report</h1>
+    <p>The 25 December plan asked whether a cheap estimate of drawn clusters can guide local changes that reduce GPU time at unchanged visual quality. This page records what was built, what was measured, and the decision that followed.</p>
+  </div>
+</header>
+<div class="wrap">
+<aside>
+  <nav aria-label="Report">
+    <a href="#decision"><span>00</span>Decision</a>
+    <a href="#status"><span>01</span>Plan status</a>
+    <a href="#baseline"><span>02</span>Baseline</a>
+    <a href="#cuts"><span>03</span>Cut estimator</a>
+    <a href="#search"><span>04</span>Local search</a>
+    <a href="#gpu"><span>05</span>GPU validation</a>
+    <a href="#follow"><span>06</span>Follow-ups</a>
+    <a href="#handoff"><span>07</span>Handoff</a>
+    <a href="#answers"><span>08</span>Required answers</a>
+  </nav>
+</aside>
+<main>
+<section id="decision">
+  <div class="num">00 / Decision</div>
+  <h2>Keep stock</h2>
+  <p class="lead">Stock <code>clodDefaultConfig(128)</code> remains the strict policy on this corpus. No candidate met the plan’s win rule: Q0 on the original gates, legal resources, and an upper paired time-ratio bound below 1 minus the measured noise margin, with a 5% time target.</p>
+  <div class="grid">
+    <div class="card"><span class="label">Strict result</span><b>Stock</b><span class="note">Q0 floors held. Mean cuts stayed competitive across 12 directions.</span></div>
+    <div class="card"><span class="label">Best relaxed result</span><b>Q1 edits</b><span class="note">114 local edits kept mean IoU loss within 0.005 and still failed depth or normal floors.</span></div>
+    <div class="card"><span class="label">Strongest negative</span><b>View 0</b><span class="note">Legacy view-0 <code>cut_tris</code> reversed the previous incumbent’s ranking on 2 of 3 development assets.</span></div>
+  </div>
+  <div class="callout"><strong>What kept stock in front.</strong> The captured official Q0 appearance gate, mean drawn triangles over the same 12 directions, and paired RTX 3060 traces of the imported cuts. A teapot GPU-pass delta and a view-0 triangle count were both insufficient.</div>
+</section>
+
+<section id="status">
+  <div class="num">01 / Plan status</div>
+  <h2>What the protocol asked, and what ran</h2>
+  <p>Work started at revision <code>59ecb29825f7fe53afa69716607c2cf0a31fbc5f</code> on branch <code>cursor/clod-cut-search-62e2</code>. The official harness is absent from master. Its Q0 gate and floors were captured verbatim from <code>origin/cursor/hierarchy-search-harness-adcd</code> at <code>4f7df2e4910f1eb1c1cd3e3d130f753309434bce</code>.</p>
+  <table>
+    <thead><tr><th>Plan section</th><th>Status</th><th>What was delivered</th></tr></thead>
+    <tbody>
+      <tr><td>01 Baseline and audit</td><td class="pass">Done, with a coverage limit</td><td>Checkout, self-tests, per-view rows, two deterministic baseline passes, frozen 5-mesh split. Corpus is 5 meshes, below the 12–20 confirmation target.</td></tr>
+      <tr><td>02 Cut estimator</td><td class="pass">Done</td><td>A0, A1 and A2 compared with exact CPU cuts. Dense 2,048-direction checks on the development meshes.</td></tr>
+      <tr><td>03 Local regrouping</td><td class="pass">Done, budget downscaled</td><td>Depth-0 intercept, stable IDs, legal swaps and transfers, arms B0–B5. Search used 8 full bakes per arm per mesh. Plan target was 32.</td></tr>
+      <tr><td>04 GPU validation</td><td class="pass">Done on rented hardware</td><td>Paired traces on a Vast.ai RTX 3060. The pass imports this fork’s bakes. It is a CUDA software raster, not <code>vk_lod_clusters</code>.</td></tr>
+      <tr><td>05 Follow-ups</td><td class="fail">Skipped with recorded reasons</td><td>DiffSimp recovery and learned ranking lacked the required Q0-near edit that already saves work, and the Q0 time-label set was too small.</td></tr>
+      <tr><td>06 Handoff</td><td class="pass">Done</td><td>Manifest, trials, views, timings, frontier, replay scripts, markdown report, and this HTML report.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn"><strong>Equal downscale.</strong> The CPU study ran on a 4-core VM with no GPU. Every search arm used the same reduced bake budget. The later GPU run did not reopen that search.</div>
+</section>
+
+<section id="baseline">
+  <div class="num">02 / Baseline</div>
+  <h2>View 0 was the wrong cost</h2>
+  <p><code>clusterlod_eval --self-test</code>, DiffSimp tests and the sphere smoke test passed. Stock metrics on spot, teapot, bunny and dragon match the captured floors. Two independent baseline passes produced identical cut IDs and hashes. The empty regrouping script reproduced stock hash <code>ea134cb5a0c7d3c9</code> on spot. Float and double selection disagreed on 0 self-test cameras.</p>
+  <p>The previous incumbent is a different bake: spatial clusters, fill 0.3, split 2, error merge 2.25/0.25, partition size 16. Legacy <code>cut_tris</code> still comes from view 0. Appearance metrics were already averaged over 12 directions. The study added a row for every view, radius and threshold.</p>
+  <table>
+    <thead><tr><th>Asset</th><th class="num">Stock view-0 / mean</th><th class="num">Incumbent view-0 / mean</th></tr></thead>
+    <tbody>
+      <tr><td>teapot</td><td class="num">3354 / 3354.0</td><td class="num">3350 / 3977.0</td></tr>
+      <tr><td>bunny</td><td class="num">8184 / 7927.0</td><td class="num">8178 / 8263.3</td></tr>
+      <tr><td>spot</td><td class="num">5152 / 5041.3</td><td class="num">5134 / 5434.8</td></tr>
+    </tbody>
+  </table>
+  <p>At thr2 and 2.5R, view 0 made the incumbent look slightly cheaper. The 12-view mean shows the opposite. Rank order changed in 6 of 9 asset–threshold tables. Farther cameras widen the gap: incumbent minus stock mean thr2 triangles is +1674 on teapot at 5R and +3091 on bunny at 5R.</p>
+  <p>Across 165 asset–variant pairs, 23 passed Q0. Failure mentions were normal angle 264, depth MAE 246, and IoU 129. Pirate has no captured official floors, so it cannot enter a strict Q0 decision. DiffSimp failed Q0 on teapot and spot. Snap passed Q0 on the three development meshes and is a different mode.</p>
+  <p class="note">Frozen workload: 12 icosahedron directions, radii 1.5R / 2.5R / 5R / 10R, thresholds 0.001 / 0.002 / 0.004, FOV 45°, CPU quality viewport 256×256. Development meshes: teapot, bunny, spot. Holdout: dragon, pirate.</p>
+</section>
+
+<section id="cuts">
+  <div class="num">03 / Experiment A</div>
+  <h2>A2 tracked the exact cut</h2>
+  <p>A0 counts stored triangles. A1 uses the earlier concentric log-distance interval. A2 uses each group’s center, radius, near clamp and error, then a spherical-cap fraction on the camera shell. Exact bitset cuts matched the fork selector.</p>
+  <table>
+    <thead><tr><th>Asset</th><th class="num">A2 thr1</th><th class="num">A2 thr2</th><th class="num">A2 thr4</th><th class="num">Dense thr2</th><th class="num">A2 score</th></tr></thead>
+    <tbody>
+      <tr><td>teapot</td><td class="num">0.00%</td><td class="num">0.71%</td><td class="num">1.02%</td><td class="num">0.02%</td><td class="num">7–8 ms</td></tr>
+      <tr><td>bunny</td><td class="num">0.12%</td><td class="num">0.78%</td><td class="num">0.66%</td><td class="num">0.07%</td><td class="num">17–18 ms</td></tr>
+      <tr><td>spot</td><td class="num">0.54%</td><td class="num">0.53%</td><td class="num">0.28%</td><td class="num">0.03%</td><td class="num">6 ms</td></tr>
+      <tr><td>dragon</td><td class="num">0.08%</td><td class="num">0.34%</td><td class="num">0.50%</td><td class="num">0.04%</td><td class="num">45 ms</td></tr>
+      <tr><td>pirate</td><td class="num">0.58%</td><td class="num">0.01%</td><td class="num">0.02%</td><td class="num">0.03%</td><td class="num">5 ms</td></tr>
+    </tbody>
+  </table>
+  <p>Relative error is versus the exact mean over 12 directions × 4 radii, except the dense column, which uses 2,048 directions at threshold 2. Nesting checks did not fail on these stock hierarchies. Empty cuts did not occur. A1 relative error at thr2 was 8.6% on spot, 17.4% on teapot and 17.7% on bunny. A0 is a stored-triangle count and does not follow the active cut.</p>
+  <p>A2 preserved useful rankings at a few milliseconds to tens of milliseconds per score. A uniform sphere remains a model of the evaluator cameras. It is not a walk-through trace.</p>
+</section>
+
+<section id="search">
+  <div class="num">04 / Experiment B</div>
+  <h2>Local edits did not beat stock</h2>
+  <p>Depth-0 groups were intercepted after <code>partition</code> and before <code>lockBoundary</code>. Cluster contents stayed fixed. Stable IDs come from sorted face hashes. Legal moves are one-for-one boundary swaps and single transfers, with connectivity checks and the stock size floor and cap.</p>
+  <table>
+    <thead><tr><th>Asset</th><th class="num">Depth-0 clusters</th><th class="num">Legal moves</th><th class="num">Swaps</th><th class="num">Transfers</th></tr></thead>
+    <tbody>
+      <tr><td>teapot</td><td class="num">53</td><td class="num">17</td><td class="num">11</td><td class="num">6</td></tr>
+      <tr><td>bunny</td><td class="num">130</td><td class="num">203</td><td class="num">69</td><td class="num">134</td></tr>
+      <tr><td>spot</td><td class="num">46</td><td class="num">50</td><td class="num">16</td><td class="num">34</td></tr>
+      <tr><td>dragon</td><td class="num">356</td><td class="num">571</td><td class="num">197</td><td class="num">374</td></tr>
+      <tr><td>pirate</td><td class="num">41</td><td class="num">23</td><td class="num">9</td><td class="num">14</td></tr>
+    </tbody>
+  </table>
+  <p>The tournament logged 147 search trials on the three development meshes: B1 3, B2 24, B3 72, B4 24, B5 24. Dispositions were 9 Q0, 1 Q0-cheaper on the A2 score, 114 Q1, and 23 rejects. No edited bake was invalid.</p>
+  <table>
+    <thead><tr><th>Arm</th><th>Q0 survivors</th><th>Reading</th></tr></thead>
+    <tbody>
+      <tr><td>B1 incumbent</td><td>3/3 assets</td><td>Passed Q0 against stock floors and drew more mean triangles.</td></tr>
+      <tr><td>B2 global</td><td>1</td><td>Teapot partition 24, simplify ratio 0.5.</td></tr>
+      <tr><td>B3 random</td><td>4</td><td>Bunny 3, spot 1. The spot survivor is the later swap finalist.</td></tr>
+      <tr><td>B4 lock reduction</td><td>2</td><td>Bunny 1, spot 1. Neither reduced mean drawn work across the frozen radii.</td></tr>
+      <tr><td>B5 shared-edge / cut-aware</td><td>0</td><td>The first 8 high-boundary moves all landed in Q1.</td></tr>
+    </tbody>
+  </table>
+  <p>Exact confirmation, not A2, decided the finalists:</p>
+  <ul>
+    <li>Teapot partition 24: thr2 / 2.5R mean 3352 versus stock 3354. At 1.5R / thr2 the same bake drew 6236 versus 5872.5. At 2.5R / thr1 it drew 6078.7 versus 5594.</li>
+    <li>Spot swap <code>4398666e3b64d60f:4e2bf5bdc490d694</code>: thr2 / 2.5R mean unchanged at 5041.3. A2 had predicted 3200.7 versus 3202.2. Thr4 / 2.5R rose from 2896 to 2928.</li>
+  </ul>
+  <p>B5 did not beat B3 or B4 on this budget. Cache-delta updates stayed off. The plan requires identical canonical cuts after 100 seeded edits before a cache may replace full sums.</p>
+  <div class="callout"><strong>Hypothesis still open.</strong> Boundary moves can change simplification outcomes. Most measured edits changed A2 and quality, usually by failing the Q0 depth or normal floors. A larger group sphere can cancel a collapse benefit; the incumbent’s farther-camera triangle counts are consistent with merge-previous 2.25 delaying coarsening.</div>
+</section>
+
+<section id="gpu">
+  <div class="num">05 / Experiment C</div>
+  <h2>Triangle count and GPU time diverged on two meshes</h2>
+  <p>The CPU VM had no GPU. A cheap Vast.ai RTX 3060 was rented for the replay queue and released after the traces were copied. Driver 570.181, CUDA 12.4, resolution 1920×1080, culling off. Each finalist used 20 randomized paired blocks after warm-up. Baseline-versus-baseline blocks set the GPU noise margin at 0.56%.</p>
+  <p>The project renderer was unavailable. CuRast does not import this fork’s hierarchy, and a renderer that rebuilds its own hierarchy cannot confirm a fork change. <code>clusterlod_gpu_bench</code> bakes with this fork, selects cuts with the same error test, and rasterizes the selected clusters. Thr2 / 2.5R mean cuts matched the CPU study on teapot, bunny and spot. Reverse layout replayed identical cut hashes.</p>
+  <table>
+    <thead><tr><th>Asset</th><th>Candidate</th><th class="num">GPU ratio</th><th class="num">GPU 95% CI</th><th class="num">Frame ratio</th><th class="num">Stock GPU ms</th><th class="num">Candidate GPU ms</th></tr></thead>
+    <tbody>
+      <tr><td>teapot</td><td>incumbent</td><td class="num">0.983</td><td class="num">0.981–0.984</td><td class="num">1.019</td><td class="num">13.52</td><td class="num">13.29</td></tr>
+      <tr><td>bunny</td><td>incumbent</td><td class="num">1.065</td><td class="num">1.065–1.067</td><td class="num">1.112</td><td class="num">15.00</td><td class="num">15.98</td></tr>
+      <tr><td>spot</td><td>incumbent</td><td class="num">0.983</td><td class="num">0.983–0.984</td><td class="num">1.011</td><td class="num">12.55</td><td class="num">12.35</td></tr>
+      <tr><td>dragon</td><td>incumbent</td><td class="num">1.223</td><td class="num">1.223–1.224</td><td class="num">1.294</td><td class="num">19.67</td><td class="num">24.06</td></tr>
+      <tr><td>pirate</td><td>incumbent</td><td class="num">1.012</td><td class="num">1.010–1.013</td><td class="num">1.046</td><td class="num">10.79</td><td class="num">10.93</td></tr>
+      <tr><td>teapot</td><td>partition 24</td><td class="num">1.000</td><td class="num">0.999–1.001</td><td class="num">1.000</td><td class="num">13.52</td><td class="num">13.52</td></tr>
+      <tr><td>spot</td><td>swap</td><td class="num">0.991</td><td class="num">0.990–0.993</td><td class="num">0.992</td><td class="num">12.55</td><td class="num">12.45</td></tr>
+      <tr><td>five assets</td><td>layout reverse</td><td class="num">1.000</td><td class="num">geomean CI 0.999–1.000</td><td class="num">1.000</td><td class="num">—</td><td class="num">—</td></tr>
+    </tbody>
+  </table>
+  <div class="barwrap"><div class="barlab"><span>Incumbent GPU geomean versus stock</span><span>1.050</span></div><div class="bar slow"><i style="width:70%"></i></div></div>
+  <div class="barwrap"><div class="barlab"><span>Spot swap GPU median versus stock</span><span>0.991</span></div><div class="bar fast"><i style="width:66%"></i></div></div>
+  <div class="barwrap"><div class="barlab"><span>5% time target</span><span>0.950</span></div><div class="bar"><i style="width:63%"></i></div></div>
+  <p>Incumbent equal-asset GPU geomean is 1.050, family CI 0.989–1.139. Whole-frame geomean is 1.092, family CI 1.022–1.194. The GPU-pass wins on teapot and spot do not survive the whole-frame measure, which includes CPU cut selection. Layout reverse stayed inside the noise band, so storage order did not dominate this workload.</p>
+  <p>The spot swap’s 0.9% GPU reduction is outside the 0.56% noise margin and short of the 5% target. It was measured on a development mesh. No candidate cleared the strict rule.</p>
+  <div class="callout warn"><strong>Timing limit.</strong> These are CUDA software-raster traces of small imported cuts. Hardware counters, motion traces, hybrid hardware/compute routing, and a 32-variant timing pool were not collected. The family intervals are exploratory because the corpus has five meshes.</div>
+</section>
+
+<section id="follow">
+  <div class="num">06 / Follow-ups</div>
+  <h2>Conditional branches stayed closed</h2>
+  <table>
+    <thead><tr><th>Plan branch</th><th>Disposition</th><th>Reason</th></tr></thead>
+    <tbody>
+      <tr><td>DiffSimp recovery of near misses</td><td>Skipped</td><td>No cheap Q0-near edit already saved drawn work. Refinement therefore had no measured prerequisite, and a fresh-bake survival test was not run.</td></tr>
+      <tr><td>Learned ranking</td><td>Skipped</td><td>Too few measured Q0 time labels exist. A ranker would have trained on a handful of survivors.</td></tr>
+      <tr><td>Layout, culling, compute routing</td><td>Partly measured</td><td>Reverse layout left GPU time unchanged. Culling stayed off so selected IDs could be checked. Compute versus hardware routing was not compared.</td></tr>
+      <tr><td>Motion traces</td><td>Not run</td><td>The frozen workload is a still camera shell, matching the evaluator.</td></tr>
+      <tr><td>Wider regrouping neighborhood</td><td>Not opened</td><td>The first neighborhood produced legal edits. The limiting constraint on this budget was Q0 depth and normal floors, plus the absence of a mean-cut reduction.</td></tr>
+    </tbody>
+  </table>
+  <p>The smallest experiment that could change the decision is a hardware or <code>vk_lod_clusters</code> replay of the same imported cuts on a larger confirmation corpus, still gated by Q0 and the 5% paired-time rule. A second useful check is whether the teapot and spot GPU-pass deltas survive that renderer, since the CUDA pass already disagreed with triangle count on those two meshes.</p>
+</section>
+
+<section id="handoff">
+  <div class="num">07 / Handoff</div>
+  <h2>Replayable artifacts</h2>
+  <p>All paths below are relative to <code>research/experiments/clod-cut-20261225/</code>.</p>
+  <table>
+    <thead><tr><th>Artifact</th><th>Contents</th></tr></thead>
+    <tbody>
+      <tr><td><code>manifest.json</code></td><td>Revision, toolchain, CPU and GPU notes, asset hashes, workload, seeds and budgets.</td></tr>
+      <tr><td><code>views.csv</code></td><td>4,320 per-view CPU rows, including cut hashes.</td></tr>
+      <tr><td><code>trials.jsonl</code>, <code>search_trials.jsonl</code></td><td>177 baseline and search trials, including rejects.</td></tr>
+      <tr><td><code>estimator.csv</code>, dense JSON</td><td>A0/A1/A2 errors and score times.</td></tr>
+      <tr><td><code>gpu/</code></td><td>Per-view GPU rows, 340 paired blocks, decision JSON, nvidia-smi snapshots.</td></tr>
+      <tr><td><code>timings.csv</code></td><td>Paired median GPU milliseconds. Missing values are not written as zero.</td></tr>
+      <tr><td><code>report.md</code></td><td>Short markdown conclusion.</td></tr>
+      <tr><td><code>implementation_report.html</code></td><td>This report.</td></tr>
+    </tbody>
+  </table>
+  <pre>bash research/experiments/clod-cut-20261225/replay.sh
+bash research/experiments/clod-cut-20261225/gpu/replay_gpu.sh</pre>
+  <p class="note">The GPU replay needs nvcc and a CUDA device. The CPU replay rebuilds the evaluator and reconfirms the teapot partition-24 bake and the spot swap from their recorded parameters.</p>
+</section>
+
+<section id="answers">
+  <div class="num">08 / Required conclusion</div>
+  <h2>Answers the plan asked for</h2>
+  <ul>
+    <li><strong>Which check kept stock in front?</strong> Q0 appearance floors, 12-view mean cuts, and paired GPU traces. View-0 triangle counts did not.</li>
+    <li><strong>How much ranking accuracy did the analytic estimator preserve per second of scoring?</strong> A2 stayed within 1.1% of the discrete pilot means and within 0.1% of the dense thr2 means, at about 6–18 ms on the development meshes and 45 ms on dragon.</li>
+    <li><strong>Did local edits beat both random and global search?</strong> No. B5 produced no Q0 survivor. The Q0 local survivors did not reduce mean drawn work across the frozen radii. The one global Q0 survivor, teapot partition 24, saved 2 triangles at the legacy view set and drew more at closer views.</li>
+    <li><strong>Did refinement survive a fresh bake?</strong> Not tested. The DiffSimp recovery branch was skipped because its prerequisite did not appear.</li>
+    <li><strong>Best measured strict result.</strong> Stock.</li>
+    <li><strong>Best relaxed result and its quality cost.</strong> Many Q1 local edits with mean IoU loss at most 0.005. They failed the original depth or normal floors, so they stay discovery-only.</li>
+    <li><strong>Strongest negative result.</strong> View-0 ranking hid a regression in the previous incumbent once every evaluator view was counted. The later GPU traces also showed that a lower triangle count is not required for a slightly shorter CUDA pass, and that this CUDA pass is not enough to change the policy.</li>
+  </ul>
+  <div class="callout"><strong>Observed, hypothesized, missing.</strong> Observed: stock wins the strict checks that were run. Hypothesized: local boundary moves can still change simplification, and a hardware renderer may rank the teapot and spot GPU-pass deltas differently. Missing: hardware counters, motion traces, a 12–20 mesh confirmation set, and the full 32-bake search budget.</div>
+</section>
+</main>
+</div>
+<footer class="wrap">Research implementation report / cone-forest/meshoptimizer / 25 December 2026<br>Numbers come from the frozen experiment artifacts. This page does not rerun the benchmarks.</footer>
+</body>
+</html>
