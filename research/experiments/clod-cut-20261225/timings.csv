@@ -1,0 +1,2 @@
+trial,asset,mode,gpu_ms,note
+, , , ,missing GPU data is left blank; this VM has no GPU

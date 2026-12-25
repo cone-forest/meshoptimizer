@@ -1,0 +1,56 @@
+{
+  "schema": "clusterlod_baseline_floors/v1",
+  "git": "59ecb29825f7fe53afa69716607c2cf0a31fbc5f",
+  "branch": "cursor/hierarchy-search-harness-adcd",
+  "epsilon_note": "floors are exact measured values at lock; search may add small epsilon later",
+  "meshes": {
+    "spot": {
+      "stock": {
+        "1": {"iou": 0.9999, "depth_mae": 0.00022, "normal_deg": 0.0560, "cut_tris": 5856},
+        "2": {"iou": 0.9997, "depth_mae": 0.00103, "normal_deg": 0.4057, "cut_tris": 5152},
+        "4": {"iou": 0.9977, "depth_mae": 0.00882, "normal_deg": 2.6458, "cut_tris": 2928}
+      },
+      "diffsimp": {
+        "1": {"iou": 1.0000, "depth_mae": 0.00000, "normal_deg": 0.0092, "cut_tris": 5856},
+        "2": {"iou": 0.9993, "depth_mae": 0.00271, "normal_deg": 0.9847, "cut_tris": 4256},
+        "4": {"iou": 0.9981, "depth_mae": 0.00671, "normal_deg": 2.7816, "cut_tris": 2928}
+      }
+    },
+    "teapot": {
+      "stock": {
+        "1": {"iou": 0.9998, "depth_mae": 0.00182, "normal_deg": 0.2734, "cut_tris": 5594},
+        "2": {"iou": 0.9986, "depth_mae": 0.01740, "normal_deg": 1.7529, "cut_tris": 3354},
+        "4": {"iou": 0.9950, "depth_mae": 0.06030, "normal_deg": 4.1753, "cut_tris": 1676}
+      },
+      "diffsimp": {
+        "1": {"iou": 0.9994, "depth_mae": 0.00652, "normal_deg": 0.7953, "cut_tris": 5812},
+        "2": {"iou": 0.9986, "depth_mae": 0.01524, "normal_deg": 1.8220, "cut_tris": 3354},
+        "4": {"iou": 0.9958, "depth_mae": 0.04669, "normal_deg": 3.9217, "cut_tris": 1676}
+      }
+    },
+    "bunny": {
+      "stock": {
+        "1": {"iou": 0.9997, "depth_mae": 0.00010, "normal_deg": 0.5940, "cut_tris": 12626},
+        "2": {"iou": 0.9986, "depth_mae": 0.00050, "normal_deg": 3.4748, "cut_tris": 8184},
+        "4": {"iou": 0.9956, "depth_mae": 0.00151, "normal_deg": 6.5317, "cut_tris": 4090}
+      },
+      "diffsimp": {
+        "1": {"iou": 1.0000, "depth_mae": 0.00000, "normal_deg": 0.0088, "cut_tris": 16374},
+        "2": {"iou": 0.9995, "depth_mae": 0.00017, "normal_deg": 1.3335, "cut_tris": 10834},
+        "4": {"iou": 0.9972, "depth_mae": 0.00093, "normal_deg": 5.0970, "cut_tris": 5920}
+      }
+    },
+    "dragon": {
+      "stock": {
+        "1": {"iou": 0.9993, "depth_mae": 0.00028, "normal_deg": 2.9533, "cut_tris": 26190},
+        "2": {"iou": 0.9971, "depth_mae": 0.00111, "normal_deg": 6.7256, "cut_tris": 12990},
+        "4": {"iou": 0.9927, "depth_mae": 0.00270, "normal_deg": 10.0304, "cut_tris": 5588}
+      },
+      "diffsimp": {
+        "1": {"iou": 0.9999, "depth_mae": 0.00005, "normal_deg": 0.8015, "cut_tris": 39428},
+        "2": {"iou": 0.9993, "depth_mae": 0.00028, "normal_deg": 2.6061, "cut_tris": 27694},
+        "4": {"iou": 0.9966, "depth_mae": 0.00122, "normal_deg": 6.5007, "cut_tris": 14222}
+      }
+    }
+  }
+}

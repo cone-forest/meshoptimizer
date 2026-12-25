@@ -326,6 +326,13 @@ if(MESHOPT_BUILD_DIFFSIMP)
     target_include_directories(clusterlod_eval PRIVATE demo src research)
     target_link_libraries(clusterlod_eval PRIVATE clusterlod_diffsimp meshoptimizer)
 
+    add_executable(clusterlod_cut_study
+        research/clusterlod_cut_study.cpp
+        research/clusterlod_regroup.cpp)
+    set_target_properties(clusterlod_cut_study PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_cut_study PRIVATE demo src research)
+    target_link_libraries(clusterlod_cut_study PRIVATE clusterlod_diffsimp meshoptimizer)
+
     set_target_properties(meshoptimizer diffsimp clusterlod_diffsimp PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     add_library(diffsimp_py SHARED

@@ -1,0 +1,31 @@
+{
+  "frozen_before_search": true,
+  "source_revision": "59ecb29825f7fe53afa69716607c2cf0a31fbc5f",
+  "pilot_development": [
+    {"asset": "teapot", "family": "hard-surface-seams", "role": "train"},
+    {"asset": "bunny", "family": "smooth-scan", "role": "train"},
+    {"asset": "spot", "family": "thin-details", "role": "train"}
+  ],
+  "held_out": [
+    {"asset": "dragon", "family": "smooth-scan", "role": "validation"},
+    {"asset": "pirate", "family": "game-asset", "role": "final"}
+  ],
+  "coverage_limit": "In-repo corpus has 5 meshes, below the plan's 12-20 confirmation target. Grouped validation is required; no final-family tuning.",
+  "workload": {
+    "directions": 12,
+    "radii_R": [1.5, 2.5, 5.0, 10.0],
+    "legacy_radius_R": 2.5,
+    "thresholds": [0.001, 0.002, 0.004],
+    "threshold_labels": [1, 2, 4],
+    "fovy_deg": 45,
+    "viewport": [256, 256],
+    "official_viewport_note": "fork evaluator uses 256; threshold labels 1/2/4 map to 0.001/0.002/0.004 and are not assumed pixel-equivalent across renderers"
+  },
+  "seeds": [1, 2, 3],
+  "budgets": {
+    "pilot_variants_including_stock": 8,
+    "search_full_bakes_per_arm_per_mesh": 8,
+    "plan_target_full_bakes_per_arm": 32,
+    "downscale_reason": "CPU-only 4-core VM; equal downscale across B2-B5"
+  }
+}

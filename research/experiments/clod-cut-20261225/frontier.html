@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CLOD cut-cost frontier</title>
+<style>
+body{font:15px/1.45 system-ui,sans-serif;margin:32px;color:#132a3b;background:#fcfcfa}
+h1{font-size:28px} table{border-collapse:collapse;margin:16px 0 28px;width:100%}
+th,td{border-bottom:1px solid #d3dfe4;padding:8px 10px;text-align:left}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;background:#eaf0f3}
+.est{color:#174eae} .meas{color:#006e60} .rej{color:#8a4b08} .note{color:#496174;font-size:13px}
+</style>
+</head>
+<body>
+<h1>Stock-centered cut work versus quality</h1>
+<p class="note">Measured CPU soft-raster and exact cuts. A2 values are estimates. GPU time was not measured. Rejected trials stay listed in <code>search_trials.jsonl</code>.</p>
+<h2>Legacy view-0 versus mean triangles, thr 2, 2.5R</h2>
+<table>
+<tr><th>Asset</th><th>Variant</th><th>View-0 cut</th><th>Mean cut</th><th>Q0 vs stock floors</th></tr>
+<tr><td>teapot</td><td>stock</td><td class="meas">3354</td><td class="meas">3354.0</td><td>pass</td></tr>
+<tr><td>teapot</td><td>incumbent</td><td class="meas">3350</td><td class="meas">3977.0</td><td>pass</td></tr>
+<tr><td>bunny</td><td>stock</td><td class="meas">8184</td><td class="meas">7927.0</td><td>pass</td></tr>
+<tr><td>bunny</td><td>incumbent</td><td class="meas">8178</td><td class="meas">8263.3</td><td>pass</td></tr>
+<tr><td>spot</td><td>stock</td><td class="meas">5152</td><td class="meas">5041.3</td><td>pass</td></tr>
+<tr><td>spot</td><td>incumbent</td><td class="meas">5134</td><td class="meas">5434.8</td><td>pass</td></tr>
+</table>
+<h2>A2 estimator versus exact mean triangles</h2>
+<table>
+<tr><th>Asset</th><th>thr</th><th>Exact mean</th><th>A2</th><th>A2 rel err</th></tr>
+<tr><td>teapot</td><td>2</td><td class="meas">2830.1</td><td class="est">2810.1</td><td class="est">0.71%</td></tr>
+<tr><td>bunny</td><td>2</td><td class="meas">5728.5</td><td class="est">5773.2</td><td class="est">0.78%</td></tr>
+<tr><td>spot</td><td>2</td><td class="meas">3185.3</td><td class="est">3202.2</td><td class="est">0.53%</td></tr>
+</table>
+<h2>Tournament notes</h2>
+<p>Local Q0 survivors did not reduce mean drawn triangles across the frozen radii. Most local edits are <span class="rej">Q1/reject</span> on depth or normal floors. Confidence intervals for GPU time are absent.</p>
+</body>
+</html>

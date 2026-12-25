@@ -1,0 +1,8 @@
+date_utc=2026-12-25T18:01:38Z
+uname=Linux cursor 6.12.120+ #1 SMP PREEMPT_DYNAMIC Wed Dec 23 00:59:52 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+nproc=4
+compiler=g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+cmake=cmake version 3.28.3
+cpu=CPU(s):                                  4;On-line CPU(s) list:                     0-3;Model name:                              Intel(R) Xeon(R) Processor;Thread(s) per core:                      1;NUMA node0 CPU(s):                       0-3;
+gpu=none (/dev/dri absent, nvidia-smi absent)
+mem=Mem:            15Gi        10Gi       3.7Gi        11Mi       1.3Gi       4.7Gi
