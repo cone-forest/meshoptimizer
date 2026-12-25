@@ -462,25 +462,8 @@ std::vector<LegalMove> regroupEnumerateMoves(const MeshInput& mesh, const clodCo
 	return moves;
 }
 
-LodBake regroupBakeEdited(const MeshInput& mesh, const clodConfig& config, const std::vector<RegroupEdit>& edits, std::string* error)
+static LodBake bakeAssignedGroups(const MeshInput& mesh, const clodConfig& config, const LodBake& depth0, const std::vector<int>& group_of, std::string* error)
 {
-	if (edits.empty())
-		return regroupBakeStock(mesh, config);
-
-	LodBake depth0;
-	if (!regroupCaptureDepth0(mesh, config, &depth0, error))
-		return {};
-
-	Depth0Graph graph;
-	if (!buildDepth0Graph(mesh, depth0, config, &graph, error))
-		return {};
-
-	std::vector<int> group_of;
-	if (!regroupApplyEdits(depth0, edits, &group_of, error))
-		return {};
-	if (!assignmentLegal(graph, group_of, error))
-		return {};
-
 	using namespace clod;
 
 	LodBake bake = {};
@@ -663,6 +646,222 @@ LodBake regroupBakeEdited(const MeshInput& mesh, const clodConfig& config, const
 
 	assignDepth0Ids(bake);
 	return bake;
+}
+
+LodBake regroupBakeAssigned(const MeshInput& mesh, const clodConfig& config, const std::vector<int>& group_of, std::string* error)
+{
+	LodBake depth0;
+	if (!regroupCaptureDepth0(mesh, config, &depth0, error))
+		return {};
+	Depth0Graph graph;
+	if (!buildDepth0Graph(mesh, depth0, config, &graph, error))
+		return {};
+	if (!assignmentLegal(graph, group_of, error))
+		return {};
+	return bakeAssignedGroups(mesh, config, depth0, group_of, error);
+}
+
+LodBake regroupBakeEdited(const MeshInput& mesh, const clodConfig& config, const std::vector<RegroupEdit>& edits, std::string* error)
+{
+	if (edits.empty())
+		return regroupBakeStock(mesh, config);
+
+	LodBake depth0;
+	if (!regroupCaptureDepth0(mesh, config, &depth0, error))
+		return {};
+
+	Depth0Graph graph;
+	if (!buildDepth0Graph(mesh, depth0, config, &graph, error))
+		return {};
+
+	std::vector<int> group_of;
+	if (!regroupApplyEdits(depth0, edits, &group_of, error))
+		return {};
+	if (!assignmentLegal(graph, group_of, error))
+		return {};
+	return bakeAssignedGroups(mesh, config, depth0, group_of, error);
+}
+
+static bool clusterizeDepth0(const MeshInput& mesh, const clodConfig& config, std::vector<clod::Cluster>& clusters, std::vector<unsigned int>& cluster_indices, std::vector<unsigned int>& remap, std::string* error)
+{
+	using namespace clod;
+	clodMesh build_mesh = makeMesh(mesh);
+	clusterize(clusters, cluster_indices, config, build_mesh, build_mesh.indices, build_mesh.index_count);
+	for (Cluster& cluster : clusters)
+		cluster.bounds = boundsCompute(build_mesh, cluster_indices.data() + cluster.index_offset, cluster.index_count, 0.f);
+	remap.resize(build_mesh.vertex_count);
+	meshopt_generatePositionRemap(remap.data(), build_mesh.vertex_positions, build_mesh.vertex_count, build_mesh.vertex_positions_stride);
+	if (clusters.empty())
+	{
+		if (error)
+			*error = "depth-0 clusterize produced no clusters";
+		return false;
+	}
+	return true;
+}
+
+static bool reorderDepth0(const LodBake& depth0, const std::vector<int>& group_of, std::vector<clod::Cluster>& clusters, const std::vector<unsigned int>& cluster_indices, std::vector<unsigned int>& group_offsets, std::string* error)
+{
+	std::map<unsigned long long, size_t> id_to_src;
+	for (size_t i = 0; i < clusters.size(); ++i)
+		id_to_src[clusterStableId(cluster_indices.data() + clusters[i].index_offset, clusters[i].index_count)] = i;
+	if (clusters.size() != group_of.size() || clusters.size() != depth0.depth0_ids.size())
+	{
+		if (error)
+			*error = "depth-0 cluster count changed between capture and dry-run";
+		return false;
+	}
+	int group_count = depth0.depth0_group_count;
+	std::vector<unsigned int> counts(size_t(group_count), 0);
+	std::vector<int> cluster_group(clusters.size(), -1);
+	for (size_t i = 0; i < depth0.depth0_ids.size(); ++i)
+	{
+		auto it = id_to_src.find(depth0.depth0_ids[i]);
+		if (it == id_to_src.end())
+		{
+			if (error)
+				*error = "stable id missing in dry-run";
+			return false;
+		}
+		cluster_group[it->second] = group_of[i];
+		counts[size_t(group_of[i])]++;
+	}
+	group_offsets.assign(size_t(group_count) + 1, 0);
+	for (int g = 0; g < group_count; ++g)
+		group_offsets[size_t(g) + 1] = group_offsets[size_t(g)] + counts[size_t(g)];
+	std::vector<unsigned int> write = group_offsets;
+	std::vector<clod::Cluster> reordered(clusters.size());
+	for (size_t i = 0; i < clusters.size(); ++i)
+	{
+		if (cluster_group[i] < 0)
+		{
+			if (error)
+				*error = "unassigned depth-0 cluster";
+			return false;
+		}
+		reordered[write[size_t(cluster_group[i])]++] = clusters[i];
+	}
+	clusters.swap(reordered);
+	return true;
+}
+
+bool regroupDryRunDepth0(const MeshInput& mesh, const clodConfig& config, const LodBake& depth0, const std::vector<int>& group_of, const Depth0DryResult* stock, Depth0DryResult* out, std::string* error)
+{
+	using namespace clod;
+	*out = {};
+	std::vector<Cluster> clusters;
+	std::vector<unsigned int> cluster_indices;
+	std::vector<unsigned int> remap;
+	if (!clusterizeDepth0(mesh, config, clusters, cluster_indices, remap, error))
+		return false;
+	std::vector<unsigned int> group_offsets;
+	if (!reorderDepth0(depth0, group_of, clusters, cluster_indices, group_offsets, error))
+		return false;
+
+	clodMesh build_mesh = makeMesh(mesh);
+	std::vector<unsigned char> locks(build_mesh.vertex_count);
+	lockBoundary(locks, clusters.data(), group_offsets.data(), group_offsets.size() - 1, cluster_indices, remap, build_mesh.vertex_lock);
+
+	int group_count = depth0.depth0_group_count;
+	out->groups.resize(size_t(group_count));
+	std::vector<std::vector<unsigned int>> group_vertices;
+	group_vertices.resize(size_t(group_count));
+	std::vector<unsigned int> merged, simplified;
+	for (int g = 0; g < group_count; ++g)
+	{
+		const Cluster* group = clusters.data() + group_offsets[size_t(g)];
+		size_t group_size = group_offsets[size_t(g) + 1] - group_offsets[size_t(g)];
+		merged.clear();
+		std::set<unsigned int> verts;
+		for (size_t j = 0; j < group_size; ++j)
+		{
+			merged.insert(merged.end(), cluster_indices.begin() + group[j].index_offset, cluster_indices.begin() + group[j].index_offset + group[j].index_count);
+			for (size_t k = 0; k < group[j].index_count; ++k)
+				verts.insert(remap[cluster_indices[group[j].index_offset + k]]);
+		}
+		group_vertices[size_t(g)].assign(verts.begin(), verts.end());
+		size_t target_size = size_t((merged.size() / 3) * config.simplify_ratio) * 3;
+		clodBounds bounds = boundsMerge(&group[0].bounds, group_size, sizeof(Cluster));
+		float err = 0.f;
+		simplify(simplified, config, build_mesh, merged, locks, target_size, &err);
+		Depth0GroupDry row = {};
+		row.group = g;
+		row.input_tris = int(merged.size() / 3);
+		row.output_tris = int(simplified.size() / 3);
+		row.terminal = simplified.size() > merged.size() * config.simplify_threshold ? 1 : 0;
+		if (row.terminal)
+		{
+			bounds.error = FLT_MAX;
+			row.output_tris = row.input_tris;
+		}
+		else
+			bounds.error = std::max(bounds.error * config.simplify_error_merge_previous, err) + err * config.simplify_error_merge_additive;
+		row.center[0] = bounds.center[0];
+		row.center[1] = bounds.center[1];
+		row.center[2] = bounds.center[2];
+		row.radius = bounds.radius;
+		row.error = bounds.error;
+		out->groups[size_t(g)] = row;
+	}
+
+	out->lock_count = 0;
+	for (size_t i = 0; i < locks.size(); ++i)
+		if (locks[i] & 1)
+			out->lock_count++;
+
+	std::vector<char> changed(size_t(group_count), 0);
+	if (stock && stock->groups.size() == out->groups.size())
+	{
+		for (size_t i = 0; i < group_of.size(); ++i)
+			if (group_of[i] != depth0.depth0_group[i])
+			{
+				changed[size_t(group_of[i])] = 1;
+				changed[size_t(depth0.depth0_group[i])] = 1;
+			}
+		std::vector<char> locked_touch(size_t(group_count), 0);
+		for (int g = 0; g < group_count; ++g)
+		{
+			if (!changed[size_t(g)])
+				continue;
+			for (unsigned int v : group_vertices[size_t(g)])
+				if (v < locks.size() && (locks[v] & 1))
+					locked_touch[size_t(g)] = 1;
+		}
+		for (int g = 0; g < group_count; ++g)
+		{
+			if (changed[size_t(g)])
+				continue;
+			bool neighbor = false;
+			for (unsigned int v : group_vertices[size_t(g)])
+			{
+				if (v >= locks.size() || !(locks[v] & 1))
+					continue;
+				for (int h = 0; h < group_count; ++h)
+				{
+					if (!changed[size_t(h)])
+						continue;
+					if (std::binary_search(group_vertices[size_t(h)].begin(), group_vertices[size_t(h)].end(), v))
+					{
+						neighbor = true;
+						break;
+					}
+				}
+				if (neighbor)
+					break;
+			}
+			if (neighbor)
+				changed[size_t(g)] = 1;
+		}
+	}
+	else
+	{
+		for (int g = 0; g < group_count; ++g)
+			changed[size_t(g)] = 1;
+	}
+	for (int g = 0; g < group_count; ++g)
+		if (changed[size_t(g)])
+			out->affected.push_back(g);
+	return true;
 }
 
 std::string regroupBakeHash(const LodBake& bake)

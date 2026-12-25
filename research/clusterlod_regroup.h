@@ -63,6 +63,26 @@ struct LegalMove
 	std::string key;
 };
 
+// Depth-0 dry-run of one group assignment. Matches the edited bake's first
+// clusterize, lock, and simplify pass. Does not build coarser levels.
+struct Depth0GroupDry
+{
+	int group;
+	int input_tris;
+	int output_tris;
+	int terminal;
+	float center[3];
+	float radius;
+	float error;
+};
+
+struct Depth0DryResult
+{
+	std::vector<Depth0GroupDry> groups;
+	std::vector<int> affected; // membership change plus lock neighbors
+	int lock_count;
+};
+
 struct MeshInput
 {
 	std::vector<float> positions;
@@ -80,3 +100,11 @@ std::vector<LegalMove> regroupEnumerateMoves(const MeshInput& mesh, const clodCo
 bool regroupApplyEdits(const LodBake& depth0, const std::vector<RegroupEdit>& edits, std::vector<int>* group_of, std::string* error);
 
 std::string regroupBakeHash(const LodBake& bake);
+
+// Bake with the edited-path cluster order even when the assignment is unchanged.
+// Used to confirm that an identity regroup reproduces stock.
+LodBake regroupBakeAssigned(const MeshInput& mesh, const clodConfig& config, const std::vector<int>& group_of, std::string* error);
+
+// Dry-run depth-0 simplify for one assignment. stock_groups supplies the
+// pre-edit patch used to mark affected groups and lock neighbors.
+bool regroupDryRunDepth0(const MeshInput& mesh, const clodConfig& config, const LodBake& depth0, const std::vector<int>& group_of, const Depth0DryResult* stock, Depth0DryResult* out, std::string* error);

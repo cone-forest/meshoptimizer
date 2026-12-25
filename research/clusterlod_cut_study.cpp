@@ -3,6 +3,7 @@
 #define _USE_MATH_DEFINES
 #include "meshoptimizer.h"
 #include "clusterlod.h"
+#include "clusterlod_cut_gate.h"
 #include "clusterlod_diffsimp.h"
 #include "clusterlod_regroup.h"
 
@@ -569,10 +570,31 @@ static Estimate estimateBake(const LodBake& bake, const MeshInput& mesh, float t
 					double sep = sqrt(dx * dx + dy * dy + dz * dz);
 					bool nested = er.L < 0.0 || eg.terminal || (er.L > 0 && eg.L > 0 && sep + er.L <= eg.L + 1e-5);
 					if (!nested)
+					{
 						nesting_fail++;
-					Pc = Pg[g] - (nested ? Pg[size_t(cl.refined)] : 0.0);
-					if (Pc < 0.0)
-						Pc = 0.0;
+						// Joint predicate on the same discrete cameras used by the exact cut.
+						std::vector<Vec3> dirs;
+						buildIcosahedronDirs(dirs);
+						double hits = 0;
+						int samples = 0;
+						float camDist = float(d);
+						for (int v = 0; v < kViews; ++v)
+						{
+							Vec3 eye = add(origin, scale(dirs[v], camDist));
+							bool refinedOk = boundsErrorF(bake.groups[size_t(cl.refined)].simplified, eye.x, eye.y, eye.z, float(proj), float(znear)) <= tau;
+							bool groupOver = boundsErrorF(bake.groups[g].simplified, eye.x, eye.y, eye.z, float(proj), float(znear)) > tau;
+							if (refinedOk && groupOver)
+								hits += 1.0;
+							samples++;
+						}
+						Pc = samples ? hits / samples : 0.0;
+					}
+					else
+					{
+						Pc = Pg[g] - Pg[size_t(cl.refined)];
+						if (Pc < 0.0)
+							Pc = 0.0;
+					}
 				}
 				double wtri = cl.indices.size() / 3.0;
 				tri += Pc * wtri;
@@ -1151,6 +1173,49 @@ static int cmdEstimator(const std::string& outdir, const std::vector<Asset>& ass
 	return 0;
 }
 
+static CutGateFloor floorFromTable(const std::map<std::string, FloorRow>& floors, const std::string& asset, int thr)
+{
+	CutGateFloor floor = {};
+	auto it = floors.find(asset + "/stock/" + std::to_string(thr));
+	if (it == floors.end())
+		return floor;
+	floor.present = 1;
+	floor.iou = it->second.iou;
+	floor.depth = it->second.depth;
+	floor.normal = it->second.normal;
+	return floor;
+}
+
+static CutGateResult labelSearchRows(const std::vector<ViewRow>& stock, const std::vector<ViewRow>& cand, const std::string& asset, const std::string& stock_name, const std::string& cand_name, const std::map<std::string, FloorRow>& floors)
+{
+	std::vector<CutGateThr> thrs;
+	for (int thr : kThresholds)
+	{
+		std::vector<CutGateSample> samples;
+		for (int v = 0; v < kViews; ++v)
+		{
+			const ViewRow* s = NULL;
+			const ViewRow* c = NULL;
+			for (const ViewRow& r : stock)
+				if (r.asset == asset && r.variant == stock_name && r.view == v && r.thr_label == thr && fabsf(r.radius_mul - 2.5f) < 1e-4f)
+					s = &r;
+			for (const ViewRow& r : cand)
+				if (r.asset == asset && r.variant == cand_name && r.view == v && r.thr_label == thr && fabsf(r.radius_mul - 2.5f) < 1e-4f)
+					c = &r;
+			if (!s || !c)
+				continue;
+			CutGateSample sample = {};
+			sample.stock_iou = s->m.iou;
+			sample.cand_iou = c->m.iou;
+			sample.depth = c->m.depth_mae;
+			sample.normal = c->m.normal_deg;
+			samples.push_back(sample);
+		}
+		thrs.push_back(cutGateSummarizeThr(thr, floorFromTable(floors, asset, thr), samples));
+	}
+	return cutGateLabel(true, "", thrs, 0.005, 0.030);
+}
+
 static double qualityLoss(const std::vector<ViewRow>& stock, const std::vector<ViewRow>& cand, const std::string& asset)
 {
 	double s = 0, c = 0;
@@ -1225,17 +1290,8 @@ static int cmdSearch(const std::string& outdir, const std::vector<Asset>& assets
 			writeViews(views, rows);
 			double loss = qualityLoss(stock_rows, rows, asset.name);
 			Estimate est = estimateBake(bake, asset.mesh, pixelThreshold(2));
-			int q0 = 1;
-			for (int thr : kThresholds)
-			{
-				double iou, depth, normal, mean, p95, mx;
-				size_t cut0;
-				summarizeLegacy(rows, asset.name, v.name, thr, iou, depth, normal, cut0, mean, p95, mx);
-				auto it = floors.find(asset.name + "/stock/" + std::to_string(thr));
-				if (it != floors.end())
-					q0 = q0 && (iou >= it->second.iou - 1e-4) && (depth <= it->second.depth + 1e-5) && (normal <= it->second.normal + 1e-3);
-			}
-			logTrial("B1", 0, 0, "incumbent", q0 ? "q0" : "reject", &bake, loss, est.a2_tris, q0, nowSec() - t0);
+			CutGateResult gate = labelSearchRows(stock_rows, rows, asset.name, stock_var.name, v.name, floors);
+			logTrial("B1", 0, 0, "incumbent", gate.disposition, &bake, loss, est.a2_tris, gate.q0, nowSec() - t0);
 		}
 
 		// B2 tiny global sweep
@@ -1263,17 +1319,8 @@ static int cmdSearch(const std::string& outdir, const std::vector<Asset>& assets
 				writeViews(views, rows);
 				double loss = qualityLoss(stock_rows, rows, asset.name);
 				Estimate est = estimateBake(bake, asset.mesh, pixelThreshold(2));
-				int q0 = 1;
-				for (int thr : kThresholds)
-				{
-					double iou, depth, normal, mean, p95, mx;
-					size_t cut0;
-					summarizeLegacy(rows, asset.name, v.name, thr, iou, depth, normal, cut0, mean, p95, mx);
-					auto it = floors.find(asset.name + "/stock/" + std::to_string(thr));
-					if (it != floors.end())
-						q0 = q0 && (iou >= it->second.iou - 1e-4) && (depth <= it->second.depth + 1e-5) && (normal <= it->second.normal + 1e-3);
-				}
-				logTrial("B2", 0, b2, name, q0 ? "q0" : "reject", &bake, loss, est.a2_tris, q0, nowSec() - t0);
+				CutGateResult gate = labelSearchRows(stock_rows, rows, asset.name, stock_var.name, v.name, floors);
+				logTrial("B2", 0, b2, name, gate.disposition, &bake, loss, est.a2_tris, gate.q0, nowSec() - t0);
 				b2++;
 			}
 
@@ -1329,19 +1376,12 @@ static int cmdSearch(const std::string& outdir, const std::vector<Asset>& assets
 				writeViews(views, rows);
 				double loss = qualityLoss(stock_rows, rows, asset.name);
 				Estimate est = estimateBake(bake, asset.mesh, pixelThreshold(2));
-				int q0 = 1;
-				for (int thr : kThresholds)
-				{
-					double iou, depth, normal, mean, p95, mx;
-					size_t cut0;
-					summarizeLegacy(rows, asset.name, v.name, thr, iou, depth, normal, cut0, mean, p95, mx);
-					auto it = floors.find(asset.name + "/stock/" + std::to_string(thr));
-					if (it != floors.end())
-						q0 = q0 && (iou >= it->second.iou - 1e-4) && (depth <= it->second.depth + 1e-5) && (normal <= it->second.normal + 1e-3);
-				}
-				std::string disp = q0 ? (est.a2_tris + 1e-6 < stock_est.a2_tris ? "q0_cheaper" : "q0") : (loss <= 0.005 ? "q1" : (loss <= 0.030 ? "q2" : "reject"));
-				logTrial(arm, seed, done, mv.key, disp, &bake, loss, est.a2_tris, q0, nowSec() - t0);
-				printf("%s %s %s a2 %.1f loss %.4f q0 %d\n", asset.name.c_str(), arm, mv.key.c_str(), est.a2_tris, loss, q0);
+				CutGateResult gate = labelSearchRows(stock_rows, rows, asset.name, stock_var.name, v.name, floors);
+				std::string disp = gate.disposition;
+				if (gate.q0 && est.a2_tris + 1e-6 < stock_est.a2_tris)
+					disp = "q0_cheaper";
+				logTrial(arm, seed, done, mv.key, disp, &bake, loss, est.a2_tris, gate.q0, nowSec() - t0);
+				printf("%s %s %s a2 %.1f loss %.4f q0 %d %s\n", asset.name.c_str(), arm, mv.key.c_str(), est.a2_tris, loss, gate.q0, disp.c_str());
 				done++;
 			}
 			if (moves.empty())
