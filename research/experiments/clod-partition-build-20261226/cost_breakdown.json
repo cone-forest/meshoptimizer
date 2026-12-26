@@ -1,0 +1,42 @@
+{
+  "schema": "clod_partition_build_cost/v1",
+  "machine": "CPU VM, no GPU",
+  "charge": "capture_ms + construct_ms + bake_ms",
+  "capture_note": "Capture runs a full stock bake to obtain depth-0 clusters. The final bake rebuilds the hierarchy from the assignment.",
+  "stock_ms": {
+    "teapot": 12.376,
+    "bunny": 30.731,
+    "spot": 10.772
+  },
+  "activation_construct_ms": {
+    "teapot": 334.692,
+    "bunny": 1714.711,
+    "spot": 357.968
+  },
+  "activation_charged_ms": {
+    "teapot": 359.569,
+    "bunny": 1776.869,
+    "spot": 379.666
+  },
+  "spatial_charged_ms": {
+    "teapot": 32.097,
+    "bunny": 91.691,
+    "spot": 28.442
+  },
+  "shared_charged_ms": {
+    "teapot": 32.103,
+    "bunny": 91.089,
+    "spot": 28.445
+  },
+  "activation_simplify_calls": {
+    "teapot": 392,
+    "bunny": 1042,
+    "spot": 421
+  },
+  "bunny_activation_vs_stock_bakes": 57.8,
+  "notes": [
+    "Spatial and shared growers score only the finished groups, one simplify per group.",
+    "Activation scores every accepted trial addition and then the finished groups.",
+    "No constructor cleared Q0, so a lower scoring cost would not change the decision."
+  ]
+}

@@ -9,10 +9,17 @@
 #include <string.h>
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <functional>
 #include <map>
 #include <queue>
 #include <set>
 #include <utility>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 namespace
 {
@@ -648,6 +655,50 @@ static LodBake bakeAssignedGroups(const MeshInput& mesh, const clodConfig& confi
 	return bake;
 }
 
+LodBake regroupBakeCapturedPartition(const MeshInput& mesh, const clodConfig& config, const LodBake& depth0, const std::vector<int>& group_of, std::string* error)
+{
+	if (group_of.size() != depth0.depth0_ids.size())
+	{
+		if (error)
+			*error = "partition assignment size mismatch";
+		return {};
+	}
+	int group_count = 0;
+	for (int g : group_of)
+	{
+		if (g < 0)
+		{
+			if (error)
+				*error = "negative partition id";
+			return {};
+		}
+		group_count = std::max(group_count, g + 1);
+	}
+	std::vector<int> counts(size_t(group_count), 0);
+	for (int g : group_of)
+		counts[size_t(g)]++;
+	for (int g = 0; g < group_count; ++g)
+	{
+		if (counts[size_t(g)] == 0)
+		{
+			if (error)
+				*error = "empty constructed group";
+			return {};
+		}
+	}
+	LodBake bake = bakeAssignedGroups(mesh, config, depth0, group_of, error);
+	bake.depth0_group_count = group_count;
+	return bake;
+}
+
+LodBake regroupBakePartition(const MeshInput& mesh, const clodConfig& config, const std::vector<int>& group_of, std::string* error)
+{
+	LodBake depth0;
+	if (!regroupCaptureDepth0(mesh, config, &depth0, error))
+		return {};
+	return regroupBakeCapturedPartition(mesh, config, depth0, group_of, error);
+}
+
 LodBake regroupBakeAssigned(const MeshInput& mesh, const clodConfig& config, const std::vector<int>& group_of, std::string* error)
 {
 	LodBake depth0;
@@ -861,6 +912,361 @@ bool regroupDryRunDepth0(const MeshInput& mesh, const clodConfig& config, const 
 	for (int g = 0; g < group_count; ++g)
 		if (changed[size_t(g)])
 			out->affected.push_back(g);
+	return true;
+}
+
+namespace
+{
+
+struct BuildCluster
+{
+	unsigned long long id;
+	int tris;
+	float center[3];
+	float radius;
+	std::vector<unsigned int> indices;
+	std::vector<int> adj;
+	std::map<int, int> shared;
+};
+
+static double buildNowSec()
+{
+	using clock = std::chrono::steady_clock;
+	static const auto t0 = clock::now();
+	return std::chrono::duration<double>(clock::now() - t0).count();
+}
+
+static void buildMeshBounds(const MeshInput& mesh, float center[3], float& radius)
+{
+	float minx = mesh.positions[0], maxx = mesh.positions[0];
+	float miny = mesh.positions[1], maxy = mesh.positions[1];
+	float minz = mesh.positions[2], maxz = mesh.positions[2];
+	for (size_t i = 0; i + 2 < mesh.positions.size(); i += 3)
+	{
+		minx = std::min(minx, mesh.positions[i]);
+		maxx = std::max(maxx, mesh.positions[i]);
+		miny = std::min(miny, mesh.positions[i + 1]);
+		maxy = std::max(maxy, mesh.positions[i + 1]);
+		minz = std::min(minz, mesh.positions[i + 2]);
+		maxz = std::max(maxz, mesh.positions[i + 2]);
+	}
+	center[0] = (minx + maxx) * 0.5f;
+	center[1] = (miny + maxy) * 0.5f;
+	center[2] = (minz + maxz) * 0.5f;
+	float dx = maxx - minx, dy = maxy - miny, dz = maxz - minz;
+	radius = 0.5f * sqrtf(dx * dx + dy * dy + dz * dz);
+	if (radius <= 1e-8f)
+		radius = 1.f;
+}
+
+static void buildDirs(float dirs[12][3])
+{
+	float t = (1.f + sqrtf(5.f)) * 0.5f;
+	float raw[12][3] = {{0, 1, t}, {0, 1, -t}, {0, -1, t}, {0, -1, -t}, {1, t, 0}, {1, -t, 0}, {-1, t, 0}, {-1, -t, 0}, {t, 0, 1}, {t, 0, -1}, {-t, 0, 1}, {-t, 0, -1}};
+	for (int i = 0; i < 12; ++i)
+	{
+		float l = sqrtf(raw[i][0] * raw[i][0] + raw[i][1] * raw[i][1] + raw[i][2] * raw[i][2]);
+		dirs[i][0] = raw[i][0] / l;
+		dirs[i][1] = raw[i][1] / l;
+		dirs[i][2] = raw[i][2] / l;
+	}
+}
+
+static float buildBoundsError(const clodBounds& bounds, float cx, float cy, float cz, float proj, float znear)
+{
+	float dx = bounds.center[0] - cx, dy = bounds.center[1] - cy, dz = bounds.center[2] - cz;
+	float d = sqrtf(dx * dx + dy * dy + dz * dz) - bounds.radius;
+	return bounds.error / (d > znear ? d : znear) * (proj * 0.5f);
+}
+
+static bool collectBuildClusters(const MeshInput& mesh, const LodBake& depth0, std::vector<BuildCluster>& clusters, std::string* error)
+{
+	clusters.assign(depth0.depth0_ids.size(), {});
+	size_t cursor = 0;
+	for (size_t g = 0; g < depth0.groups.size(); ++g)
+	{
+		if (depth0.groups[g].depth != 0)
+			continue;
+		for (size_t c = 0; c < depth0.groups[g].clusters.size(); ++c, ++cursor)
+		{
+			if (cursor >= clusters.size())
+			{
+				if (error)
+					*error = "depth-0 cluster count mismatch";
+				return false;
+			}
+			BuildCluster& out = clusters[cursor];
+			out.id = depth0.depth0_ids[cursor];
+			out.indices = depth0.groups[g].clusters[c].indices;
+			out.tris = int(out.indices.size() / 3);
+			meshopt_Bounds b = meshopt_computeClusterBounds(out.indices.data(), out.indices.size(), mesh.positions.data(), mesh.positions.size() / 3, sizeof(float) * 3);
+			out.center[0] = b.center[0];
+			out.center[1] = b.center[1];
+			out.center[2] = b.center[2];
+			out.radius = b.radius;
+		}
+	}
+	if (cursor != clusters.size())
+	{
+		if (error)
+			*error = "depth-0 cluster walk mismatch";
+		return false;
+	}
+
+	std::vector<unsigned int> remap(mesh.positions.size() / 3);
+	meshopt_generatePositionRemap(remap.data(), mesh.positions.data(), remap.size(), sizeof(float) * 3);
+	std::map<std::pair<unsigned int, unsigned int>, std::vector<int>> edge_clusters;
+	for (size_t i = 0; i < clusters.size(); ++i)
+	{
+		for (size_t t = 0; t + 2 < clusters[i].indices.size(); t += 3)
+		{
+			unsigned int v[3] = {remap[clusters[i].indices[t]], remap[clusters[i].indices[t + 1]], remap[clusters[i].indices[t + 2]]};
+			for (int e = 0; e < 3; ++e)
+			{
+				unsigned int a = v[e], b = v[(e + 1) % 3];
+				if (a > b)
+					std::swap(a, b);
+				edge_clusters[std::make_pair(a, b)].push_back(int(i));
+			}
+		}
+	}
+	for (const auto& kv : edge_clusters)
+	{
+		const std::vector<int>& cs = kv.second;
+		for (size_t i = 0; i < cs.size(); ++i)
+			for (size_t j = i + 1; j < cs.size(); ++j)
+			{
+				int a = cs[i], b = cs[j];
+				if (a == b)
+					continue;
+				clusters[size_t(a)].shared[b]++;
+				clusters[size_t(b)].shared[a]++;
+			}
+	}
+	for (size_t i = 0; i < clusters.size(); ++i)
+		for (const auto& nb : clusters[i].shared)
+			clusters[i].adj.push_back(nb.first);
+	return true;
+}
+
+struct TrialScore
+{
+	double work;
+	float radius;
+	int shared;
+	int simplify_calls;
+};
+
+static TrialScore scoreTrialGroup(const MeshInput& mesh, const clodConfig& config, const std::vector<BuildCluster>& clusters, const std::vector<int>& members, const std::vector<unsigned int>& remap, const float origin[3], float mesh_radius)
+{
+	using namespace clod;
+	TrialScore out = {};
+	out.simplify_calls = 1;
+	clodMesh build_mesh = makeMesh(mesh);
+	std::vector<unsigned int> merged;
+	std::vector<clodBounds> bounds;
+	std::set<unsigned int> inside;
+	for (int m : members)
+	{
+		const BuildCluster& cl = clusters[size_t(m)];
+		merged.insert(merged.end(), cl.indices.begin(), cl.indices.end());
+		clodBounds b = {};
+		b.center[0] = cl.center[0];
+		b.center[1] = cl.center[1];
+		b.center[2] = cl.center[2];
+		b.radius = cl.radius;
+		b.error = 0.f;
+		bounds.push_back(b);
+		for (unsigned int idx : cl.indices)
+			inside.insert(remap[idx]);
+	}
+	std::vector<unsigned char> locks(build_mesh.vertex_count, 0);
+	for (size_t i = 0; i < clusters.size(); ++i)
+	{
+		bool member = std::find(members.begin(), members.end(), int(i)) != members.end();
+		if (member)
+			continue;
+		for (unsigned int idx : clusters[i].indices)
+		{
+			unsigned int r = remap[idx];
+			if (inside.count(r))
+				locks[r] |= 1;
+		}
+	}
+	size_t target = size_t((merged.size() / 3) * config.simplify_ratio) * 3;
+	float err = 0.f;
+	std::vector<unsigned int> simplified;
+	simplify(simplified, config, build_mesh, merged, locks, target, &err);
+	clodBounds group = boundsMerge(bounds.data(), bounds.size(), sizeof(clodBounds));
+	int input_tris = int(merged.size() / 3);
+	int output_tris = int(simplified.size() / 3);
+	int terminal = simplified.size() > merged.size() * config.simplify_threshold ? 1 : 0;
+	if (terminal)
+	{
+		group.error = FLT_MAX;
+		output_tris = input_tris;
+	}
+	else
+		group.error = std::max(group.error * config.simplify_error_merge_previous, err) + err * config.simplify_error_merge_additive;
+	out.radius = group.radius;
+
+	float dirs[12][3];
+	buildDirs(dirs);
+	const float radii[4] = {1.5f, 2.5f, 5.f, 10.f};
+	const float thresholds[3] = {0.001f, 0.002f, 0.004f};
+	float proj = 1.f / tanf(45.f * float(M_PI) / 180.f * 0.5f);
+	float znear = 0.01f * mesh_radius;
+	double sum = 0;
+	int n = 0;
+	for (int ti = 0; ti < 3; ++ti)
+		for (int ri = 0; ri < 4; ++ri)
+			for (int v = 0; v < 12; ++v)
+			{
+				float eye[3] = {
+				    origin[0] + dirs[v][0] * radii[ri] * mesh_radius,
+				    origin[1] + dirs[v][1] * radii[ri] * mesh_radius,
+				    origin[2] + dirs[v][2] * radii[ri] * mesh_radius};
+				bool over = buildBoundsError(group, eye[0], eye[1], eye[2], proj, znear) > thresholds[ti];
+				sum += terminal ? double(input_tris) : (over ? double(input_tris) : double(output_tris));
+				n++;
+			}
+	out.work = n ? sum / n : 0.0;
+	(void)origin;
+	return out;
+}
+
+} // namespace
+
+bool regroupBuildPartition(const MeshInput& mesh, const clodConfig& config, const LodBake& depth0, int method, PartitionBuildResult* out, std::string* error)
+{
+	*out = {};
+	double t0 = buildNowSec();
+	std::vector<BuildCluster> clusters;
+	if (!collectBuildClusters(mesh, depth0, clusters, error))
+		return false;
+
+	std::vector<int> sizes(size_t(depth0.depth0_group_count), 0);
+	for (int g : depth0.depth0_group)
+		if (g >= 0 && g < depth0.depth0_group_count)
+			sizes[size_t(g)]++;
+	std::sort(sizes.begin(), sizes.end(), std::greater<int>());
+
+	std::vector<unsigned int> remap(mesh.positions.size() / 3);
+	meshopt_generatePositionRemap(remap.data(), mesh.positions.data(), remap.size(), sizeof(float) * 3);
+	float origin[3];
+	float mesh_radius = 1.f;
+	buildMeshBounds(mesh, origin, mesh_radius);
+
+	std::vector<char> used(clusters.size(), 0);
+	out->group_of.assign(clusters.size(), -1);
+	out->group_count = int(sizes.size());
+	int simplify_calls = 0;
+	double score = 0;
+
+	for (int gi = 0; gi < out->group_count; ++gi)
+	{
+		int want = sizes[size_t(gi)];
+		int seed = -1;
+		for (size_t i = 0; i < clusters.size(); ++i)
+		{
+			if (used[i])
+				continue;
+			if (seed < 0 || clusters[i].tris > clusters[size_t(seed)].tris || (clusters[i].tris == clusters[size_t(seed)].tris && clusters[i].id < clusters[size_t(seed)].id))
+				seed = int(i);
+		}
+		if (seed < 0)
+		{
+			if (error)
+				*error = "no seed cluster left";
+			return false;
+		}
+		std::vector<int> members;
+		members.push_back(seed);
+		used[size_t(seed)] = 1;
+		out->group_of[size_t(seed)] = gi;
+
+		while (int(members.size()) < want)
+		{
+			int best = -1;
+			double best_key = 0;
+			unsigned long long best_id = 0;
+			bool have = false;
+			auto consider = [&](int cand, bool adjacent_only) {
+				if (used[size_t(cand)])
+					return;
+				int shared = 0;
+				for (int m : members)
+				{
+					auto it = clusters[size_t(m)].shared.find(cand);
+					if (it != clusters[size_t(m)].shared.end())
+						shared += it->second;
+				}
+				if (adjacent_only && shared == 0)
+					return;
+				double key = 0;
+				if (method == PartitionBuildActivation)
+				{
+					std::vector<int> trial = members;
+					trial.push_back(cand);
+					TrialScore ts = scoreTrialGroup(mesh, config, clusters, trial, remap, origin, mesh_radius);
+					simplify_calls += ts.simplify_calls;
+					key = ts.work;
+				}
+				else if (method == PartitionBuildSpatial)
+				{
+					float cx = 0, cy = 0, cz = 0;
+					for (int m : members)
+					{
+						cx += clusters[size_t(m)].center[0];
+						cy += clusters[size_t(m)].center[1];
+						cz += clusters[size_t(m)].center[2];
+					}
+					cx /= float(members.size());
+					cy /= float(members.size());
+					cz /= float(members.size());
+					float dx = clusters[size_t(cand)].center[0] - cx;
+					float dy = clusters[size_t(cand)].center[1] - cy;
+					float dz = clusters[size_t(cand)].center[2] - cz;
+					key = double(dx * dx + dy * dy + dz * dz);
+				}
+				else
+					key = -double(shared);
+				if (!have || key < best_key - 1e-12 || (fabs(key - best_key) <= 1e-12 && clusters[size_t(cand)].id < best_id))
+				{
+					have = true;
+					best = cand;
+					best_key = key;
+					best_id = clusters[size_t(cand)].id;
+				}
+			};
+			for (size_t i = 0; i < clusters.size(); ++i)
+				consider(int(i), true);
+			if (!have)
+				for (size_t i = 0; i < clusters.size(); ++i)
+					consider(int(i), false);
+			if (best < 0)
+				break;
+			members.push_back(best);
+			used[size_t(best)] = 1;
+			out->group_of[size_t(best)] = gi;
+		}
+
+		TrialScore final_score = scoreTrialGroup(mesh, config, clusters, members, remap, origin, mesh_radius);
+		simplify_calls += final_score.simplify_calls;
+		score += final_score.work;
+	}
+
+	out->score = score;
+	out->simplify_calls = simplify_calls;
+	out->construct_ms = (buildNowSec() - t0) * 1000.0;
+	out->matches_stock = out->group_of == depth0.depth0_group ? 1 : 0;
+	for (int g : out->group_of)
+		if (g < 0)
+		{
+			if (error)
+				*error = "constructed partition left a cluster unassigned";
+			return false;
+		}
 	return true;
 }
 

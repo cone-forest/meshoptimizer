@@ -1,0 +1,103 @@
+{
+  "schema": "clod_partition_build_freeze/v1",
+  "frozen_prior_run": "research/experiments/clod-move-audit-20261225",
+  "source_revision": "920e14d71e1832a7056d411cde24a8e3493c858c",
+  "prior_file_count": 17,
+  "prior_files": [
+    {
+      "path": "FROZEN.json",
+      "sha256": "61a00bde095d2f5afc58401aafc2b0dd6f8d5bc8745e994c0cd23158d5f0f1bf",
+      "bytes": 7529
+    },
+    {
+      "path": "FROZEN.md",
+      "sha256": "9adce0b32b4f4090977bf87d173ca0bf3b320a11e3c8a84fa1577d96b6433301",
+      "bytes": 356
+    },
+    {
+      "path": "analyze.py",
+      "sha256": "bef50835da565972e8ed63918261506d5fc0204d0881799c92793a9127120465",
+      "bytes": 14376
+    },
+    {
+      "path": "cost_breakdown.json",
+      "sha256": "86275236568c6e8b8d0e7cb2c1ae7da032be3ce2d26bed5596d87ac292e086de",
+      "bytes": 794
+    },
+    {
+      "path": "estimator_cost.csv",
+      "sha256": "fbaf1c9071a9a50cae71ccb0af13ac79a79a9f979ed95945538af5ee6bdcf9d6",
+      "bytes": 49947
+    },
+    {
+      "path": "gate_diagnostics.jsonl",
+      "sha256": "1f93453cdcf609ea4d6171dfbe3d908793d163355f61887389c72cf58626f27f",
+      "bytes": 197326
+    },
+    {
+      "path": "legal_move_keys.txt",
+      "sha256": "f44b66f139900570160b14b053a9f8ea2851bbc708b0568f9b3decb22516229a",
+      "bytes": 9490
+    },
+    {
+      "path": "legal_moves.jsonl",
+      "sha256": "5a24b0c0a515597820385741cef1b5cd90bf067eca9aa704f01769f53df3bef6",
+      "bytes": 398
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "4fda929b276ccf2a5f22ea31ec329cc8e8e98ade4ca1a3e35ba4e6e4844068e1",
+      "bytes": 650
+    },
+    {
+      "path": "move_ledger.jsonl",
+      "sha256": "4eefa00127e26cad8afb3e066383bf66aa1a500eae2e5b18a1e30533f8508509",
+      "bytes": 95261
+    },
+    {
+      "path": "ranking.json",
+      "sha256": "2594a72e7a02abef0f6331b6381056791e102ca5090957d103891d51e9f60d0a",
+      "bytes": 31037
+    },
+    {
+      "path": "replay.sh",
+      "sha256": "352207d5e263d740e89c2a7e48187ea369855dbe895de397774e74e9e5b45ebf",
+      "bytes": 870
+    },
+    {
+      "path": "report.html",
+      "sha256": "59591fb2c4872301bb45141ae0933035cff328ce65c6ee81cf66a8e367318e08",
+      "bytes": 3087
+    },
+    {
+      "path": "report.md",
+      "sha256": "2992c41c89180d790fcd48c7aeea4cbb811fb4c38838d59590ae5f0ec2c6936b",
+      "bytes": 6018
+    },
+    {
+      "path": "scores_before_bake.jsonl",
+      "sha256": "647f9c6b1f48a4cc77ffc5fa9706aaec54ff92e0750a4101bf6b8630aff99ddd",
+      "bytes": 66191
+    },
+    {
+      "path": "unique_bakes.jsonl",
+      "sha256": "45bc499fe350386b8dc064642db6c31a47d5b0b341266f7f4ec9ad886c4da7d7",
+      "bytes": 49767
+    },
+    {
+      "path": "views.csv",
+      "sha256": "1bd383cb292ec31bf0e29dbd7f5eee545dcbb5dd62fb4ef58c17b2a7ee2fffff",
+      "bytes": 4691908
+    }
+  ],
+  "development_assets": [
+    "teapot",
+    "bunny",
+    "spot"
+  ],
+  "held_out_assets": [
+    "dragon",
+    "pirate"
+  ],
+  "note": "Prior audit logs stay frozen. This run constructs partitions and writes only under clod-partition-build-20261226."
+}

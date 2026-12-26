@@ -340,6 +340,13 @@ if(MESHOPT_BUILD_DIFFSIMP)
     target_include_directories(clusterlod_move_audit PRIVATE demo src research)
     target_link_libraries(clusterlod_move_audit PRIVATE clusterlod_diffsimp meshoptimizer)
 
+    add_executable(clusterlod_partition_build
+        research/clusterlod_partition_build.cpp
+        research/clusterlod_regroup.cpp)
+    set_target_properties(clusterlod_partition_build PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_partition_build PRIVATE demo src research)
+    target_link_libraries(clusterlod_partition_build PRIVATE clusterlod_diffsimp meshoptimizer)
+
     option(MESHOPT_BUILD_CLOD_GPU_BENCH "Build the CUDA cluster LOD cut timing benchmark" OFF)
     if(MESHOPT_BUILD_CLOD_GPU_BENCH)
         enable_language(CUDA)

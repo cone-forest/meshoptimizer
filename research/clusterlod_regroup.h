@@ -108,3 +108,31 @@ LodBake regroupBakeAssigned(const MeshInput& mesh, const clodConfig& config, con
 // Dry-run depth-0 simplify for one assignment. stock_groups supplies the
 // pre-edit patch used to mark affected groups and lock neighbors.
 bool regroupDryRunDepth0(const MeshInput& mesh, const clodConfig& config, const LodBake& depth0, const std::vector<int>& group_of, const Depth0DryResult* stock, Depth0DryResult* out, std::string* error);
+
+// Bake a constructed depth-0 assignment. Unlike regroupBakeAssigned, this
+// accepts stock-like partitions that the one-step move graph would reject.
+LodBake regroupBakePartition(const MeshInput& mesh, const clodConfig& config, const std::vector<int>& group_of, std::string* error);
+
+// Same bake, reusing a captured depth-0 partition so clusterization is charged once.
+LodBake regroupBakeCapturedPartition(const MeshInput& mesh, const clodConfig& config, const LodBake& depth0, const std::vector<int>& group_of, std::string* error);
+
+enum PartitionBuildMethod
+{
+	PartitionBuildActivation = 0,
+	PartitionBuildSpatial = 1,
+	PartitionBuildShared = 2
+};
+
+struct PartitionBuildResult
+{
+	std::vector<int> group_of;
+	int group_count;
+	double score;
+	double construct_ms;
+	int simplify_calls;
+	int matches_stock;
+};
+
+// Grow a depth-0 partition with the same group-size multiset as stock.
+// Activation scores each candidate group by expected drawn triangles after simplify.
+bool regroupBuildPartition(const MeshInput& mesh, const clodConfig& config, const LodBake& depth0, int method, PartitionBuildResult* out, std::string* error);
