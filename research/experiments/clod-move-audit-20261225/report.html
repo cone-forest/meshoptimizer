@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLOD depth-0 move audit</title>
+<style>
+body{margin:0 auto;max-width:920px;background:#fcfcfa;color:#152f40;font:16px/1.55 system-ui,sans-serif;padding:28px 5% 64px}
+header{background:#112e40;color:#fff;padding:28px;border-radius:8px}
+header p{color:#d9e8ef}
+h1{margin:10px 0 8px;font-size:34px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid #dae2e5;padding:8px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+code{font-family:monospace}
+.note{color:#516779;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<small>CLOD research / 25 Dec 2026</small>
+<h1>Keep stock. The selector still misses gated wins.</h1>
+<p>All 270 legal depth-0 moves on teapot, bunny, and spot were scored before baking and labeled with the restored official gate.</p>
+</header>
+<p>Prior logs stayed frozen. Dragon and pirate stayed outside tuning. Official quality uses radius 2.5R. Extra radii are diagnostic.</p>
+<h2>Labels</h2>
+<table>
+<thead><tr><th>Asset</th><th>Moves</th><th>Q0</th><th>Default Q1</th><th>2× slack</th></tr></thead>
+<tbody>
+<tr><td>teapot</td><td>17</td><td>0</td><td>0</td><td>17</td></tr>
+<tr><td>bunny</td><td>203</td><td>33</td><td>0</td><td>170</td></tr>
+<tr><td>spot</td><td>50</td><td>6</td><td>0</td><td>44</td></tr>
+</tbody>
+</table>
+<p>Default Q1 now requires tails and depth/normal limits. Missing floors would be unscored. Stock is Q0 on every development asset.</p>
+<h2>Surviving official-radius savings</h2>
+<p>Three spot Q0 moves lower mean triangles at 2.5R. The largest saving is 8.889 triangles, 0.196% of stock. The previously timed spot swap remains at 0.991× stock GPU time. That margin does not justify another GPU run. Stock stays.</p>
+<h2>Ranking</h2>
+<table>
+<thead><tr><th>Asset</th><th>Spearman</th><th>Activation recall</th><th>Budget 8 choice</th></tr></thead>
+<tbody>
+<tr><td>teapot</td><td>0.982</td><td>1.00</td><td>stock</td></tr>
+<tr><td>bunny</td><td>0.494</td><td>0.25</td><td>stock</td></tr>
+<tr><td>spot</td><td>0.865</td><td>1.00</td><td>stock</td></tr>
+</tbody>
+</table>
+<p>Activation scores were written before bake outcomes. Shuffling those outcomes does not change the order. At budgets 4 and 8 the activation arm misses every official-radius Q0 winner.</p>
+<h2>Bunny near miss</h2>
+<p><code>xfer:49149d34e28f11b2:6</code> still lowers 2.5R triangles at all three thresholds. Full-precision normals remain 0.60639° and 3.48627° against allowed 0.5950° and 3.4758°. The restored label is 2× slack, not default Q1. Recovery fitting was not started.</p>
+<h2>Next branch</h2>
+<p>Improve ranking so gated survivors are preferred. The one-step neighborhood is measured, and it still contains Q0 edits. Ranker training stays deferred. Replay: <code>bash research/experiments/clod-move-audit-20261225/replay.sh</code>.</p>
+<p class="note">Ledger, views, gate diagnostics, cost breakdown, and budget tables sit beside this report.</p>
+</body>
+</html>

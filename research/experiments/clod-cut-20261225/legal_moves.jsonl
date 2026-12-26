@@ -1,0 +1,5 @@
+{"asset":"teapot","depth0_groups":3,"depth0_clusters":53,"legal_moves":17,"swaps":11,"transfers":6}
+{"asset":"bunny","depth0_groups":9,"depth0_clusters":130,"legal_moves":203,"swaps":69,"transfers":134}
+{"asset":"spot","depth0_groups":3,"depth0_clusters":46,"legal_moves":50,"swaps":16,"transfers":34}
+{"asset":"dragon","depth0_groups":21,"depth0_clusters":356,"legal_moves":571,"swaps":197,"transfers":374}
+{"asset":"pirate","depth0_groups":3,"depth0_clusters":41,"legal_moves":23,"swaps":9,"transfers":14}

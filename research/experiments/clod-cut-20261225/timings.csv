@@ -1,0 +1,18 @@
+trial,asset,mode,gpu_ms,frame_ms,note
+paired_median,teapot,stock,13.521,,median of paired-block GPU trace time; 144-view 1920x1080 CUDA pass
+paired_median,bunny,stock,14.998,,median of paired-block GPU trace time
+paired_median,spot,stock,12.553,,median of paired-block GPU trace time
+paired_median,dragon,stock,19.671,,median of paired-block GPU trace time
+paired_median,pirate,stock,10.793,,median of paired-block GPU trace time
+paired_median,teapot,incumbent,13.287,,GPU pass faster than stock; whole-frame slower
+paired_median,bunny,incumbent,15.978,,
+paired_median,spot,incumbent,12.345,,GPU pass faster than stock; whole-frame slower
+paired_median,dragon,incumbent,24.055,,
+paired_median,pirate,incumbent,10.930,,
+paired_median,teapot,teapot_p24_r0.5,13.518,,
+paired_median,spot,spot_swap,12.450,,
+paired_median,teapot,stock_layout_reverse,13.511,,same selected IDs as stock
+paired_median,bunny,stock_layout_reverse,14.930,,same selected IDs as stock
+paired_median,spot,stock_layout_reverse,12.567,,same selected IDs as stock
+paired_median,dragon,stock_layout_reverse,19.660,,same selected IDs as stock
+paired_median,pirate,stock_layout_reverse,10.793,,same selected IDs as stock

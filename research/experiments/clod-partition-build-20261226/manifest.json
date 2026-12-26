@@ -1,0 +1,17 @@
+{
+  "schema": "clod_partition_build/v1",
+  "question": "Can analytic activation guide construction of a better depth-0 hierarchy than stock?",
+  "frozen_prior_run": "research/experiments/clod-move-audit-20261225",
+  "source_revision_at_freeze": "920e14d71e1832a7056d411cde24a8e3493c858c",
+  "development_assets": ["teapot", "bunny", "spot"],
+  "held_out_assets": ["dragon", "pirate"],
+  "constructors": ["activation", "spatial", "shared"],
+  "controls": ["stock", "stock_assignment"],
+  "views_per_bake": 144,
+  "view_rows": 2160,
+  "official_quality_radius_R": 2.5,
+  "diagnostic_radii_R": [1.5, 2.5, 5.0, 10.0],
+  "constructors_clearing_q0": 0,
+  "decision": "keep_stock",
+  "gpu_rerun": false
+}

@@ -1,0 +1,53 @@
+{
+  "schema": "clod_cut_study/v1",
+  "plan": "clod_research_plan.html / 25 Dec 2026",
+  "source_revision": "59ecb29825f7fe53afa69716607c2cf0a31fbc5f",
+  "branch": "cursor/clod-cut-search-62e2",
+  "compiler": "g++ 13.3.0",
+  "cmake_flags": "-DCMAKE_BUILD_TYPE=Release -DMESHOPT_BUILD_DIFFSIMP=ON -DCMAKE_CXX_COMPILER=g++",
+  "cpu": "Intel Xeon, 4 cores",
+  "gpu": "NVIDIA GeForce RTX 3060",
+  "gpu_note": "CPU study ran on a VM with no GPU. GPU traces were collected later on Vast.ai instance with driver 570.181 and CUDA 12.4. See gpu/.",
+  "gpu_timing": {
+    "renderer": "clusterlod_gpu_bench CUDA software raster of imported fork cuts",
+    "resolution": [1920, 1080],
+    "culling": "off",
+    "blocks": 20,
+    "noise_margin_gpu": 0.005634,
+    "decision": "keep_stock"
+  },
+  "official_harness": {
+    "present_on_master": false,
+    "captured_from": "origin/cursor/hierarchy-search-harness-adcd @ 4f7df2e4910f1eb1c1cd3e3d130f753309434bce",
+    "gate_file": "captured/Q0_GATE.md",
+    "floors": "captured/floors.json"
+  },
+  "assets": {
+    "teapot": "0cdd78bf596fd6be69c970110357b60ace867bb7d2fc75ece95b331153e28296",
+    "bunny": "bb68820889c9a77e3d282fa53e02a97081f58c8ba791595b0b7a3f062b09cd52",
+    "spot": "81270161d00c301f3a0a06d8bfc3b60fc7580052400d569b5b2fac7088a6a84d",
+    "dragon": "ba943e81bc0218632ef179ba8aa252809f41a2fe00075b0ac3e081066a0f84b7",
+    "pirate": "cf11ea6f1fad6688123fbb80c5ca39ad5e48908cfa53d68e09a3f03f53c524a1"
+  },
+  "split": "split.json",
+  "workload": {
+    "views": 12,
+    "radii_R": [1.5, 2.5, 5.0, 10.0],
+    "legacy_radius_R": 2.5,
+    "thresholds": [0.001, 0.002, 0.004],
+    "fovy_deg": 45,
+    "viewport": [256, 256],
+    "znear": "0.01 * radius",
+    "legacy_cut_tris": "view 0, matching clusterlod_eval"
+  },
+  "seeds": [1, 2, 3],
+  "budgets": {
+    "search_bakes_per_arm_per_mesh": 8,
+    "plan_target": 32,
+    "downscaled_equally": true
+  },
+  "timing_boundaries": {
+    "quality": "CPU soft-raster 256x256, not GPU frame time",
+    "score": "A2 shell estimator milliseconds in estimator.csv"
+  }
+}

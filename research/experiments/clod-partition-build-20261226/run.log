@@ -1,0 +1,19 @@
+construct teapot
+teapot stock q0 q0=1 official 3541.333 four 2807.875 capture 12.4 construct 0.0 bake 12.4 charged 12.4
+teapot stock_assignment q0 q0=1 official 3541.333 four 2807.875 capture 12.3 construct 0.0 bake 12.6 charged 24.9
+teapot activation q1_2x q0=0 official 3549.000 four 2796.250 capture 12.3 construct 334.7 bake 12.6 charged 359.6
+teapot spatial q1_2x q0=0 official 3528.667 four 2758.389 capture 12.3 construct 7.2 bake 12.6 charged 32.1
+teapot shared q1_2x q0=0 official 3474.000 four 2765.111 capture 12.3 construct 7.2 bake 12.6 charged 32.1
+construct bunny
+bunny stock q0 q0=1 official 8307.556 four 6186.958 capture 30.7 construct 0.0 bake 30.7 charged 30.7
+bunny stock_assignment q0 q0=1 official 8307.556 four 6186.958 capture 30.5 construct 0.0 bake 31.4 charged 61.9
+bunny activation q1_2x q0=0 official 8421.722 four 6261.639 capture 30.5 construct 1714.7 bake 31.6 charged 1776.9
+bunny spatial q1_2x q0=0 official 8204.889 four 6256.736 capture 30.5 construct 29.5 bake 31.7 charged 91.7
+bunny shared q1_2x q0=0 official 8332.722 four 6339.597 capture 30.5 construct 29.1 bake 31.5 charged 91.1
+construct spot
+spot stock q0 q0=1 official 4539.111 four 3201.056 capture 10.8 construct 0.0 bake 10.8 charged 10.8
+spot stock_assignment q0 q0=1 official 4539.111 four 3201.056 capture 10.8 construct 0.0 bake 10.9 charged 21.6
+spot activation q1_4x q0=0 official 4422.222 four 3100.889 capture 10.8 construct 358.0 bake 10.9 charged 379.7
+spot spatial iou_only q0=0 official 4187.556 four 3053.417 capture 10.8 construct 6.7 bake 11.0 charged 28.4
+spot shared q1_4x q0=0 official 4367.111 four 3093.611 capture 10.8 construct 6.7 bake 11.0 charged 28.4
+construction run finished

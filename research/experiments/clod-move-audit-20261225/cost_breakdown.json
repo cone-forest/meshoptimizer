@@ -1,0 +1,26 @@
+{
+  "schema": "clod_move_audit_cost/v1",
+  "machine": "4-core CPU VM, no GPU",
+  "dry_run_ms_mean": {
+    "teapot": 7.685,
+    "bunny": 18.851,
+    "spot": 6.518
+  },
+  "full_bake_ms_mean": {
+    "teapot": 28.387,
+    "bunny": 72.661,
+    "spot": 25.209
+  },
+  "estimator_ms_mean": {
+    "prep_unique_vertices": 3.596,
+    "triangle_only_a2": 0.0034,
+    "exact_cpu_cut_count": 0.0265
+  },
+  "nesting_fail_total": 0,
+  "notes": [
+    "Dry-run scores were written before any full bake or view evaluation.",
+    "Unique vertex counts are cached once per bake during estimator preparation.",
+    "A2 timing excludes unique-vertex counting and exact cut selection.",
+    "No nesting failure occurred on the 245 unique bakes, so the joint-predicate fallback was not exercised on this corpus."
+  ]
+}

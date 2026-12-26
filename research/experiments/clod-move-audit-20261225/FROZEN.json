@@ -1,0 +1,239 @@
+{
+  "schema": "clod_move_audit_freeze/v1",
+  "frozen_run": "research/experiments/clod-cut-20261225",
+  "source_revision": "489fea088c9bbb59fc3e2debdfbfb1b8f46b2091",
+  "prior_file_count": 43,
+  "prior_files": [
+    {
+      "path": "baseline_summary.csv",
+      "sha256": "442b9038a6a20e0c794fef3089e28de644122e0c8666afb97f615b0de53e8190",
+      "bytes": 3543
+    },
+    {
+      "path": "captured/Q0_GATE.md",
+      "sha256": "a042112e0a77d32d458233d043bd1ca787a843817a7fa8f0d1eed80063eddfa2",
+      "bytes": 2384
+    },
+    {
+      "path": "captured/clusterlod_quality_gates.h",
+      "sha256": "2d33c7cdbc7c75b83cdbcd234b9e8739f5de77ceedecb369d488a78f7f9291ac",
+      "bytes": 10984
+    },
+    {
+      "path": "captured/example_floors.json",
+      "sha256": "637214ba412fac2cd29d926b21862250538925bb48188f9453eca4e6f71c90d2",
+      "bytes": 2927
+    },
+    {
+      "path": "captured/floors.json",
+      "sha256": "1aa495952c2d4a3e04656f9845bb0a28abf16c76a45922e8f69e7d8d5b281766",
+      "bytes": 2782
+    },
+    {
+      "path": "captured/hierarchy_search_gate_usage.txt",
+      "sha256": "14cbfb2170da02c258c6327fb04b84332b1b5f57096fba997194fb30b0f763ef",
+      "bytes": 3387
+    },
+    {
+      "path": "confirm/spot_swap/confirm_spot.json",
+      "sha256": "a629e477b093b24f501112cf522b6acc4d362326e46967319d9b0a83124517c7",
+      "bytes": 772
+    },
+    {
+      "path": "confirm/spot_swap/confirm_views.csv",
+      "sha256": "f07f97469a9986bd06d13ea0aaa2ec6fdd7610f729797b01265c0975ba23ca3f",
+      "bytes": 35885
+    },
+    {
+      "path": "confirm/teapot_b2/confirm_teapot.json",
+      "sha256": "a0a834e4673369703b4364565de10c37857467d075a877094f430aa119bb234d",
+      "bytes": 742
+    },
+    {
+      "path": "confirm/teapot_b2/confirm_views.csv",
+      "sha256": "648ca1a06c4ce30144f74dc80e3ecb8775e24c526425a129c1fb418da6de985c",
+      "bytes": 32077
+    },
+    {
+      "path": "environment.txt",
+      "sha256": "3a2bc2f17742a757d9a1fbbacb3d945aa127f882c9d1684730cb320c3e766dce",
+      "bytes": 610
+    },
+    {
+      "path": "estimator.csv",
+      "sha256": "176f66d0b6cc9b6374131eb9afa9e26860d529c256e6478dbed4dd155afe8587",
+      "bytes": 765
+    },
+    {
+      "path": "estimator_dense_bunny.json",
+      "sha256": "414c17e19421245562ce2f96a663dc3d9b2453943c52aff270f02f4d734fe7e2",
+      "bytes": 96
+    },
+    {
+      "path": "estimator_dense_spot.json",
+      "sha256": "37d04d412c0b53c24cfb341ca1d129dbb74db7a05c960be27b82fc9ef2e4fb38",
+      "bytes": 95
+    },
+    {
+      "path": "estimator_dense_teapot.json",
+      "sha256": "82fd3b846bd6e0592b1472804caf6718a93f252bd0a328de2b6d8ba6a547676f",
+      "bytes": 97
+    },
+    {
+      "path": "frontier.html",
+      "sha256": "923f7ba1ac24223434662bb62924da570017d4bfedceb9adcd0dcfdde5280063",
+      "bytes": 2477
+    },
+    {
+      "path": "gpu/analyze_gpu.py",
+      "sha256": "3d3fddc9d4611bca0e00a322d81a19209086b84ea593ff9f4c4a65786c366f00",
+      "bytes": 3941
+    },
+    {
+      "path": "gpu/gpu_blocks.jsonl",
+      "sha256": "a45922e6169a0cbca99de3c0189a130950bb92559762798395ca600fa06e072a",
+      "bytes": 74910
+    },
+    {
+      "path": "gpu/gpu_decision.json",
+      "sha256": "db6c6fff2dd3bb094c7293b2ec8aab22095548e66ff4a543fbe54b1f9b488a22",
+      "bytes": 6791
+    },
+    {
+      "path": "gpu/gpu_manifest.json",
+      "sha256": "3ca009dcc3039f098a511d0d3d3c5cc760f2895dc79aebf5e306cbce9308da1a",
+      "bytes": 732
+    },
+    {
+      "path": "gpu/gpu_summary.csv",
+      "sha256": "dd547df110f6a0f163bbee875146059b6db1596b2821bd57f6fad79d9e8cd08c",
+      "bytes": 1361
+    },
+    {
+      "path": "gpu/gpu_views.csv",
+      "sha256": "561add8cb4c402d191ce6f608cd92c2898d131fcd64a9f9eacd5fd1cbf266d17",
+      "bytes": 169353
+    },
+    {
+      "path": "gpu/nvidia_smi_after.csv",
+      "sha256": "230225d7b2f3b0916becbf5249939197d733b43349464546e196b217ef89c144",
+      "bytes": 250
+    },
+    {
+      "path": "gpu/nvidia_smi_before.csv",
+      "sha256": "f0fd9688ee24dad37f84afba7a7b396be080b8cc1c49a8e6bd1687f5b8b462d7",
+      "bytes": 246
+    },
+    {
+      "path": "gpu/replay_gpu.sh",
+      "sha256": "25754cc9a78985286b4851dca48af9fd94f98976ac0dee69da33d794df3f4eca",
+      "bytes": 1184
+    },
+    {
+      "path": "gpu_replay_queue.md",
+      "sha256": "2ce3b25632d3365fb7f7d730a3bd6a31297818ded1ac07780a6c6b44ef85ca20",
+      "bytes": 1129
+    },
+    {
+      "path": "holdout/estimator.csv",
+      "sha256": "5e613a5f275d6b5dfc6b54ec2b8ecfe00ed5a7238a29a232fcded8c6b6ff2a64",
+      "bytes": 552
+    },
+    {
+      "path": "holdout/estimator_dense_dragon.json",
+      "sha256": "06d9792b739f64496d3ae9bb62e332171f28f28ba38218ba1f3c7700d1dc9805",
+      "bytes": 99
+    },
+    {
+      "path": "holdout/estimator_dense_pirate.json",
+      "sha256": "f25a5ee39c6d63a130a60147f2d8f4a4876fbf2e20f8c31c1bb17aa9a204fd50",
+      "bytes": 97
+    },
+    {
+      "path": "implementation_report.html",
+      "sha256": "967447ebcf50015336bf7a07c12be0afa5e17154ac22f81640fd707605a233de",
+      "bytes": 24475
+    },
+    {
+      "path": "legal_moves.jsonl",
+      "sha256": "49d64e4a3c6f545e9e7c76d6e605128dce0a81804a536940d84d8c91fefdff2c",
+      "bytes": 508
+    },
+    {
+      "path": "manifest.json",
+      "sha256": "8b0dc4060f36e9d9bfd65ba5d6a7e1684e10b47a7ad4eaeaf7714a9b14d02f28",
+      "bytes": 2053
+    },
+    {
+      "path": "ranking_mismatch.json",
+      "sha256": "8bf87c280db7dd5f3a69927463149b075e754009ca8bdee8e71539e7f81336e7",
+      "bytes": 42
+    },
+    {
+      "path": "rejection_pairs.json",
+      "sha256": "5dde3621abaaaff4efaf2a8a3c782ea0bb326b44b36bc604a81c543fbb9f193b",
+      "bytes": 40358
+    },
+    {
+      "path": "replay.sh",
+      "sha256": "9712727638fc37d11819e5f052672edcd2e2e51e03876b3e656b3baef69f498f",
+      "bytes": 1380
+    },
+    {
+      "path": "report.md",
+      "sha256": "94fc836ae7daee6d6f9be2f181bbd12e255e6c13486de00b24788d59aeb5fdaa",
+      "bytes": 8283
+    },
+    {
+      "path": "search_trials.jsonl",
+      "sha256": "63631670e3029a3de2d2f12127303c20598bf0e185d26be8208256d0d9e0bfc4",
+      "bytes": 27300
+    },
+    {
+      "path": "search_views.csv",
+      "sha256": "fe1814a9260fbccce5b9d45823544621b0633d7d6a23db3bcd001b6c01b1a36f",
+      "bytes": 691020
+    },
+    {
+      "path": "self_test.json",
+      "sha256": "1c60bff9d8efbd7b8cb935b451830599cdf2f147adbcac016ae9177b1fce3c2c",
+      "bytes": 91
+    },
+    {
+      "path": "split.json",
+      "sha256": "4ebd95ca8547bff61225a13944cd3085e4b8cba153fb0b0b29b647c0ef789c3a",
+      "bytes": 1282
+    },
+    {
+      "path": "timings.csv",
+      "sha256": "8e144e332c7de17d9e86e4f4912e2ee2bfb11db86c487e4ac785568c149471cf",
+      "bytes": 1185
+    },
+    {
+      "path": "trials.jsonl",
+      "sha256": "6aecc9c53dbe51f7a3d4397af5be3277a001e552cc41b0f735aaeacb0041abcc",
+      "bytes": 34696
+    },
+    {
+      "path": "views.csv",
+      "sha256": "9ffbd6981e1d7848628f5f534f1f261a62f883c965af48143520146249eaa735",
+      "bytes": 469525
+    }
+  ],
+  "meshes": {
+    "teapot": "0cdd78bf596fd6be69c970110357b60ace867bb7d2fc75ece95b331153e28296",
+    "bunny": "bb68820889c9a77e3d282fa53e02a97081f58c8ba791595b0b7a3f062b09cd52",
+    "spot": "81270161d00c301f3a0a06d8bfc3b60fc7580052400d569b5b2fac7088a6a84d",
+    "dragon": "ba943e81bc0218632ef179ba8aa252809f41a2fe00075b0ac3e081066a0f84b7"
+  },
+  "development_assets": [
+    "teapot",
+    "bunny",
+    "spot"
+  ],
+  "held_out_assets": [
+    "dragon",
+    "pirate"
+  ],
+  "note": "Prior logs stay frozen. This run writes only under clod-move-audit-20261225. Dragon and pirate stay outside tuning."
+}

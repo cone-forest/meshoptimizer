@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLOD partition construction</title>
+<style>
+body{margin:0 auto;max-width:960px;background:#fcfcfa;color:#152f40;font:16px/1.55 system-ui,sans-serif;padding:28px 5% 64px}
+header{background:#112e40;color:#fff;padding:28px;border-radius:8px}
+header p{color:#d9e8ef}
+h1{margin:10px 0 8px;font-size:34px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid #dae2e5;padding:8px;text-align:right}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+code{font-family:monospace}
+.note{color:#516779;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<small>CLOD research / 26 Dec 2026</small>
+<h1>Keep stock. Constructed partitions miss Q0.</h1>
+<p>Activation, spatial, and shared-edge growers rebuilt depth-0 groups on teapot, bunny, and spot under the frozen workload and the captured official gate.</p>
+</header>
+<p>Prior audit logs stayed frozen. Dragon and pirate stayed outside tuning. Each constructor kept the stock group-size multiset. Stock assignment replay reproduced the stock hash and the frozen audit work numbers.</p>
+<h2>Constructed hierarchies</h2>
+<table>
+<thead><tr><th>Asset</th><th>Constructor</th><th>Label</th><th>Official tris</th><th>vs stock</th><th>Charged ms</th></tr></thead>
+<tbody>
+<tr><td>teapot</td><td>activation</td><td>q1_2x</td><td>3549.000</td><td>+7.667</td><td>359.6</td></tr>
+<tr><td>teapot</td><td>spatial</td><td>q1_2x</td><td>3528.667</td><td>−12.667</td><td>32.1</td></tr>
+<tr><td>teapot</td><td>shared</td><td>q1_2x</td><td>3474.000</td><td>−67.333</td><td>32.1</td></tr>
+<tr><td>bunny</td><td>activation</td><td>q1_2x</td><td>8421.722</td><td>+114.167</td><td>1776.9</td></tr>
+<tr><td>bunny</td><td>spatial</td><td>q1_2x</td><td>8204.889</td><td>−102.667</td><td>91.7</td></tr>
+<tr><td>bunny</td><td>shared</td><td>q1_2x</td><td>8332.722</td><td>+25.167</td><td>91.1</td></tr>
+<tr><td>spot</td><td>activation</td><td>q1_4x</td><td>4422.222</td><td>−116.889</td><td>379.7</td></tr>
+<tr><td>spot</td><td>spatial</td><td>iou_only</td><td>4187.556</td><td>−351.556</td><td>28.4</td></tr>
+<tr><td>spot</td><td>shared</td><td>q1_4x</td><td>4367.111</td><td>−172.000</td><td>28.4</td></tr>
+</tbody>
+</table>
+<p>Stock official work is 3541.333 on teapot, 8307.556 on bunny, and 4539.111 on spot. Spot spatial draws 7.745% fewer official-radius triangles and still fails threshold-2 IoU, depth, and normal limits. Bunny activation is the closest appearance miss, threshold-1 normal 0.69926° against allowed 0.5950°, and it draws more triangles than stock.</p>
+<h2>Activation as a constructor</h2>
+<p>The isolated activation score ranked the three constructors in the same order as measured four-radius work on every asset. Greedy activation growth still lost that score to nearest-center growth on all three assets. Bunny activation scoring took 1714.7 ms, about 56 stock bakes. Quality already keeps stock, so a cheaper scorer would not change the decision.</p>
+<h2>Next step</h2>
+<p>Stock remains the incumbent. No GPU rerun was started. Multi-step regrouping, quality-aware rescoring, and DiffSimp recovery were not started. Replay: <code>bash research/experiments/clod-partition-build-20261226/replay.sh</code>.</p>
+<p class="note">Ledger, views, gate diagnostics, partitions, appearance misses, and the charged-cost breakdown sit beside this report.</p>
+</body>
+</html>

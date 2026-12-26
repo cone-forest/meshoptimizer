@@ -1,0 +1,1991 @@
+{
+  "pair_count": 165,
+  "q0_pass": 23,
+  "pairs": [
+    {
+      "asset": "teapot",
+      "variant": "stock",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "diffsimp",
+      "source": "baseline",
+      "q0": false,
+      "reasons": [
+        "iou@1",
+        "depth_mae@1",
+        "normal_deg@1",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "snap",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "incumbent",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "rejected_heavy",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "stock",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "diffsimp",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "snap",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "incumbent",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "rejected_heavy",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "stock",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "diffsimp",
+      "source": "baseline",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "snap",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "incumbent",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "rejected_heavy",
+      "source": "baseline",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "dragon",
+      "variant": "stock",
+      "source": "holdout_eval",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "dragon",
+      "variant": "diffsimp",
+      "source": "holdout_eval",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "dragon",
+      "variant": "snap",
+      "source": "holdout_eval",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "pirate",
+      "variant": "stock",
+      "source": "holdout_eval",
+      "q0": false,
+      "reasons": [
+        "missing_floor"
+      ]
+    },
+    {
+      "asset": "pirate",
+      "variant": "diffsimp",
+      "source": "holdout_eval",
+      "q0": false,
+      "reasons": [
+        "missing_floor"
+      ]
+    },
+    {
+      "asset": "pirate",
+      "variant": "snap",
+      "source": "holdout_eval",
+      "q0": false,
+      "reasons": [
+        "missing_floor"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B2:b2_p8_r0.4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B2:b2_p8_r0.5",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B2:b2_p8_r0.6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@1",
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B2:b2_p16_r0.4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B2:b2_p16_r0.6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@1",
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B2:b2_p24_r0.4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B2:b2_p24_r0.5",
+      "source": "search",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B2:b2_p24_r0.6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@1",
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:d08c45f76b5bb87a:1327f00d8c527318",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:44200fcf9b6f97fb:d08c45f76b5bb87a",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:xfer:b1181e8492900beb:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:d08c45f76b5bb87a:44200fcf9b6f97fb",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:d42c572dedf35480:dd35f28d1cf6f65e",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:2fbc655501af9b17:2e4bec9ba903e93",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:2fbc655501af9b17:d42c572dedf35480",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:b32c9dc2c72e76c7:dd35f28d1cf6f65e",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:2fbc655501af9b17:2e4bec9ba903e93",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:xfer:b1181e8492900beb:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:xfer:eb17e6ef87ab2a90:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:d08c45f76b5bb87a:44200fcf9b6f97fb",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:xfer:dd35f28d1cf6f65e:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:dd35f28d1cf6f65e:d42c572dedf35480",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:44200fcf9b6f97fb:d08c45f76b5bb87a",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:xfer:8f17655c08d616ce:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:2fbc655501af9b17:2e4bec9ba903e93",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:2e4bec9ba903e93:2fbc655501af9b17",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:d08c45f76b5bb87a:1327f00d8c527318",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:2fbc655501af9b17:d42c572dedf35480",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:1327f00d8c527318:d08c45f76b5bb87a",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:xfer:8f17655c08d616ce:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:xfer:d08c45f76b5bb87a:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B3:swap:d08c45f76b5bb87a:44200fcf9b6f97fb",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B4:swap:b32c9dc2c72e76c7:dd35f28d1cf6f65e",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B4:swap:dd35f28d1cf6f65e:b32c9dc2c72e76c7",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B4:xfer:dd35f28d1cf6f65e:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B4:xfer:d08c45f76b5bb87a:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B4:xfer:eb17e6ef87ab2a90:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B4:xfer:2fbc655501af9b17:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B4:xfer:b1181e8492900beb:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B4:swap:1327f00d8c527318:d08c45f76b5bb87a",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B5:swap:44200fcf9b6f97fb:d08c45f76b5bb87a",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B5:swap:d08c45f76b5bb87a:44200fcf9b6f97fb",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B5:xfer:d08c45f76b5bb87a:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B5:xfer:eb17e6ef87ab2a90:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B5:swap:2e4bec9ba903e93:2fbc655501af9b17",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B5:swap:2fbc655501af9b17:2e4bec9ba903e93",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B5:swap:b32c9dc2c72e76c7:dd35f28d1cf6f65e",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "teapot",
+      "variant": "B5:swap:d42c572dedf35480:dd35f28d1cf6f65e",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B2:b2_p8_r0.4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B2:b2_p8_r0.5",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B2:b2_p8_r0.6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@1",
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B2:b2_p16_r0.4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B2:b2_p16_r0.6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@1",
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B2:b2_p24_r0.4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B2:b2_p24_r0.5",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B2:b2_p24_r0.6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@1",
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:5193ebfd50732cc4:6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:fc216eadcbf815e4:8",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:ba0cf3f525e3b2e9:6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:efe654bc4ddb661c:8",
+      "source": "search",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:54d64bd7c1217776:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:114fe3f012ee3ca:3091dd8b213af6b7",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:271580a10cd12255:5",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:588c705a9b3a23b:4c06c07ecf49126e",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:4737b0fa6012fe23:3",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:b2d463b74e87f0f6:6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:e0845efa5f678f50:7dacdc331af56de5",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:5193ebfd50732cc4:271580a10cd12255",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:36f0ea362106a9e9:bcb9c8b5993c1272",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2",
+        "depth_mae@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:879d6d8dfc70c628:da65b0c4692003c5",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:c30d541851434fb:3419331f2f78d632",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:8f17a5a16f482ed3:3",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:e0845efa5f678f50:9a68197b37c4aa47",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:da65b0c4692003c5:454ee6044c477255",
+      "source": "search",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:636916a640136654:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:b61268f59020ef22:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2",
+        "depth_mae@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:xfer:15f35674139ea8d8:8",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:44ffc61bb24da570:574eef0bf6280020",
+      "source": "search",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:fc216eadcbf815e4:133775540434a4d0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B3:swap:da65b0c4692003c5:879d6d8dfc70c628",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B4:xfer:c30d541851434fb:3",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B4:xfer:49149d34e28f11b2:6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B4:xfer:efe654bc4ddb661c:7",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "depth_mae@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B4:xfer:49149d34e28f11b2:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B4:xfer:971dc2251abe6d42:4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B4:xfer:5203e06469fbc998:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B4:xfer:271580a10cd12255:5",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B4:xfer:44ffc61bb24da570:6",
+      "source": "search",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B5:swap:114fe3f012ee3ca:3091dd8b213af6b7",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B5:xfer:114fe3f012ee3ca:7",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B5:swap:bb695468c68f05d3:c59337c954d93217",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "normal_deg@2",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B5:xfer:7778998a4362bd40:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B5:xfer:15f35674139ea8d8:8",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B5:xfer:2c23cf2281812f4a:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B5:swap:193265c07f45a29e:7dacdc331af56de5",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "bunny",
+      "variant": "B5:swap:38b7f55c414290d3:454ee6044c477255",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B2:b2_p8_r0.4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B2:b2_p8_r0.5",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B2:b2_p8_r0.6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B2:b2_p16_r0.4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B2:b2_p16_r0.6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B2:b2_p24_r0.4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B2:b2_p24_r0.5",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B2:b2_p24_r0.6",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:2d9d0596de18d9f4:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:9143a37174ed7609:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:afdcdf3da85aa98c:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:e650b9566e97ca1:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:swap:18577ff01e2a8fb8:2d9d0596de18d9f4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:c7002d190e8a4eff:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:2de401883dc12f81:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:9e724762da815e04:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:4e2bf5bdc490d694:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:23e3834815fc78d7:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:swap:4398666e3b64d60f:441a2896a694fb09",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:4398666e3b64d60f:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:441a2896a694fb09:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:1437ebd05434e448:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:swap:18577ff01e2a8fb8:2d9d0596de18d9f4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:swap:4398666e3b64d60f:4e2bf5bdc490d694",
+      "source": "search",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:1437ebd05434e448:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:4e2bf5bdc490d694:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:swap:2de401883dc12f81:6434ab2c52d17660",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:1987897d62dfb89d:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:441a2896a694fb09:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:swap:d161c3a36361b088:9143a37174ed7609",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:afdcdf3da85aa98c:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B3:xfer:8766ab24bccc465a:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B4:xfer:1987897d62dfb89d:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B4:xfer:441a2896a694fb09:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B4:xfer:2de401883dc12f81:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B4:xfer:6434ab2c52d17660:0",
+      "source": "search",
+      "q0": true,
+      "reasons": [
+        "pass"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B4:xfer:1987897d62dfb89d:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B4:xfer:6dc1293bc9a8b717:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B4:xfer:6434ab2c52d17660:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "normal_deg@1"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B4:xfer:4e2bf5bdc490d694:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@1",
+        "normal_deg@1",
+        "depth_mae@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B5:swap:26d9af1670bc2076:8766ab24bccc465a",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B5:xfer:26d9af1670bc2076:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B5:xfer:8766ab24bccc465a:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B5:xfer:9a41691c94b08c56:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@2",
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B5:xfer:afdcdf3da85aa98c:0",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B5:xfer:b98e4c2c052797e1:1",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B5:xfer:e650b9566e97ca1:2",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "iou@4",
+        "depth_mae@4",
+        "normal_deg@4"
+      ]
+    },
+    {
+      "asset": "spot",
+      "variant": "B5:swap:1987897d62dfb89d:2d9d0596de18d9f4",
+      "source": "search",
+      "q0": false,
+      "reasons": [
+        "depth_mae@2",
+        "normal_deg@2",
+        "normal_deg@4"
+      ]
+    }
+  ]
+}

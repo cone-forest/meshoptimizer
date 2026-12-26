@@ -326,6 +326,40 @@ if(MESHOPT_BUILD_DIFFSIMP)
     target_include_directories(clusterlod_eval PRIVATE demo src research)
     target_link_libraries(clusterlod_eval PRIVATE clusterlod_diffsimp meshoptimizer)
 
+    add_executable(clusterlod_cut_study
+        research/clusterlod_cut_study.cpp
+        research/clusterlod_regroup.cpp)
+    set_target_properties(clusterlod_cut_study PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_cut_study PRIVATE demo src research)
+    target_link_libraries(clusterlod_cut_study PRIVATE clusterlod_diffsimp meshoptimizer)
+
+    add_executable(clusterlod_move_audit
+        research/clusterlod_move_audit.cpp
+        research/clusterlod_regroup.cpp)
+    set_target_properties(clusterlod_move_audit PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_move_audit PRIVATE demo src research)
+    target_link_libraries(clusterlod_move_audit PRIVATE clusterlod_diffsimp meshoptimizer)
+
+    add_executable(clusterlod_partition_build
+        research/clusterlod_partition_build.cpp
+        research/clusterlod_regroup.cpp)
+    set_target_properties(clusterlod_partition_build PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_include_directories(clusterlod_partition_build PRIVATE demo src research)
+    target_link_libraries(clusterlod_partition_build PRIVATE clusterlod_diffsimp meshoptimizer)
+
+    option(MESHOPT_BUILD_CLOD_GPU_BENCH "Build the CUDA cluster LOD cut timing benchmark" OFF)
+    if(MESHOPT_BUILD_CLOD_GPU_BENCH)
+        enable_language(CUDA)
+        find_package(CUDAToolkit REQUIRED)
+        add_executable(clusterlod_gpu_bench
+            research/clusterlod_gpu_bench.cpp
+            research/clusterlod_gpu_kernels.cu
+            research/clusterlod_regroup.cpp)
+        set_target_properties(clusterlod_gpu_bench PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
+        target_include_directories(clusterlod_gpu_bench PRIVATE demo src research)
+        target_link_libraries(clusterlod_gpu_bench PRIVATE clusterlod_diffsimp meshoptimizer CUDA::cudart)
+    endif()
+
     set_target_properties(meshoptimizer diffsimp clusterlod_diffsimp PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     add_library(diffsimp_py SHARED

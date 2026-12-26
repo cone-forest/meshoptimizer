@@ -1,0 +1,2 @@
+timestamp, name, driver_version, pstate, clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], utilization.gpu [%]
+2026/12/25 18:19:02.823, NVIDIA GeForce RTX 3060, 570.181, P5, 210 MHz, 810 MHz, 31, 22.32 W, 0 %

@@ -16,3 +16,7 @@ DiffSimp and the clustered-LOD hook live here. They are off in a default meshopt
 Hook call `i` is emitted group `i`. That list includes groups `clodBuild` later marks terminal, because the hook runs before the threshold test. The final root cluster is emitted with no history. `clodChainBindHistories` keeps this alignment and stores NULL for terminal attempts and for the root; it does not renumber histories onto only the non-terminal groups. The caller still destroys every pointer in `group_histories`.
 
 Re-clustering, differentiating partition, boundary locks, or the stuck-group decision, and a fully differentiable baker, are out of scope. See `research/clusterlod_chain.h`.
+
+## Cluster LOD cut-cost study
+
+`clusterlod_cut_study` records paired per-view cuts, the A0/A1/A2 expected-work estimators, and depth-0 regrouping trials. Results for the 25 December 2026 protocol are in `research/experiments/clod-cut-20261225/`. An empty regrouping script reproduces stock `clodBuild`.
